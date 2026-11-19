@@ -1,0 +1,13 @@
+{
+ "format": "misty-dem-1",
+ "source": "NRCan MRDEM-30 DTM (Canadian Digital Elevation Model, 30 m), Open Government Licence - Canada",
+ "crs": "EPSG:4326",
+ "north": 50.128,
+ "west": -122.962,
+ "dlat": 0.0002,
+ "dlon": 0.0003,
+ "rows": 201,
+ "cols": 241,
+ "type": "uint16 little-endian, decimetres above sea level, row 0 = north, row-major",
+ "made": "2026-11-19"
+}

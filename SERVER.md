@@ -1,0 +1,31 @@
+# Live server
+
+Misty runs at https://35.203.11.80 (Safety Refresher at `/`, staff app at `/staff/`, admin at `/admin/`).
+
+| | |
+| --- | --- |
+| VM | `michaelburnett-wp-vm`, zone `northamerica-northeast1-a`, project `healthy-hearth-508900-u2` |
+| OS | Debian 11 (end of life) |
+| Shared with | The live WordPress site michaelburnett.ca. Change nothing outside `~/misty`. |
+| App folder | `/home/alexmountain/misty/deploy` (Linux user `alexmountain`) |
+| Containers | `misty-db` (postgres:16-alpine, volume `misty-db`) and `misty-app` (on 127.0.0.1:8080, volume `misty-audio`), on Docker network `misty`, both `restart unless-stopped` |
+
+## Deploying
+
+1. Make a bundle from this repo with `deploy/` at its root. Leave out `web/staff/tiles`, which already lives on the VM. Note `deploy/build-web.sh` copies from Canvas's old workspace paths, so don't use it.
+2. `gcloud compute scp <bundle> alexmountain@michaelburnett-wp-vm:~/misty-update.tar.gz --zone northamerica-northeast1-a --project healthy-hearth-508900-u2`
+3. On the VM: `cd ~/misty && tar -xzf ~/misty-update.tar.gz && cd deploy && sudo ./deploy.sh`. It prints `MISTY-UP`, keeps `.env` and the volumes, and rebuilds and restarts only `misty-app`.
+4. Run the checks: `/api/health` returns `ok:true`; `curl -s -o /dev/null -w '%{http_code}' https://michaelburnett.ca/` returns 200; plus the checks specific to that release.
+
+Never touch Apache, the certificate, `.env`, the Docker volumes or the WordPress files. Never run `docker system prune`. If something fails, stop and report.
+
+## Hand-made state that isn't in this repo
+
+As reported by Canvas on 2026-11-19:
+
+1. **Docker** came from Debian's archive through a temporary apt list, `/tmp/misty-sources.list`, installed with `--no-install-recommends`. The VM's own apt sources are partly broken (bullseye-backports is retired, and the keys for repo.mysql.com and packages.sury.org have expired). Leave them alone.
+2. **Apache**: there's a backup at `~/apache2-backup-20261118.tgz`. `deploy/apache-misty-ip.conf` was copied to `/etc/apache2/sites-available/000-misty-ip.conf`, then `a2enmod proxy proxy_http headers rewrite` and `a2ensite 000-misty-ip` were run. `/var/www/misty-acme` is the ACME webroot. The file name sorts first so clients that don't send SNI get this certificate.
+3. **Certificate**: an IP certificate from certbot (`--ip-address 35.203.11.80 --required-profile shortlived --cert-name misty-ip`, webroot, deploy hook `systemctl reload apache2`). `/etc/letsencrypt/renewal/misty-ip.conf` starts with `renew_before_expiry = 2 days`, because the certificate only lasts 6 days.
+4. **Secrets**: `.env` is root-owned with mode 600 and holds MISTY_PORT, DB_PASSWORD, SECRET, ADMIN_CODE, ADMIN_PIN, ADMIN_NAME, LIFT_USER and LIFT_PASSWORD. The LIFT_* values only seeded the settings table; the live Lift Access credentials are in the database.
+5. **Map tiles**: `web/staff/tiles` (about 100 MB: 6 packs plus `index.json`) is only on the VM. If the deploy folder is ever replaced wholesale, keep it, or copy it off the VM first.
+6. **Database**: 10 staff accounts (ADMN plus 9 mock users), questions 1 to 50 (51 seeds on restart), and the Lift Access credentials. No real events yet.

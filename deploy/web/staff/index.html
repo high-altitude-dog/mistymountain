@@ -814,6 +814,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .mapwrap{position:relative}
 #lmap{height:clamp(240px, calc(100svh - 360px), 560px);border-radius:12px;border:2px solid var(--ink);background:#e8e6e1}
 .leaflet-container{font:500 13px Barlow,sans-serif}
+.uphill-lbl{position:absolute;transform:translate(-50%,-130%);white-space:nowrap;font:600 12px/1.2 system-ui,sans-serif;color:#7a2e00;background:rgba(255,255,255,.85);border:1px solid #ff5f00;border-radius:6px;padding:2px 6px;pointer-events:none}
 .pinmark{width:26px;height:26px;margin:-26px 0 0 -13px;background:var(--go);border:3px solid #111;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
 </style>
 <script>/* Leaflet 1.9.4, BSD-2-Clause, (c) Vladimir Agafonkin, CloudMade */
@@ -831,6 +832,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   <main id="app"></main>
   <p class="foot">Prototype with sample data only. In this preview the camera, NFC, GPS and microphone are simulated; they work in the hosted app.</p>
 </div>
+<script src="misty-uphill.js"></script>
 <script>
 {
 const app = document.getElementById('app'), bar = document.getElementById('bar');
@@ -1074,6 +1076,7 @@ loc: () => `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Obs
 
 pin: () => `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Tap where it happened</h2>
   <div class="mapwrap"><div id="lmap" role="application" aria-label="Map of the Blackcomb base area. Tap to drop a pin."></div><button type="button" class="locate" data-act="locate">Show me</button></div>
+  <p class="note" id="uphillNote" hidden>Map opens on you and the slope above you. Tap + to read run names.</p>
   <button class="btn go" data-act="pinDone" ${S.ev.pin ? '' : 'disabled'}>Use this pin</button>
   <p class="note" id="pinNote">${S.ev.pin ? 'Pin at ' + S.ev.pin.lat.toFixed(5) + ', ' + S.ev.pin.lng.toFixed(5) + '. Tap again to move it.' : 'Tap the map to drop a pin. Pinch to zoom. The blue dot is you; the circle is the GPS accuracy.'}</p>
   <button class="btn back small" data-act="goto" data-v="loc">Back to zones</button>
@@ -1305,11 +1308,38 @@ const packCache = {};
 const getPack = name => packCache[name] || (packCache[name] = fetch('tiles/' + name + '.jpg').then(r => { if (!r.ok) throw new Error('pack ' + r.status); return r.arrayBuffer(); }));
 const loadIndex = () => tileIndex ? Promise.resolve(tileIndex) : fetch('tiles/index.json').then(r => r.json()).then(j => (tileIndex = j));
 const MAP_BOUNDS = [[50.09327, -122.95624], [50.12234, -122.89581]];
+// Elevation grid for the "likely uphill" framing (task 2.2). Loaded once, precached by sw.js; null if it fails.
+let demP = null, uphillLayer = null;
+const getDem = () => demP || (demP = !window.MistyUphill ? Promise.resolve(null) : Promise.all([
+  fetch('dem/blackcomb-dem.json').then(r => { if (!r.ok) throw new Error('dem ' + r.status); return r.json(); }),
+  fetch('dem/blackcomb-dem.bin').then(r => { if (!r.ok) throw new Error('dem ' + r.status); return r.arrayBuffer(); }),
+]).then(([hdr, buf]) => MistyUphill.create(hdr, buf)).catch(() => null));
+getDem();
+function clearUphill() {
+  if (uphillLayer) { uphillLayer.remove(); uphillLayer = null; }
+  const n = document.getElementById('uphillNote'); if (n) n.hidden = true;
+}
+// The event is radioed 1 to 3 minutes before the guest is stopped, so it happened uphill:
+// frame the staff member plus the fall line above them. Returns false to keep the normal view.
+function frameUphill(map, fix) {
+  return getDem().then(dem => {
+    if (!dem || map !== lmap || S.ev.pin) return false;
+    const u = MistyUphill.frame(map, dem, { lat: fix.lat, lng: fix.lng }, { bounds: MAP_BOUNDS });
+    if (!u) return false;
+    clearUphill();
+    uphillLayer = L.layerGroup([
+      L.polyline(u.path, { color: '#ff5f00', weight: 3, opacity: 0.5, dashArray: '6 6', interactive: false }),
+      L.marker(u.end, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: '<div class="uphill-lbl">Likely uphill</div>', iconSize: [0, 0] }) }),
+    ]).addTo(map);
+    const n = document.getElementById('uphillNote'); if (n) n.hidden = false;
+    return true;
+  });
+}
 function initMap() {
   const el = document.getElementById('lmap');
   if (!el) return;
   if (!window.L) { el.innerHTML = '<p class="note" style="padding:16px">The map library could not load. Use a zone button instead.</p>'; return; }
-  if (lmap) { lmap.remove(); lmap = null; } meDot = meCircle = null;
+  if (lmap) { lmap.remove(); lmap = null; } meDot = meCircle = null; uphillLayer = null;
   lmap = L.map(el, { maxBounds: L.latLngBounds(MAP_BOUNDS).pad(0.05), maxBoundsViscosity: 1, minZoom: 14, maxZoom: 19, zoomSnap: 0.5, attributionControl: true });
   lmap.attributionControl.setPrefix('Leaflet');
   const PackLayer = L.GridLayer.extend({
@@ -1330,12 +1360,14 @@ function initMap() {
   new PackLayer({ minZoom: 14, maxZoom: 19, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps, used with permission' }).addTo(lmap);
   const icon = L.divIcon({ className: '', html: '<div class="pinmark"></div>', iconSize: [0, 0] });
   // Open zoomed in far enough to read run and lift names: on the existing pin, else on the GPS fix, else mid-mountain.
+  // With a fix and no pin, then reframe on the fix plus the likely event area uphill (falls back silently).
   const fix = GPS.best || GPS.fix, inMap = f => f && L.latLngBounds(MAP_BOUNDS).contains([f.lat, f.lng]);
   if (S.ev.pin) { lmarker = L.marker(S.ev.pin, { icon }).addTo(lmap); lmap.setView(S.ev.pin, PIN_ZOOM); }
-  else if (inMap(fix)) lmap.setView([fix.lat, fix.lng], PIN_ZOOM);
+  else if (inMap(fix)) { lmap.setView([fix.lat, fix.lng], PIN_ZOOM); frameUphill(lmap, fix); }
   else lmap.setView(L.latLngBounds(MAP_BOUNDS).getCenter(), PIN_ZOOM);
   showMe(false);
   lmap.on('click', e => {
+    clearUphill();
     S.ev.pin = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
     if (lmarker) lmarker.setLatLng(e.latlng); else lmarker = L.marker(e.latlng, { icon }).addTo(lmap);
     const btn = document.querySelector('[data-act=pinDone]'); if (btn) btn.disabled = false;
