@@ -1,0 +1,97 @@
+-- Misty Mountain Safety: proof-of-concept schema. Idempotent; runs at every API start.
+
+CREATE TABLE IF NOT EXISTS staff (
+  code        text PRIMARY KEY CHECK (code ~ '^[A-Z]{4}$'),
+  name        text NOT NULL DEFAULT '',
+  role        text NOT NULL DEFAULT 'staff' CHECK (role IN ('staff','admin')),
+  pin_hash    text NOT NULL,
+  active      boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  last_seen   timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  ref          text PRIMARY KEY,
+  short_code   text NOT NULL,
+  mountain     char(1) NOT NULL CHECK (mountain IN ('B','W')),
+  staff_code   text NOT NULL REFERENCES staff(code),
+  started_at   timestamptz NOT NULL,
+  entered_later boolean NOT NULL DEFAULT false,
+  observations text[] NOT NULL DEFAULT '{}',
+  observed     jsonb,            -- {zone} or {lat,lng}
+  logged       jsonb,            -- {lat,lng,acc,ts,sats,source}
+  guest        jsonb,            -- {cred,by,name,desc}
+  pass_number  text,             -- copy of guest.cred for lookups
+  severity     int CHECK (severity BETWEEN 0 AND 100),
+  outcome      text NOT NULL CHECK (outcome IN ('fb','inc','qs','san')),
+  notes        text NOT NULL DEFAULT '',
+  audio_path   text,
+  received_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS events_pass ON events(pass_number);
+CREATE INDEX IF NOT EXISTS events_started ON events(started_at);
+
+-- Quick Sandbag: one open row per pass. Cleared when the guest passes the Safety Refresher.
+CREATE TABLE IF NOT EXISTS sandbag (
+  id           bigserial PRIMARY KEY,
+  pass_number  text NOT NULL,
+  first_ref    text REFERENCES events(ref) ON DELETE SET NULL,
+  listed_at    timestamptz NOT NULL DEFAULT now(),
+  cleared_at   timestamptz,
+  cleared_how  text,             -- 'passed' or 'admin: <reason>'
+  cleared_by   text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sandbag_open ON sandbag(pass_number) WHERE cleared_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS attempts (
+  id           bigserial PRIMARY KEY,
+  pass_number  text NOT NULL,
+  sandbag_id   bigint REFERENCES sandbag(id) ON DELETE SET NULL,
+  started_at   timestamptz NOT NULL,
+  finished_at  timestamptz NOT NULL DEFAULT now(),
+  language     text NOT NULL,
+  score        int NOT NULL,
+  total        int NOT NULL,
+  passed       boolean NOT NULL,
+  answers      jsonb NOT NULL      -- [{id, ok}]
+);
+CREATE INDEX IF NOT EXISTS attempts_pass ON attempts(pass_number);
+
+CREATE TABLE IF NOT EXISTS questions (
+  id           serial PRIMARY KEY,
+  status       text NOT NULL DEFAULT 'draft' CHECK (status IN ('live','paused','draft')),
+  topic        text NOT NULL,
+  src          text NOT NULL DEFAULT 'wb',
+  video        jsonb,
+  content      jsonb NOT NULL,     -- {en:{q,a:[correct,w,w,w],e}, fr:{...,vt}, ...}
+  author       text NOT NULL DEFAULT 'seed',
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  updated_by   text
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   text PRIMARY KEY,
+  value jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit (
+  id     bigserial PRIMARY KEY,
+  at     timestamptz NOT NULL DEFAULT now(),
+  who    text,
+  action text NOT NULL,
+  detail jsonb
+);
+
+-- 2026-11-19: account lockout, fixed answer order, guest comments
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS failed_count int NOT NULL DEFAULT 0;
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS locked_until timestamptz;
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS fixed_order boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS comments (
+  id          bigserial PRIMARY KEY,
+  at          timestamptz NOT NULL DEFAULT now(),
+  language    text NOT NULL,
+  mode        text NOT NULL,
+  attempt_id  bigint REFERENCES attempts(id) ON DELETE SET NULL,
+  text        text NOT NULL
+);

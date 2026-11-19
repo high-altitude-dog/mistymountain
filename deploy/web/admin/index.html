@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misty admin</title>
+<link rel="icon" href="/staff/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0d0f12;--mute:#5b6068;--line:#dcddd9;--soft:#e6e6e3;--bg:#f4f4f2;--go:#ff5f00;--ok:#2e7d4f;--okl:#9fd3b2;--red:#c62828;--amber:#b26a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:16px/1.4 Barlow,system-ui,sans-serif;color:var(--ink)}
+a{color:var(--ink)}
+h1{font:700 40px/1 'Barlow Condensed',sans-serif;margin:0}
+.h{font:700 22px/1.1 'Barlow Condensed',sans-serif;margin:0}
+.sub{font-size:14px;color:var(--mute);margin:0}
+.wrap{display:flex;min-height:100vh}
+nav{flex:0 0 248px;background:var(--ink);color:#fff;padding:22px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:baseline;gap:10px;padding:0 6px}.brand b{font:700 34px/1 'Barlow Condensed',sans-serif}.brand span{font:600 15px 'Barlow Condensed',sans-serif;color:#a3a8b0}
+nav label{display:flex;flex-direction:column;gap:6px;padding:0 6px;font:600 14px 'Barlow Condensed',sans-serif;color:#a3a8b0}
+nav select{min-height:44px;border-radius:8px;border:1.5px solid #3a3f46;background:#16191d;color:#fff;font:500 16px Barlow,sans-serif;padding:0 10px}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:8px;color:#e8e8e6;text-decoration:none;font:600 18px 'Barlow Condensed',sans-serif}
+.nav a:hover{background:#23272d;color:#fff}.nav a.on{background:var(--go);color:var(--ink)}
+.who{margin-top:auto;padding:0 6px;font-size:14px;color:#a3a8b0;display:flex;flex-direction:column;gap:8px}
+.who button{align-self:flex-start;background:none;border:1.5px solid #3a3f46;color:#fff;border-radius:8px;min-height:36px;padding:0 12px;font:600 15px 'Barlow Condensed',sans-serif;cursor:pointer}
+main{flex:1;min-width:0;padding:28px 32px 60px;display:flex;flex-direction:column;gap:20px}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.stat .n{font:700 46px/1 'Barlow Condensed',sans-serif}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:8px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font:600 18px 'Barlow Condensed',sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.go{background:var(--go);border-color:var(--go)}.btn.sm{min-height:36px;padding:0 12px;font-size:16px}.btn.danger{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.nav a:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+input,select,textarea{font:500 16px Barlow,sans-serif;min-height:44px;border:1.5px solid #a3a8b0;border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink);width:100%}
+textarea{min-height:70px;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:5px;font:600 15px 'Barlow Condensed',sans-serif;color:var(--mute)}
+.filters{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font:600 14px 'Barlow Condensed',sans-serif;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--soft);vertical-align:middle}
+tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.code{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.04em;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font:600 14px 'Barlow Condensed',sans-serif;white-space:nowrap;background:var(--soft)}
+.o-fb{background:#d7efe0}.o-inc{background:#e9f6ee;outline:1px solid var(--okl)}.o-qs{background:#ffe0cc}.o-san{background:#f8d7d7}
+.s-live{background:#d7efe0}.s-paused{background:#fff1cc}.s-draft{background:var(--soft)}
+.mix{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bars{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;align-items:end;height:140px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:12px;color:var(--mute)}
+.bars b{display:block;width:100%;background:var(--ink);border-radius:4px 4px 0 0;min-height:2px}
+.msg{padding:12px 14px;border-radius:10px;background:#fff;border-left:6px solid var(--ok)}.msg.err{border-left-color:var(--red)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{min-height:40px;padding:0 14px;border-radius:8px;border:1.5px solid var(--ink);background:#fff;font:600 17px 'Barlow Condensed',sans-serif;cursor:pointer}.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(520px,100%);background:#fff;box-shadow:-8px 0 30px rgba(0,0,0,.18);padding:24px;overflow:auto;display:flex;flex-direction:column;gap:14px;z-index:10}
+.drawer dl{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;margin:0}.drawer dt{font:600 15px 'Barlow Condensed',sans-serif;color:var(--mute)}.drawer dd{margin:0;overflow-wrap:anywhere}
+.scrim{position:fixed;inset:0;background:rgba(13,15,18,.35);z-index:9}
+dialog{border:none;border-radius:12px;padding:22px;max-width:460px;width:calc(100% - 32px)}dialog::backdrop{background:rgba(13,15,18,.45)}
+dialog form{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.two{display:grid;gap:16px;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start}
+@media (max-width:1100px){.two{grid-template-columns:1fr}}
+@media (max-width:760px){.wrap{flex-direction:column}nav{position:static;height:auto;flex:none}main{padding:20px 16px}}
+.login{max-width:380px;margin:12vh auto;display:flex;flex-direction:column;gap:14px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:14px;overflow-wrap:anywhere}
+.qtext{display:flex;flex-direction:column;gap:2px}.qtext small{color:var(--mute)}
+.langs{display:flex;gap:3px;flex-wrap:wrap}.langs span{font:600 12px 'Barlow Condensed',sans-serif;padding:1px 5px;border-radius:4px;background:var(--soft)}
+.meter{position:relative;height:10px;border-radius:5px;background:var(--soft);overflow:visible}.meter i{position:absolute;inset:0 auto 0 0;background:var(--ok);border-radius:5px}.meter b{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}
+.empty{color:var(--mute);padding:14px 0}
+.reveal{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:190px;border:2px dashed #a3a8b0;border-radius:10px;background:repeating-linear-gradient(135deg,#f4f4f2 0 10px,#ecece9 10px 20px);cursor:pointer;font:inherit;color:var(--ink);width:100%}
+.reveal b{font:700 20px 'Barlow Condensed',sans-serif}
+.term{background:var(--ink);color:#e8e8e6;border-radius:10px;padding:14px 16px;font:500 13px/1.6 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
+.cred{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;margin:0;font-size:15px;align-items:start}.cred dt{color:var(--mute)}.cred dd{margin:0}
+.soft{padding:14px;border-radius:10px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+tr.confirm td{background:#fdf1f1}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<script>
+{
+const root = document.getElementById('root'), dlg = document.getElementById('dlg'), dlgForm = document.getElementById('dlgForm');
+const OUT = {fb: 'Feedback', inc: 'Quiz with incentive', qs: 'Exam with Sandbag', san: 'Sanction – Microsoft Form'};
+const OUTC = {fb: '#2e7d4f', inc: '#9fd3b2', qs: '#ff5f00', san: '#c62828'};
+const TOPICS = {code: 'Alpine Responsibility Code', slow: 'Slow Zones and speed', slope: 'Sharing the slope', park: 'Terrain parks', lift: 'Lifts', bounds: 'Closures and boundaries', prep: 'Gear, weather and help', sis: 'Tree wells and deep snow'};
+const SRCS = {wb: 'Whistler Blackcomb safety page', arc: 'Alpine Responsibility Code', dss: 'Deep Snow Safety', dssP: 'Deep Snow Safety: prevention', dssW: 'Deep Snow Safety: what to do'};
+const LANGS = ['en', 'fr', 'es', 'ja', 'pt', 'ru'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fmtPass = p => p ? String(p).replace(/(\d{4})(?=\d)/g, '$1 ') : '—';
+const mask = p => p ? '•••• ' + String(p).slice(-4) : '—';
+const group = c => c ? c.match(/.{1,2}/g).join('-') : '';
+const TZ = 'America/Vancouver';
+const when = d => d ? new Date(d).toLocaleString('en-CA', {timeZone: TZ, dateStyle: 'medium', timeStyle: 'short', hour12: false}) : '—';
+const where = o => !o ? '—' : o.zone ? o.zone : o.lat != null ? `Pin ${(+o.lat).toFixed(5)}, ${(+o.lng).toFixed(5)}` : '—';
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+const S = {me: load('misty.admin', null), mtn: load('misty.admin.mtn', ''), page: 'dashboard', msg: null, data: {}, f: {}, sbTab: 'open', qTab: 'all', drawer: null, reveal: {}};
+
+async function api(path, o = {}) {
+  const h = {};
+  if (S.me) h.authorization = 'Bearer ' + S.me.token;
+  if (o.body) h['content-type'] = 'application/json';
+  let r;
+  try { r = await fetch('/api' + path, {method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined}); }
+  catch (e) { throw new Error('No connection to the server'); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && S.me) { S.me = null; save('misty.admin', null); render(); }
+  if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+  return j;
+}
+const flash = (text, err) => { S.msg = {text, err}; render(); setTimeout(() => { if (S.msg && S.msg.text === text) { S.msg = null; render(); } }, 6000); };
+const isAdmin = () => S.me && S.me.role === 'admin';
+
+// ---------- dialogs (no browser alerts) ----------
+function ask({title, body = '', fields = [], ok = 'OK', danger = false}) {
+  return new Promise(res => {
+    dlgForm.innerHTML = `<h2 class="h">${esc(title)}</h2>${body ? `<p>${body}</p>` : ''}
+      ${fields.map(f => `<label class="f">${esc(f.label)}<input name="${f.name}" ${f.type ? `type="${f.type}"` : ''} ${f.inputmode ? `inputmode="${f.inputmode}"` : ''} value="${esc(f.value || '')}" ${f.required ? 'required' : ''} ${f.pattern ? `pattern="${f.pattern}"` : ''}></label>`).join('')}
+      <div class="row"><button class="btn ${danger ? 'danger' : 'go'}" value="ok">${esc(ok)}</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>`;
+    dlg.onclose = () => { const v = dlg.returnValue === 'ok' ? Object.fromEntries(new FormData(dlgForm)) : null; res(v); };
+    dlg.returnValue = ''; dlg.showModal();
+  });
+}
+
+// ---------- pages ----------
+const NAV = [
+  ['dashboard', 'Dashboard', '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>', true],
+  ['events', 'Events', '<path d="M4 6h16M4 12h16M4 18h10"/>', true],
+  ['staff', 'Staff', '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 8M22 21c0-3-2-6-5-7"/>', true],
+  ['list', 'Quick Sandbag List', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11"/>', false],
+  ['sandbag', 'Safety Refresher', '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/>', true],
+  ['questions', 'Question bank', '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01"/>', false],
+  ['settings', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', true]
+];
+const LOADERS = {
+  dashboard: async () => { S.data.sum = await api('/admin/summary?mountain=' + S.mtn); },
+  events: async () => { const f = Object.assign({mountain: S.mtn}, S.f); S.data.ev = await api('/admin/events?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v))); },
+  staff: async () => { S.data.staff = await api('/admin/staff'); },
+  sandbag: async () => { if (S.sbTab === 'comments') S.data.com = await api('/admin/comments'); else S.data.sb = await api('/admin/sandbag?state=' + S.sbTab); },
+  list: async () => { [S.data.list, S.data.liftSt] = await Promise.all([api('/admin/sandbag?state=open'), api('/admin/lift/status')]); },
+  questions: async () => { S.data.qs = await api('/admin/questions'); },
+  settings: async () => { [S.data.set, S.data.audit] = await Promise.all([api('/admin/settings'), api('/admin/audit')]); }
+};
+
+const P = {};
+P.dashboard = () => {
+  const d = S.data.sum; if (!d) return '<p class="empty">Loading…</p>';
+  const tot = Object.values(d.outcomes30).reduce((a, b) => a + b, 0), max = Math.max(1, ...d.days.map(x => x.n));
+  return `<header class="top"><div><h1>Dashboard</h1><p class="sub">${S.mtn === 'B' ? 'Blackcomb' : S.mtn === 'W' ? 'Whistler' : 'Both mountains'} · times in Pacific time</p></div>
+    <a class="btn" href="#events">All events</a></header>
+  <div class="grid">
+    <div class="card stat"><span class="sub">Events today</span><span class="n">${d.today}</span></div>
+    <div class="card stat"><span class="sub">Events, last 7 days</span><span class="n">${d.week}</span><span class="sub">${d.activeStaff7} staff logging</span></div>
+    <div class="card stat"><span class="sub">On the Quick Sandbag list</span><span class="n">${d.onList}</span><span class="sub">Both mountains</span></div>
+    <div class="card stat"><span class="sub">Refresher passes, last 30 days</span><span class="n">${d.tests30.passed}</span><span class="sub">${d.tests30.attempts} attempt${d.tests30.attempts === 1 ? '' : 's'}</span></div>
+  </div>
+  <div class="two">
+    <section class="card"><h2 class="h">Events per day</h2>
+      <div class="bars">${d.days.map(x => `<div title="${x.day}: ${x.n}"><span>${x.n || ''}</span><b style="height:${x.n / max * 100}%"></b><span>${x.day.slice(8)}</span></div>`).join('')}</div></section>
+    <section class="card"><h2 class="h">Outcomes, last 30 days</h2>
+      ${tot ? `<div class="mix">${Object.keys(OUT).map(k => d.outcomes30[k] ? `<span style="flex:${d.outcomes30[k]};background:${OUTC[k]}" title="${OUT[k]}: ${d.outcomes30[k]}"></span>` : '').join('')}</div>` : '<p class="empty">No events yet.</p>'}
+      <div class="legend">${Object.keys(OUT).map(k => `<span><i style="background:${OUTC[k]}"></i>${OUT[k]} · ${d.outcomes30[k] || 0}</span>`).join('')}</div></section>
+  </div>
+  <section class="card"><h2 class="h">Latest events</h2>${evTable(d.recent, true)}</section>`;
+};
+function evTable(rows, compact) {
+  if (!rows.length) return '<p class="empty">No events match.</p>';
+  return `<div class="tablewrap"><table><thead><tr><th>Code</th><th>When</th><th>Staff</th><th>Observed at</th><th>Observation</th>${compact ? '' : '<th>Guest</th><th class="num">Severity</th>'}<th>Outcome</th>${compact ? '' : '<th>Voice</th>'}</tr></thead>
+  <tbody>${rows.map(e => `<tr class="click" data-act="openEv" data-ref="${esc(e.ref)}" tabindex="0"><td class="code">${esc(group(e.short || e.short_code))}</td><td>${when(e.start || e.started_at)}</td><td>${esc(e.staff || e.staff_code)} · ${e.mountain === 'W' ? 'WH' : 'BC'}</td>
+    <td>${esc(where(e.observed))}</td><td>${esc((e.obs || e.observations || []).join('; '))}</td>
+    ${compact ? '' : `<td>${e.guest && e.guest.cred ? mask(e.guest.cred) : e.guest && (e.guest.name || e.guest.desc) ? 'Description' : '—'}</td><td class="num">${e.severity ?? '—'}</td>`}
+    <td><span class="pill o-${e.out || e.outcome}">${esc(OUT[e.out || e.outcome])}</span></td>${compact ? '' : `<td>${e.has_audio ? '🎙' : ''}</td>`}</tr>`).join('')}</tbody></table></div>`;
+}
+P.events = () => {
+  const d = S.data.ev, f = S.f;
+  const exp = '/api/admin/export/events.csv?' + new URLSearchParams(Object.entries(Object.assign({mountain: S.mtn, t: S.me.token}, f)).filter(([, v]) => v));
+  return `<header class="top"><div><h1>Events</h1><p class="sub">${d ? `${d.total} event${d.total === 1 ? '' : 's'}${d.total > d.rows.length ? `, newest ${d.rows.length} shown` : ''}` : 'Loading…'}</p></div>
+    <a class="btn" href="${esc(exp)}" download>Export CSV</a></header>
+  <section class="card"><form class="filters" id="evf">
+    <label class="f">From<input type="date" name="from" value="${esc(f.from)}"></label>
+    <label class="f">To<input type="date" name="to" value="${esc(f.to)}"></label>
+    <label class="f">Outcome<select name="outcome"><option value="">All outcomes</option>${Object.entries(OUT).map(([k, v]) => `<option value="${k}" ${f.outcome === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="f">Staff code<input name="staff" maxlength="4" value="${esc(f.staff)}"></label>
+    <label class="f">Pass number<input name="pass" inputmode="numeric" value="${esc(f.pass)}"></label>
+    <label class="f">Code or notes<input name="text" value="${esc(f.text)}"></label>
+    <div class="row"><button class="btn go">Filter</button><button class="btn" type="button" data-act="clearF">Clear</button></div>
+  </form></section>
+  <section class="card">${d ? evTable(d.rows, false) : '<p class="empty">Loading…</p>'}</section>`;
+};
+P.staff = () => {
+  const rows = S.data.staff;
+  return `<header class="top"><div><h1>Staff</h1><p class="sub">Staff sign in to the app with a four-letter code and a PIN. Five wrong PINs lock an account for 2 hours; admins can unlock it sooner.</p></div><button class="btn go" data-act="addStaff">Add staff</button></header>
+  <section class="card">${!rows ? '<p class="empty">Loading…</p>' : `<div class="tablewrap"><table><thead><tr><th>Code</th><th>Name</th><th>Role</th><th>Status</th><th>Last signed in</th><th class="num">Events, 30 days</th><th>Actions</th></tr></thead><tbody>
+  ${rows.map(s => `<tr><td class="code">${esc(s.code)}</td><td>${esc(s.name)}</td><td>${s.role === 'admin' ? 'Admin' : 'Staff'}</td><td>${!s.active ? '<span class="pill">Deactivated</span>' : s.locked_until ? `<span class="pill o-san">Locked until ${new Date(s.locked_until).toLocaleTimeString('en-CA', {timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false})}</span>` : 'Active'}</td><td>${when(s.last_seen)}</td><td class="num">${s.events30}</td>
+    <td><div class="row">${s.locked_until ? `<button class="btn sm go" data-act="unlockStaff" data-c="${s.code}">Unlock</button>` : ''}<button class="btn sm" data-act="pinStaff" data-c="${s.code}">Reset PIN</button>
+    ${s.code === S.me.code ? '' : `<button class="btn sm" data-act="roleStaff" data-c="${s.code}" data-r="${s.role === 'admin' ? 'staff' : 'admin'}">${s.role === 'admin' ? 'Make staff' : 'Make admin'}</button>
+    <button class="btn sm ${s.active ? 'danger' : ''}" data-act="actStaff" data-c="${s.code}" data-a="${s.active ? '' : '1'}">${s.active ? 'Deactivate' : 'Reactivate'}</button>`}</div></td></tr>`).join('')}</tbody></table></div>`}</section>`;
+};
+P.sandbag = () => {
+  const rows = S.sbTab === 'comments' ? null : S.data.sb, open = S.sbTab === 'open';
+  return `<header class="top"><div><h1>Safety Refresher</h1><p class="sub">How guests on the Quick Sandbag list are getting on with the test. 18 of 20 to pass; unlimited retakes.</p></div>
+    <div class="row"><a class="btn" href="/api/admin/export/attempts.csv?t=${encodeURIComponent(S.me.token)}" download>Export attempts CSV</a><a class="btn" href="#list">Quick Sandbag List</a></div></header>
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="${open}" data-act="sbTab" data-v="open">Taking the test</button><button role="tab" aria-selected="${S.sbTab === 'cleared'}" data-act="sbTab" data-v="cleared">Off the list (history)</button><button role="tab" aria-selected="${S.sbTab === 'comments'}" data-act="sbTab" data-v="comments">Guest comments</button></div>
+  ${S.sbTab === 'comments' ? `<section class="card">${!S.data.com ? '<p class="empty">Loading…</p>' : !S.data.com.length ? '<p class="empty">No comments yet.</p>' : `<div class="tablewrap"><table><thead><tr><th>When</th><th>Language</th><th>From</th><th>Comment</th></tr></thead><tbody>${S.data.com.map(c => `<tr><td style="white-space:nowrap">${when(c.at)}</td><td>${esc(c.language.toUpperCase())}</td><td>${c.mode === 'test' ? 'Exam' + (c.score != null ? ' · ' + c.score + '/20' : '') : 'Quiz'}</td><td>${esc(c.text)}</td></tr>`).join('')}</tbody></table></div>`}<a class="btn sm" style="align-self:flex-start" download href="/api/admin/export/comments.csv?t=${encodeURIComponent(S.me.token)}">Export comments CSV</a></section>` : ''}
+  ${S.sbTab === 'comments' ? '' : `<section class="card">${!rows ? '<p class="empty">Loading…</p>' : !rows.length ? `<p class="empty">${open ? 'No passes on the list.' : 'No passes cleared yet.'}</p>` : `<div class="tablewrap"><table><thead><tr><th>Pass</th><th>Listed</th><th>By</th><th>Observation</th><th class="num">Events</th><th class="num">Attempts</th><th class="num">Best</th>${open ? '' : '<th>Cleared</th><th>How</th>'}</tr></thead><tbody>
+  ${rows.map(r => `<tr><td class="code"><button class="btn sm" data-act="reveal" data-id="${r.id}" title="Show the full number">${S.reveal[r.id] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button></td><td>${when(r.listed_at)}</td>
+    <td>${r.staff_code ? esc(r.staff_code) + ' · ' + (r.mountain === 'W' ? 'WH' : 'BC') : 'Admin'}</td><td>${esc((r.observations || []).join('; ')) || '—'}</td><td class="num">${r.events}</td><td class="num">${r.attempts}</td><td class="num">${r.best == null ? '—' : r.best + '/20'}</td>
+    ${open ? '' : `<td>${when(r.cleared_at)}</td><td>${r.cleared_how === 'passed' ? 'Passed the refresher' : esc(r.cleared_how)}${r.cleared_by ? ' · ' + esc(r.cleared_by) : ''}</td>`}</tr>`).join('')}</tbody></table></div>`}</section>`}`;
+};
+function liftConn() {
+  const L = S.lift, ep = location.origin + '/api/lift/sandbag';
+  if (!L) return `<button class="reveal" data-act="revealLift"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><b>Click to reveal the connection details</b><span class="sub">Endpoint, API user and password · each reveal is recorded in the audit log</span></button>`;
+  return `<dl class="cred"><dt>Endpoint</dt><dd><span class="mono">${esc(ep)}</span><br><span class="sub">Fixed. It can't be changed here.</span></dd>
+      <dt>API user</dt><dd class="mono">${esc(L.user)}</dd><dt>Password</dt><dd class="mono">${esc(L.password)}</dd>
+      <dt>Changed</dt><dd>${when(L.changedAt)}${L.changedBy ? ' by ' + esc(L.changedBy) : ''}</dd><dt>Last read</dt><dd>${esc(ago(L.lastRead))}</dd></dl>
+    <div class="row"><button class="btn sm" data-act="copyLift">Copy all</button><button class="btn sm" data-act="editLift">Change user and password</button><button class="btn sm" data-act="hideLift">Hide</button></div>
+    ${S.liftEdit ? `<form id="liftF" class="soft"><label class="f">New API user<input name="user" class="mono" required value="${esc(S.liftEdit.user)}" pattern="[A-Za-z0-9._\-]{3,40}"></label>
+      <label class="f">New password (at least 16 characters)<input name="password" class="mono" required minlength="16" value="${esc(S.liftEdit.password)}"></label>
+      <div class="row"><button class="btn sm" type="button" data-act="genLift">Generate new ones</button><button class="btn sm go">Save</button><button class="btn sm" type="button" data-act="cancelLift">Cancel</button></div>
+      <p class="sub">The old user and password stop working as soon as you save. Give Lift Access the new ones straight away.</p></form>` : ''}`;
+}
+const ago = d => { if (!d) return 'Never'; const s = Math.round((Date.now() - new Date(d)) / 1000); return s < 90 ? s + ' seconds ago' : s < 5400 ? Math.round(s / 60) + ' minutes ago' : s < 172800 ? Math.round(s / 3600) + ' hours ago' : when(d); };
+P.list = () => {
+  const rows = S.data.list, admin = isAdmin(), st = S.data.liftSt;
+  const fresh = st && st.lastRead && Date.now() - new Date(st.lastRead) < 5 * 60e3;
+  const step = (n, title, text) => `<li style="display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start"><span style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--ink);color:#fff;font:700 18px 'Barlow Condensed',sans-serif">${n}</span><span><b style="font:700 19px 'Barlow Condensed',sans-serif">${title}</b><br>${text}</span></li>`;
+  return `<header class="top"><div><h1>Quick Sandbag List</h1><p class="sub">Pass numbers that can't load a lift until the guest passes the Safety Refresher · pass numbers only, no names or contact details</p></div>
+    ${admin ? `<div class="row"><a class="btn" href="/api/admin/export/sandbag.csv?t=${encodeURIComponent(S.me.token)}" download>Export CSV</a><button class="btn" data-act="addSb">Add a pass</button></div>` : ''}</header>
+  <section class="card"><h2 class="h">How the list works</h2>
+    <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px">
+      ${step(1, 'A staff member logs an Exam with Sandbag', "The guest's pass number goes on this list straight away, as soon as the phone has signal.")}
+      ${step(2, 'The lifts check the list', "Lift Access looks at the list every minute. A pass on it won't open the lift gates, and the guest is sent to take the Safety Refresher.")}
+      ${step(3, 'The guest takes the Safety Refresher', 'On their phone, at the address on the leaflet. They need 18 of 20 to pass, and can retake it as often as they like.')}
+      ${step(4, 'Passing takes them off the list', 'Within about a minute the pass works on the lifts again. Nobody has to do anything.')}
+      ${step(5, 'Admins can remove a pass by hand', "For example if the wrong pass was read. Use “Remove from list” and give a reason; it's recorded.")}
+    </ol>
+    <p class="sub">Lift Access last read the list: <b style="color:${fresh ? 'var(--ok)' : 'var(--ink)'}">${st ? esc(ago(st.lastRead)) : '…'}</b>${admin ? ' · Connection details are in <a href="#settings">Settings</a>.' : ''}</p></section>
+  <section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:18px 18px 6px"><h2 class="h">On the list now · ${rows ? rows.length : '…'}</h2><span class="sub">Newest first · times in Pacific time</span></div>
+  ${!rows ? '<p class="empty" style="padding:14px 18px">Loading…</p>' : !rows.length ? '<p class="empty" style="padding:14px 18px">No passes on the list.</p>' : `<div class="tablewrap"><table><thead><tr><th style="padding-left:18px">Pass</th><th>Added</th><th>From event</th><th>Staff</th><th>Mountain</th><th class="num">Test attempts</th>${admin ? '<th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th>' : ''}</tr></thead><tbody>
+  ${rows.map(r => `<tr><td class="code" style="padding-left:18px">${admin ? `<button class="btn sm" data-act="reveal" data-id="${r.id}" title="Show the full number">${S.reveal[r.id] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button>` : esc(r.pass_number)}</td><td>${when(r.listed_at)}</td>
+    <td>${r.short_code && admin ? `<a href="#list" class="code" data-act="openEv" data-ref="${esc(r.first_ref)}">${esc(group(r.short_code))}</a>` : r.short_code ? esc(group(r.short_code)) : 'Added by an admin'}</td><td>${esc(r.staff_code || '—')}</td><td>${r.mountain === 'W' ? 'Whistler' : r.mountain === 'B' ? 'Blackcomb' : '—'}</td><td class="num">${r.attempts}</td>
+    ${admin ? `<td style="text-align:right;padding-right:18px"><button class="btn sm danger" data-act="askRm" data-id="${r.id}" aria-label="Remove pass ${esc(mask(r.pass_number))} from the list">Remove from list</button></td>` : ''}</tr>
+    ${admin && S.rm === String(r.id) ? `<tr class="confirm"><td colspan="7" style="padding:14px 18px"><form id="rmF" class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 280px">Reason for removing ${esc(mask(r.pass_number))} (kept in the audit log)<input name="reason" required minlength="3" placeholder="e.g. Wrong pass read at the scene"></label>
+      <button class="btn danger">Remove</button><button class="btn" type="button" data-act="cancelRm">Keep on the list</button></form><p class="sub" style="margin-top:8px">The guest will be able to load lifts without passing the Safety Refresher.</p></td></tr>` : ''}`).join('')}</tbody></table></div>`}
+  <p class="sub" style="padding:12px 18px 16px">${admin ? 'Only admins can remove a pass by hand. ' : ''}A pass leaves the list by itself when its holder passes the Safety Refresher.</p></section>`;
+};
+P.questions = () => {
+  const all = S.data.qs; if (!all) return '<p class="empty">Loading…</p>';
+  const live = all.filter(q => q.status === 'live').length, tab = S.qTab;
+  const rows = all.filter(q => tab === 'all' || q.status === tab);
+  const admin = isAdmin(), ed = S.edit;
+  const count = s => all.filter(q => q.status === s).length;
+  const form = ed || {content: {en: {q: '', a: ['', '', '', ''], e: ''}}, topic: 'code', src: 'wb'};
+  return `<header class="top"><div><h1>Question bank</h1><p class="sub">${all.length} questions · ${admin ? 'you can draft, edit, change status and delete' : 'you can draft questions and edit your own drafts; admins set the status'}</p></div><button class="btn go" data-act="newDraft">Draft a question</button></header>
+  <section class="card" style="gap:10px"><div class="row" style="justify-content:space-between"><strong>${live} live questions · the test draws 20</strong><span class="sub">The black mark is the minimum of 20. Live questions can't be paused or deleted below it.</span></div>
+    <div class="meter"><i style="width:${Math.min(100, live / Math.max(all.length, 20) * 100)}%"></i><b style="left:${20 / Math.max(all.length, 20) * 100}%"></b></div>
+    <div class="tabs" role="tablist">${[['all', 'All'], ['live', 'Live'], ['paused', 'Paused'], ['draft', 'Draft']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-act="qTab" data-v="${k}">${l} · ${k === 'all' ? all.length : count(k)}</button>`).join('')}</div></section>
+  <div class="two">
+  <section class="card"><div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Question</th><th>Topic</th><th>Languages</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  ${rows.map(q => { const en = q.content.en, mine = q.author === S.me.code, canEdit = admin || (mine && q.status === 'draft');
+    return `<tr><td class="num">${q.id}</td><td><div class="qtext"><span>${esc(en.q)}</span><small>✓ ${esc(en.a[0])}${q.asked ? ` · asked ${q.asked}×, ${Math.round(q.right_n / q.asked * 100)}% right` : ''} · by ${esc(q.author)}</small></div></td>
+    <td>${esc(TOPICS[q.topic] || q.topic)}</td><td><span class="langs">${LANGS.filter(l => q.content[l]).map(l => `<span>${l.toUpperCase()}</span>`).join('')}</span></td>
+    <td>${admin ? `<select aria-label="Status of question ${q.id}" data-chg="qStatus" data-id="${q.id}" style="min-height:36px;width:auto">${['live', 'paused', 'draft'].map(s => `<option value="${s}" ${q.status === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select>` : `<span class="pill s-${q.status}">${q.status[0].toUpperCase() + q.status.slice(1)}</span>`}</td>
+    <td><div class="row">${canEdit ? `<button class="btn sm" data-act="editQ" data-id="${q.id}">Edit</button>` : ''}${admin ? `<button class="btn sm danger" data-act="delQ" data-id="${q.id}">Delete</button>` : ''}</div></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">None.</td></tr>'}
+  </tbody></table></div></section>
+  <section class="card" id="draft"><h2 class="h">${ed ? 'Edit question ' + ed.id : 'Draft a question'}</h2>
+    <p class="sub">${ed ? 'English only here; translations are kept until the English text changes.' : 'New questions start as drafts in English. An admin sets them live once they are reviewed and translated.'}</p>
+    <form id="qf" style="display:flex;flex-direction:column;gap:12px">
+      <label class="f">Question<textarea name="q" required rows="2">${esc(form.content.en.q)}</textarea></label>
+      <label class="f">Correct answer<input name="a0" required value="${esc(form.content.en.a[0])}"></label>
+      <fieldset style="border:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"><legend class="f" style="font:600 15px 'Barlow Condensed',sans-serif;color:var(--mute);margin-bottom:5px">Wrong answers (all three)</legend>
+        ${[1, 2, 3].map(i => `<input name="a${i}" required aria-label="Wrong answer ${i}" value="${esc(form.content.en.a[i])}">`).join('')}</fieldset>
+      <label class="f">Why (shown to guests after they answer)<textarea name="e" required rows="3">${esc(form.content.en.e)}</textarea></label>
+      <div class="filters"><label class="f">Topic<select name="topic">${Object.entries(TOPICS).map(([k, v]) => `<option value="${k}" ${form.topic === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="f">Source<select name="src">${Object.entries(SRCS).map(([k, v]) => `<option value="${k}" ${form.src === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+      <div class="row"><button class="btn go">${ed ? 'Save changes' : 'Save draft'}</button>${ed ? '<button class="btn" type="button" data-act="cancelEdit">Cancel</button>' : ''}</div>
+    </form></section></div>`;
+};
+P.settings = () => {
+  const s = S.data.set; if (!s) return '<p class="empty">Loading…</p>';
+  return `<header class="top"><div><h1>Settings</h1><p class="sub">Proof of concept on Google Cloud · ${s.events} events stored</p></div></header>
+  <div class="two"><div style="display:flex;flex-direction:column;gap:16px">
+  <section class="card"><h2 class="h">Lift Access connection</h2>${liftConn()}</section>
+  <section class="card"><h2 class="h">How Lift Access reads the Quick Sandbag List</h2>
+    <ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px">
+      <li>Lift Access sends <b>GET</b> to the endpoint over HTTPS, signing in with the API user and password (HTTP Basic authentication). Nothing else is needed.</li>
+      <li>The reply is the whole list as it stands now: every pass number currently sandbagged, with the time it was added. Add <span class="mono">?format=csv</span> for CSV instead of JSON.</li>
+      <li>Any pass in the reply must not load a lift. A pass that isn't in the reply is clear.</li>
+      <li>Read every minute. If a read fails, keep using the last list that was read successfully. Reads are limited to 60 a minute per address.</li></ol>
+    <div class="term">curl -u API_USER:PASSWORD ${esc(location.origin)}/api/lift/sandbag
+
+{ "generated": "2026-11-18T22:41:05Z", "count": 2,
+  "passes": [ { "pass_number": "004399215507", "listed_at": "2026-11-18T21:32:10Z" },
+              { "pass_number": "120988734410", "listed_at": "2026-11-17T18:05:44Z" } ] }</div>
+    <p class="sub">The API user can only read the list. It can't see events, names or anything else.</p></section>
+  <section class="card"><h2 class="h">Rules in force</h2><table><tbody>
+    <tr><td>Event records</td><td>${esc(s.retention)}, then deleted automatically</td></tr>
+    <tr><td>Quick Sandbag list</td><td>Until the Safety Refresher is passed, then kept as history for ${esc(s.retention)}</td></tr>
+    <tr><td>Safety Refresher</td><td>${s.testLength} questions drawn from the live bank; ${s.passMark} right to pass; unlimited retakes</td></tr>
+    <tr><td>Guest data</td><td>Pass number only; no contact details</td></tr></tbody></table></section>
+  <section class="card"><h2 class="h">Export</h2><div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>
+  </div>
+  <section class="card"><h2 class="h">Audit log</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
+    ${S.data.audit.map(a => `<tr><td style="white-space:nowrap">${when(a.at)}</td><td>${esc(a.who || '')}</td><td>${esc(a.action)}${a.detail ? ` <span class="sub mono">${esc(JSON.stringify(a.detail))}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Nothing yet.</td></tr>'}</tbody></table></div></section></div>`;
+};
+
+function drawer() {
+  const e = S.drawer; if (!e) return '';
+  const g = e.guest || {}, d = g.desc || {}, L = e.logged;
+  const desc = [d.type, d.age, ...['Helmet', 'Goggles', 'Upper clothing', 'Gloves', 'Lower clothing', 'Boots', 'Skis/board'].filter(p => d[p]).map(p => d[p].toLowerCase() + ' ' + p.toLowerCase())].filter(Boolean).join(', ');
+  const pin = e.observed && e.observed.lat != null ? e.observed : null;
+  return `<div class="scrim" data-act="closeEv"></div><aside class="drawer" role="dialog" aria-label="Event ${esc(group(e.short_code))}">
+    <div class="row" style="justify-content:space-between"><span class="code" style="font-size:34px">${esc(group(e.short_code))}</span><button class="btn sm" data-act="closeEv">Close</button></div>
+    <p class="mono">${esc(e.ref)}</p>
+    <dl><dt>When</dt><dd>${when(e.started_at)}${e.entered_later ? ' · entered later' : ''}</dd>
+    <dt>Staff</dt><dd>${esc(e.staff_code)} · ${e.mountain === 'W' ? 'Whistler' : 'Blackcomb'}</dd>
+    <dt>Observed</dt><dd>${esc(e.observations.join('; '))}</dd>
+    <dt>Observed at</dt><dd>${esc(where(e.observed))}${pin ? ` · <a href="https://www.openstreetmap.org/?mlat=${pin.lat}&mlon=${pin.lng}#map=18/${pin.lat}/${pin.lng}" target="_blank" rel="noopener">map</a>` : ''}</dd>
+    <dt>Logged at (GPS)</dt><dd>${L ? `${L.lat}, ${L.lng} · ±${L.acc} m${L.sats ? ' · ' + L.sats.used + ' satellites' : ''}${L.acc > 20 ? ' · low accuracy' : ''}` : 'No fix'}</dd>
+    <dt>Pass</dt><dd>${g.cred ? fmtPass(g.cred) + ' (' + esc(g.by) + ')' : '—'}</dd>
+    <dt>First name</dt><dd>${esc(g.name) || '—'}</dd><dt>Description</dt><dd>${esc(desc) || '—'}</dd>
+    <dt>Severity</dt><dd>${e.severity ?? '—'}</dd><dt>Outcome</dt><dd><span class="pill o-${e.outcome}">${esc(OUT[e.outcome])}</span></dd>
+    <dt>Notes</dt><dd>${esc(e.notes) || '—'}</dd>
+    <dt>Voice note</dt><dd>${e.has_audio ? (S.audioUrl ? `<audio controls src="${S.audioUrl}" style="width:100%"></audio>` : '<button class="btn sm" data-act="playAudio">Load voice note</button>') : '—'}</dd>
+    <dt>Received</dt><dd>${when(e.received_at)}</dd></dl>
+    ${g.cred ? `<a class="btn sm" href="#events" data-act="byPass" data-p="${esc(g.cred)}">All events for this pass</a>` : ''}</aside>`;
+}
+
+function render() {
+  if (!S.me) {
+    root.innerHTML = `<form class="login card" id="loginF"><div class="brand" style="padding:0"><b>Misty</b><span>Admin</span></div>
+      <label class="f">Staff code<input name="code" maxlength="4" autocapitalize="characters" autocomplete="username" required></label>
+      <label class="f">PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+      <button class="btn go">Sign in</button><p class="sub" id="loginMsg" role="alert">Admins see everything. Staff can use the question bank.</p></form>`;
+    return;
+  }
+  if (!isAdmin() && S.page !== 'list') S.page = 'questions';
+  const y = window.scrollY;
+  root.innerHTML = `<div class="wrap"><nav aria-label="Admin"><div class="brand"><b>Misty</b><span>Admin</span></div>
+    ${isAdmin() ? `<label>Mountain<select data-chg="mtn"><option value="B" ${S.mtn === 'B' ? 'selected' : ''}>Blackcomb</option><option value="W" ${S.mtn === 'W' ? 'selected' : ''}>Whistler</option><option value="" ${!S.mtn ? 'selected' : ''}>Both mountains</option></select></label>` : ''}
+    <div class="nav">${NAV.filter(n => isAdmin() || !n[3]).map(([k, l, svg]) => `<a href="#${k}" class="${S.page === k ? 'on' : ''}" ${S.page === k ? 'aria-current="page"' : ''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${svg}</svg>${l}</a>`).join('')}</div>
+    <div class="who"><span>${esc(S.me.name || S.me.code)} · ${esc(S.me.code)} · ${isAdmin() ? 'Admin' : 'Staff'}</span><a href="/staff/" style="color:#e8e8e6">Open the staff app</a><button data-act="logout">Sign out</button></div></nav>
+    <main>${S.msg ? `<p class="msg ${S.msg.err ? 'err' : ''}" role="status">${esc(S.msg.text)}</p>` : ''}${P[S.page]()}</main></div>${drawer()}`;
+  window.scrollTo(0, y);
+}
+async function show(page) {
+  S.page = page; S.edit = S.page === 'questions' ? S.edit : null; render();
+  try { await LOADERS[page](); } catch (e) { S.msg = {text: e.message, err: true}; }
+  render();
+}
+const route = () => { const h = location.hash.slice(1); const p = !isAdmin() ? (h === 'list' ? 'list' : 'questions') : h || 'dashboard'; if (S.me) show(LOADERS[p] ? p : 'dashboard'); else render(); };
+window.addEventListener('hashchange', route);
+
+const A = {
+  logout: () => { S.me = null; save('misty.admin', null); S.data = {}; render(); },
+  openEv: async el => { try { const r = await api('/admin/events?text=' + encodeURIComponent(el.dataset.ref.replace(/-/g, '')) + '&limit=1'); S.drawer = r.rows[0] || null; S.audioUrl = null; render(); } catch (e) { flash(e.message, true); } },
+  closeEv: () => { if (S.audioUrl) URL.revokeObjectURL(S.audioUrl); S.drawer = null; S.audioUrl = null; render(); },
+  playAudio: async () => { try { const r = await fetch('/api/admin/events/' + encodeURIComponent(S.drawer.ref) + '/audio', {headers: {authorization: 'Bearer ' + S.me.token}}); if (!r.ok) throw new Error('The voice note could not load'); S.audioUrl = URL.createObjectURL(await r.blob()); render(); } catch (e) { flash(e.message, true); } },
+  byPass: el => { S.f = {pass: el.dataset.p}; S.drawer = null; if (location.hash === '#events') show('events'); },
+  clearF: () => { S.f = {}; show('events'); },
+  addStaff: async () => {
+    const v = await ask({title: 'Add staff', fields: [{name: 'code', label: 'Staff code (four letters)', required: true, pattern: '[A-Za-z]{4}'}, {name: 'name', label: 'Name'}, {name: 'pin', label: 'PIN (4 to 8 digits)', inputmode: 'numeric', required: true, pattern: '\\d{4,8}'}], ok: 'Add'});
+    if (!v) return;
+    try { await api('/admin/staff', {method: 'POST', body: {code: v.code, name: v.name, pin: v.pin, role: 'staff'}}); flash(v.code.toUpperCase() + ' added. Give them their PIN in person.'); show('staff'); } catch (e) { flash(e.message, true); }
+  },
+  pinStaff: async el => { const v = await ask({title: 'New PIN for ' + el.dataset.c, fields: [{name: 'pin', label: 'PIN (4 to 8 digits)', inputmode: 'numeric', required: true, pattern: '\\d{4,8}'}], ok: 'Set PIN'}); if (!v) return;
+    try { await api('/admin/staff/' + el.dataset.c, {method: 'PATCH', body: {pin: v.pin}}); flash('PIN changed for ' + el.dataset.c); } catch (e) { flash(e.message, true); } },
+  unlockStaff: async el => { try { await api('/admin/staff/' + el.dataset.c, {method: 'PATCH', body: {unlock: true}}); flash(el.dataset.c + ' unlocked'); show('staff'); } catch (e) { flash(e.message, true); } },
+  roleStaff: async el => { try { await api('/admin/staff/' + el.dataset.c, {method: 'PATCH', body: {role: el.dataset.r}}); show('staff'); } catch (e) { flash(e.message, true); } },
+  actStaff: async el => { const on = !!el.dataset.a;
+    if (!on && !(await ask({title: 'Deactivate ' + el.dataset.c + '?', body: 'They will not be able to sign in. Their events are kept.', ok: 'Deactivate', danger: true}))) return;
+    try { await api('/admin/staff/' + el.dataset.c, {method: 'PATCH', body: {active: on}}); show('staff'); } catch (e) { flash(e.message, true); } },
+  sbTab: el => { S.sbTab = el.dataset.v; S.data.sb = null; show('sandbag'); },
+  reveal: el => { S.reveal[el.dataset.id] = !S.reveal[el.dataset.id]; render(); },
+  addSb: async () => { const v = await ask({title: 'Add a pass to the Quick Sandbag list', body: 'Use this only when an event could not be logged in the app.', fields: [{name: 'pass', label: 'Pass number', inputmode: 'numeric', required: true}], ok: 'Add to the list'}); if (!v) return;
+    try { await api('/admin/sandbag', {method: 'POST', body: {pass: v.pass}}); flash('Pass added to the list'); show('list'); } catch (e) { flash(e.message, true); } },
+  clearSb: async el => { const v = await ask({title: 'Remove ' + mask(el.dataset.p) + ' from the list?', body: 'The guest will be able to load lifts without passing the Safety Refresher. The reason goes in the audit log.', fields: [{name: 'reason', label: 'Reason', required: true}], ok: 'Remove from the list', danger: true}); if (!v) return;
+    try { await api('/admin/sandbag/' + el.dataset.id + '/clear', {method: 'POST', body: {reason: v.reason}}); flash('Removed from the list'); show('sandbag'); } catch (e) { flash(e.message, true); } },
+  qTab: el => { S.qTab = el.dataset.v; render(); },
+  newDraft: () => { S.edit = null; render(); setTimeout(() => { document.getElementById('draft').scrollIntoView({block: 'start'}); document.querySelector('#qf textarea').focus(); }, 0); },
+  editQ: el => { S.edit = JSON.parse(JSON.stringify(S.data.qs.find(q => q.id === +el.dataset.id))); render(); document.getElementById('draft').scrollIntoView({block: 'start'}); },
+  cancelEdit: () => { S.edit = null; render(); },
+  delQ: async el => { const q = S.data.qs.find(x => x.id === +el.dataset.id);
+    if (!(await ask({title: 'Delete question ' + q.id + '?', body: '“' + esc(q.content.en.q) + '” and its translations will be removed from the bank. Past attempts keep their scores. This can’t be undone; pausing hides a question without deleting it.', ok: 'Delete question', danger: true}))) return;
+    try { await api('/admin/questions/' + q.id, {method: 'DELETE'}); flash('Question ' + q.id + ' deleted'); show('questions'); } catch (e) { flash(e.message, true); } },
+  revealLift: async () => { try { S.lift = await api('/admin/lift'); render(); } catch (e) { flash(e.message, true); } },
+  hideLift: () => { S.lift = null; S.liftEdit = null; render(); },
+  copyLift: () => { const L = S.lift; navigator.clipboard.writeText(`Endpoint: ${location.origin}/api/lift/sandbag\nAPI user: ${L.user}\nPassword: ${L.password}`).then(() => flash('Copied'), () => flash('Copy failed; select the text instead', true)); },
+  editLift: () => { S.liftEdit = {user: S.lift.user, password: ''}; render(); },
+  genLift: () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', r = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => a[x % a.length]).join('');
+    S.liftEdit = {user: 'liftaccess-' + r(4).toLowerCase(), password: r(24)}; render(); },
+  cancelLift: () => { S.liftEdit = null; render(); },
+  askRm: el => { S.rm = String(el.dataset.id); render(); const i = document.querySelector('#rmF input'); if (i) i.focus(); },
+  cancelRm: () => { S.rm = null; render(); }
+};
+const CHG = {
+  mtn: el => { S.mtn = el.value; save('misty.admin.mtn', S.mtn); show(S.page); },
+  qStatus: async el => { try { await api('/admin/questions/' + el.dataset.id, {method: 'PATCH', body: {status: el.value}}); flash('Question ' + el.dataset.id + ' is now ' + el.value); show('questions'); } catch (e) { flash(e.message, true); show('questions'); } }
+};
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (el.tagName !== 'A') e.preventDefault(); A[el.dataset.act](el); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[data-act]')) A[e.target.dataset.act](e.target); if (e.key === 'Escape' && S.drawer) A.closeEv(); });
+document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el) CHG[el.dataset.chg](el); });
+document.addEventListener('submit', async e => {
+  const f = e.target; if (f.id === 'dlgForm') return; e.preventDefault();
+  const v = Object.fromEntries(new FormData(f));
+  if (f.id === 'loginF') {
+    const m = document.getElementById('loginMsg'); m.textContent = 'Signing in…';
+    try { const r = await api('/auth/login', {method: 'POST', body: {code: v.code, pin: v.pin}}); S.me = Object.assign({token: r.token}, r.staff); save('misty.admin', S.me); route(); }
+    catch (err) { m.textContent = err.message; }
+  } else if (f.id === 'liftF') {
+    try { await api('/admin/lift', {method: 'PUT', body: {user: v.user, password: v.password}}); S.liftEdit = null; S.lift = await api('/admin/lift'); flash('Saved. The old API user and password no longer work.'); }
+    catch (err) { flash(err.message, true); }
+  } else if (f.id === 'rmF') {
+    try { await api('/admin/sandbag/' + S.rm + '/clear', {method: 'POST', body: {reason: v.reason}}); S.rm = null; flash('Removed from the list. Lift Access drops it at its next read.'); show('list'); }
+    catch (err) { flash(err.message, true); }
+  } else if (f.id === 'evf') { S.f = Object.fromEntries(Object.entries(v).filter(([, x]) => x)); show('events'); }
+  else if (f.id === 'qf') {
+    const en = {q: v.q.trim(), a: [v.a0, v.a1, v.a2, v.a3].map(x => x.trim()), e: v.e.trim()};
+    try {
+      if (S.edit) {
+        const c = Object.assign({}, S.edit.content), old = c.en;
+        const changed = old.q !== en.q || old.e !== en.e || old.a.some((x, i) => x !== en.a[i]);
+        const content = changed ? {en} : Object.assign(c, {en});
+        await api('/admin/questions/' + S.edit.id, {method: 'PATCH', body: {content, topic: v.topic, src: v.src}});
+        flash('Question ' + S.edit.id + ' saved' + (changed && Object.keys(c).length > 1 ? '. Its translations were removed because the English changed.' : ''));
+      } else { const r = await api('/admin/questions', {method: 'POST', body: {content: {en}, topic: v.topic, src: v.src}}); flash('Draft ' + r.id + ' saved'); }
+      S.edit = null; show('questions');
+    } catch (err) { flash(err.message, true); }
+  }
+});
+if (S.me) api('/me').then(m => { Object.assign(S.me, m); save('misty.admin', S.me); route(); }).catch(() => {});
+route();
+}
+</script>
+</body>
+</html>

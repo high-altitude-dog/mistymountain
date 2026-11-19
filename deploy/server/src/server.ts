@@ -1,0 +1,569 @@
+// Misty Mountain Safety API: staff app sync, Quick Sandbag list, Safety Refresher and admin panel.
+import Fastify, { FastifyReply, FastifyRequest } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import pg from 'pg';
+import { createHmac, createHash, createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { readFileSync, existsSync, mkdirSync, createReadStream } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const env = (k: string, d?: string) => {
+  const v = process.env[k] ?? d;
+  if (v === undefined) throw new Error(`Missing environment variable ${k}`);
+  return v;
+};
+const PORT = +env('PORT', '8080');
+const SECRET = env('SECRET');
+const WEB = env('WEB_DIR', path.resolve('..', 'web'));
+const DBDIR = env('DB_DIR', path.resolve('..', 'db'));
+const AUDIO = env('AUDIO_DIR', path.resolve('.', 'data', 'audio'));
+const PASS_MARK = 18, TEST_LEN = 20, RETENTION = '25 months', LOCK_AFTER = 5, LOCK_FOR = '2 hours';
+const OUTCOMES = ['fb', 'inc', 'qs', 'san'];
+const LANGS = ['en', 'fr', 'es', 'ja', 'pt', 'ru'];
+mkdirSync(AUDIO, { recursive: true });
+
+const pool = new pg.Pool({ connectionString: env('DATABASE_URL'), max: 10 });
+const q = (text: string, params: unknown[] = []) => pool.query(text, params);
+
+// ---------- auth ----------
+const hashPin = (pin: string) => { const salt = randomBytes(16); return salt.toString('hex') + ':' + scryptSync(pin, salt, 32).toString('hex'); };
+const checkPin = (pin: string, stored: string) => {
+  const [s, h] = stored.split(':');
+  const a = scryptSync(pin, Buffer.from(s, 'hex'), 32), b = Buffer.from(h, 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+const b64 = (s: string) => Buffer.from(s).toString('base64url');
+const sign = (body: string) => createHmac('sha256', SECRET).update(body).digest('base64url');
+type Who = { c: string; r: 'staff' | 'admin'; n: string; exp: number };
+const makeToken = (w: Omit<Who, 'exp'>, days = 14) => { const body = b64(JSON.stringify({ ...w, exp: Date.now() + days * 864e5 })); return body + '.' + sign(body); };
+function readToken(req: FastifyRequest): Who | null {
+  const h = req.headers.authorization || '';
+  const t = h.startsWith('Bearer ') ? h.slice(7) : (req.query as any)?.t;
+  if (!t || typeof t !== 'string') return null;
+  const [body, sig] = t.split('.');
+  if (!body || !sig || sign(body) !== sig) return null;
+  try { const w = JSON.parse(Buffer.from(body, 'base64url').toString()) as Who; return w.exp > Date.now() ? w : null; } catch { return null; }
+}
+class HttpError extends Error { constructor(public code: number, msg: string) { super(msg); } }
+const need = (req: FastifyRequest, role?: 'admin') => {
+  const w = readToken(req);
+  if (!w) throw new HttpError(401, 'Sign in again');
+  if (role === 'admin' && w.r !== 'admin') throw new HttpError(403, 'Admins only');
+  return w;
+};
+// The Lift Access password is stored encrypted (AES-256-GCM, key derived from SECRET) so admins can reveal it.
+const encKey = createHash('sha256').update('lift:' + SECRET).digest();
+const encrypt = (t: string) => { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', encKey, iv); const d = Buffer.concat([c.update(t, 'utf8'), c.final()]); return [iv, c.getAuthTag(), d].map(b => b.toString('base64url')).join('.'); };
+const decrypt = (t: string) => { const [iv, tag, d] = t.split('.').map(x => Buffer.from(x, 'base64url')); const c = createDecipheriv('aes-256-gcm', encKey, iv); c.setAuthTag(tag); return Buffer.concat([c.update(d), c.final()]).toString('utf8'); };
+const genSecret = (n: number) => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let out = ''; for (const b of randomBytes(n)) out += a[b % a.length]; return out; };
+const getSetting = async (k: string) => (await q('SELECT value FROM settings WHERE key=$1', [k])).rows[0]?.value;
+const setSetting = (k: string, v: unknown) => q('INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, JSON.stringify(v)]);
+const audit = (who: string | null, action: string, detail: unknown = null) => q('INSERT INTO audit(who,action,detail) VALUES($1,$2,$3)', [who, action, JSON.stringify(detail)]);
+
+// Simple per-IP rate limit for the public refresher endpoints.
+const hits = new Map<string, number[]>();
+const limit = (req: FastifyRequest, max = 30, ms = 60_000) => {
+  const now = Date.now(), k = req.ip, a = (hits.get(k) || []).filter(t => now - t < ms);
+  a.push(now); hits.set(k, a);
+  if (a.length > max) throw new HttpError(429, 'Too many requests. Try again in a minute.');
+};
+
+const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '');
+const str = (s: unknown, max = 2000) => String(s ?? '').slice(0, max);
+
+// ---------- boot ----------
+async function migrate() {
+  await q(readFileSync(path.join(DBDIR, 'schema.sql'), 'utf8'));
+  // Seed questions are inserted once each; deleting one later does not bring it back.
+  const seedFile = path.join(DBDIR, 'seed-questions.json');
+  if (existsSync(seedFile)) {
+    const seed = JSON.parse(readFileSync(seedFile, 'utf8'));
+    let done: number[] = await getSetting('seed_done');
+    if (!done) {
+      const { rows: [{ n }] } = await q('SELECT count(*)::int n FROM questions');
+      done = n ? seed.filter((s: any) => s.id <= 50).map((s: any) => s.id) : [];
+    }
+    let added = 0;
+    for (const s of seed) {
+      if (done.includes(s.id)) continue;
+      const r = await q('INSERT INTO questions(id,status,topic,src,video,content,author,fixed_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING',
+        [s.id, 'live', s.topic, s.src, s.video ? JSON.stringify(s.video) : null, JSON.stringify(s.content), s.author || 'bank v0.3', !!s.fixed]);
+      added += r.rowCount || 0; done.push(s.id);
+    }
+    await setSetting('seed_done', done);
+    await q("SELECT setval('questions_id_seq', GREATEST((SELECT max(id) FROM questions), 1))");
+    if (added) console.log(`Seeded ${added} questions`);
+  }
+  const code = (process.env.ADMIN_CODE || '').toUpperCase(), pin = process.env.ADMIN_PIN || '';
+  if (/^[A-Z]{4}$/.test(code) && pin) {
+    const { rowCount } = await q('SELECT 1 FROM staff WHERE code=$1', [code]);
+    if (!rowCount) { await q('INSERT INTO staff(code,name,role,pin_hash) VALUES($1,$2,$3,$4)', [code, process.env.ADMIN_NAME || 'Administrator', 'admin', hashPin(pin)]); console.log('Created admin', code); }
+  }
+  if (!(await getSetting('lift_user'))) {
+    await setSetting('lift_user', process.env.LIFT_USER || 'liftaccess-' + genSecret(4).toLowerCase());
+    await setSetting('lift_pass', encrypt(process.env.LIFT_PASSWORD || genSecret(24)));
+    await setSetting('lift_changed', { at: new Date(), by: 'install' });
+  }
+  await q("DELETE FROM settings WHERE key='lift_key'");
+}
+async function retention() {
+  const r1 = await q(`DELETE FROM events WHERE started_at < now() - interval '${RETENTION}'`);
+  const r2 = await q(`DELETE FROM attempts WHERE finished_at < now() - interval '${RETENTION}'`);
+  const r3 = await q(`DELETE FROM sandbag WHERE cleared_at IS NOT NULL AND cleared_at < now() - interval '${RETENTION}'`);
+  const r4 = await q(`DELETE FROM audit WHERE at < now() - interval '${RETENTION}'`);
+  const n = (r1.rowCount || 0) + (r2.rowCount || 0) + (r3.rowCount || 0) + (r4.rowCount || 0);
+  if (n) await audit('system', 'retention', { events: r1.rowCount, attempts: r2.rowCount, sandbag: r3.rowCount, audit: r4.rowCount });
+}
+
+const app = Fastify({ logger: { level: 'info' }, trustProxy: true, bodyLimit: 2 * 1024 * 1024 });
+app.setErrorHandler((err: any, _req, reply) => {
+  const code = err instanceof HttpError ? err.code : err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
+  if (code >= 500) app.log.error(err);
+  reply.code(code).send({ error: code >= 500 ? 'Server error' : err.message });
+});
+app.addContentTypeParser(/^audio\//, { parseAs: 'buffer', bodyLimit: 12 * 1024 * 1024 }, (_r, body, done) => done(null, body));
+
+// ---------- health and auth ----------
+app.get('/api/health', async () => { await q('SELECT 1'); return { ok: true, time: new Date().toISOString() }; });
+
+app.post('/api/auth/login', async (req) => {
+  limit(req, 20);
+  const b = req.body as any || {};
+  const code = str(b.code, 4).toUpperCase(), pin = str(b.pin, 32);
+  const { rows: [s] } = await q('SELECT * FROM staff WHERE code=$1 AND active', [code]);
+  // Brute-force protection: 5 wrong PINs lock the account for 2 hours (an admin can unlock it sooner).
+  if (s && s.locked_until && new Date(s.locked_until) > new Date()) {
+    await audit(code, 'login refused: locked');
+    throw new HttpError(423, `This account is locked after ${LOCK_AFTER} wrong PINs. Try again after ${new Date(s.locked_until).toLocaleTimeString('en-CA', { timeZone: 'America/Vancouver', hour: '2-digit', minute: '2-digit', hour12: false })} (Pacific), or ask an admin to unlock it.`);
+  }
+  if (!s || !checkPin(pin, s.pin_hash)) {
+    if (s) {
+      const { rows: [u] } = await q(`UPDATE staff SET
+        locked_until = CASE WHEN failed_count + 1 >= $2 THEN now() + interval '${LOCK_FOR}' ELSE locked_until END,
+        failed_count = CASE WHEN failed_count + 1 >= $2 THEN 0 ELSE failed_count + 1 END
+        WHERE code=$1 RETURNING failed_count, locked_until`, [code, LOCK_AFTER]);
+      if (u.locked_until && new Date(u.locked_until) > new Date()) {
+        await audit(code, 'account locked', { until: u.locked_until });
+        throw new HttpError(423, `Wrong PIN. That was the ${LOCK_AFTER}th wrong PIN, so this account is now locked for 2 hours. An admin can unlock it sooner.`);
+      }
+      await audit(code, 'login failed', { attempt: u.failed_count });
+      if (u.failed_count >= LOCK_AFTER - 2) throw new HttpError(401, `Staff code or PIN not recognised. ${LOCK_AFTER - u.failed_count} more wrong PIN${LOCK_AFTER - u.failed_count > 1 ? 's' : ''} will lock this account for 2 hours.`);
+    } else await audit(code, 'login failed');
+    throw new HttpError(401, 'Staff code or PIN not recognised');
+  }
+  await q('UPDATE staff SET last_seen=now(), failed_count=0, locked_until=NULL WHERE code=$1', [code]);
+  return { token: makeToken({ c: s.code, r: s.role, n: s.name }), staff: { code: s.code, name: s.name, role: s.role } };
+});
+app.get('/api/me', async (req) => { const w = need(req); return { code: w.c, name: w.n, role: w.r }; });
+
+// ---------- staff app ----------
+type InEvent = { ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; notes?: string };
+async function saveEvent(e: InEvent, staff: string) {
+  if (!/^[A-Z]{4}-[BW]-\d{8}-\d{6}-[0-9A-Z]{8}$/.test(e.ref || '')) throw new Error('Bad reference');
+  if (!OUTCOMES.includes(e.out)) throw new Error('Bad outcome');
+  if (e.ref.slice(0, 4) !== staff) throw new Error('Reference belongs to another staff code');
+  const cred = e.guest && e.guest.cred ? digits(e.guest.cred).slice(0, 32) : null;
+  if (e.out === 'qs' && !cred) throw new Error('Quick Sandbag needs a pass number');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const r = await client.query(`INSERT INTO events(ref,short_code,mountain,staff_code,started_at,entered_later,observations,observed,logged,guest,pass_number,severity,outcome,notes)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (ref) DO NOTHING`,
+      [e.ref, str(e.short, 8), e.mountain === 'W' ? 'W' : 'B', staff, new Date(e.start), !!e.later, (e.obs || []).map(o => str(o, 200)).slice(0, 10),
+       e.observed ? JSON.stringify(e.observed) : null, e.logged ? JSON.stringify(e.logged) : null, e.guest ? JSON.stringify(e.guest) : null, cred,
+       e.sev == null ? null : Math.max(0, Math.min(100, Math.round(e.sev))), e.out, str(e.notes, 4000)]);
+    if (r.rowCount && e.out === 'qs' && cred)
+      await client.query('INSERT INTO sandbag(pass_number,first_ref) VALUES($1,$2) ON CONFLICT (pass_number) WHERE cleared_at IS NULL DO NOTHING', [cred, e.ref]);
+    await client.query('COMMIT');
+    return r.rowCount ? 'saved' : 'already saved';
+  } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
+}
+app.post('/api/events', async (req) => {
+  const w = need(req);
+  const list = ((req.body as any)?.events || []) as InEvent[];
+  const saved: string[] = [], errors: { ref: string; error: string }[] = [];
+  for (const e of list.slice(0, 200)) {
+    try { await saveEvent(e, w.c); saved.push(e.ref); }
+    catch (err: any) { errors.push({ ref: e?.ref, error: err.message }); }
+  }
+  return { saved, errors };
+});
+app.put('/api/events/:ref/audio', async (req) => {
+  const w = need(req);
+  const ref = (req.params as any).ref as string;
+  const { rows: [e] } = await q('SELECT staff_code FROM events WHERE ref=$1', [ref]);
+  if (!e) throw new HttpError(404, 'Sync the event first');
+  if (e.staff_code !== w.c && w.r !== 'admin') throw new HttpError(403, 'Not your event');
+  const buf = req.body as Buffer;
+  if (!Buffer.isBuffer(buf) || !buf.length) throw new HttpError(400, 'No audio');
+  const type = (req.headers['content-type'] || 'audio/webm').split(';')[0];
+  const ext = type.includes('mp4') || type.includes('aac') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+  const file = ref.replace(/[^A-Z0-9-]/g, '') + '.' + ext;
+  await writeFile(path.join(AUDIO, file), buf);
+  await q('UPDATE events SET audio_path=$2 WHERE ref=$1', [ref, file]);
+  return { ok: true };
+});
+app.get('/api/events/history', async (req) => {
+  need(req);
+  const pass = digits((req.query as any).pass);
+  if (pass.length < 6) return [];
+  const { rows } = await q(`SELECT ref, short_code short, started_at start, observations obs, severity sev, outcome out, staff_code staff, observed, mountain
+    FROM events WHERE pass_number=$1 ORDER BY started_at DESC LIMIT 50`, [pass]);
+  const { rows: [sb] } = await q('SELECT listed_at FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [pass]);
+  return { events: rows, listedSince: sb ? sb.listed_at : null };
+});
+
+// ---------- Lift Access (read-only, HTTP Basic authentication) ----------
+let lastReadWrite = 0;
+const same = (x: string, y: string) => timingSafeEqual(createHash('sha256').update(x).digest(), createHash('sha256').update(y).digest());
+app.get('/api/lift/sandbag', async (req, reply) => {
+  limit(req, 60);   // rate-limited rather than locked, so a stranger can't lock Lift Access out
+  const h = req.headers.authorization || '';
+  const pair = h.startsWith('Basic ') ? Buffer.from(h.slice(6), 'base64').toString('utf8') : '';
+  const i = pair.indexOf(':'), u = i < 0 ? '' : pair.slice(0, i), pw = i < 0 ? '' : pair.slice(i + 1);
+  const okUser = same(u, await getSetting('lift_user')), okPass = same(pw, decrypt(await getSetting('lift_pass')));
+  if (!okUser || !okPass) {
+    reply.header('www-authenticate', 'Basic realm="Misty Quick Sandbag List", charset="UTF-8"');
+    throw new HttpError(401, 'Wrong API user or password');
+  }
+  if (Date.now() - lastReadWrite > 30_000) { lastReadWrite = Date.now(); await setSetting('lift_last_read', new Date()); }
+  const { rows } = await q('SELECT pass_number, listed_at FROM sandbag WHERE cleared_at IS NULL ORDER BY listed_at');
+  reply.header('cache-control', 'no-store');
+  if ((req.query as any).format === 'csv') {
+    reply.type('text/csv; charset=utf-8');
+    return 'pass_number,listed_at\n' + rows.map(r => `${r.pass_number},${r.listed_at.toISOString()}`).join('\n') + '\n';
+  }
+  return { generated: new Date().toISOString(), count: rows.length, passes: rows };
+});
+
+// ---------- Safety Refresher (public) ----------
+app.post('/api/refresher/check', async (req) => {
+  limit(req);
+  const pass = digits((req.body as any)?.pass);
+  if (pass.length < 6) throw new HttpError(400, 'Pass number too short');
+  const { rows: [sb] } = await q('SELECT listed_at FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [pass]);
+  return { listed: !!sb };
+});
+app.get('/api/refresher/questions', async (_req, reply) => {
+  reply.header('cache-control', 'no-store');
+  const { rows } = await q("SELECT id, topic, src, video, content, fixed_order fixed FROM questions WHERE status='live' ORDER BY id");
+  return rows;
+});
+app.post('/api/refresher/attempt', async (req) => {
+  limit(req);
+  const b = (req.body as any) || {};
+  const pass = digits(b.pass);
+  const answers = Array.isArray(b.answers) ? b.answers : [];
+  if (pass.length < 6) throw new HttpError(400, 'Pass number too short');
+  const ids = answers.map((a: any) => +a.id);
+  if (answers.length !== TEST_LEN || new Set(ids).size !== TEST_LEN) throw new HttpError(400, `A test has ${TEST_LEN} different questions`);
+  const { rows: known } = await q('SELECT id FROM questions WHERE id = ANY($1)', [ids]);
+  if (known.length !== TEST_LEN) throw new HttpError(400, 'Unknown question');
+  const marked = answers.map((a: any) => ({ id: +a.id, ok: +a.pick === 0 }));   // option 0 is always the correct one
+  const score = marked.filter((m: any) => m.ok).length, passed = score >= PASS_MARK;
+  const lang = LANGS.includes(b.language) ? b.language : 'en';
+  const started = isNaN(Date.parse(b.startedAt)) ? new Date() : new Date(b.startedAt);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [sb] } = await client.query('SELECT * FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL FOR UPDATE', [pass]);
+    if (!sb) { await client.query('ROLLBACK'); return { recorded: false, score, total: TEST_LEN, passed, listed: false }; }
+    const { rows: [att] } = await client.query('INSERT INTO attempts(pass_number,sandbag_id,started_at,language,score,total,passed,answers) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
+      [pass, sb.id, started, lang, score, TEST_LEN, passed, JSON.stringify(marked)]);
+    let history: any = null;
+    if (passed) {
+      await client.query("UPDATE sandbag SET cleared_at=now(), cleared_how='passed' WHERE id=$1", [sb.id]);
+      const { rows: at } = await client.query('SELECT started_at, finished_at, score FROM attempts WHERE sandbag_id=$1 ORDER BY started_at', [sb.id]);
+      history = { listedAt: sb.listed_at, firstStartedAt: at[0].started_at, passedAt: new Date(), attempts: at };
+    }
+    await client.query('COMMIT');
+    return { recorded: true, attemptId: att.id, score, total: TEST_LEN, passed, listed: !passed, history };
+  } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
+});
+
+// Free-text comments from the end of the quiz or exam (no pass number is stored with them).
+app.post('/api/refresher/comment', async (req) => {
+  limit(req, 10);
+  const b = (req.body as any) || {};
+  const text = str(b.text, 3000).trim();
+  if (text.length < 2) throw new HttpError(400, 'Write a comment first');
+  const mode = ['test', 'quiz', 'practice'].includes(b.mode) ? b.mode : 'quiz';
+  const att = Number.isInteger(b.attemptId) ? b.attemptId : null;
+  await q('INSERT INTO comments(language,mode,attempt_id,text) VALUES($1,$2,(SELECT id FROM attempts WHERE id=$3),$4)', [LANGS.includes(b.language) ? b.language : 'en', mode, att, text]);
+  return { ok: true };
+});
+
+// ---------- admin ----------
+const mtnWhere = (m: unknown, col = 'mountain') => (m === 'B' || m === 'W' ? `${col}='${m}'` : 'true');
+app.get('/api/admin/summary', async (req) => {
+  need(req, 'admin');
+  const m = mtnWhere((req.query as any).mountain);
+  const today = `started_at >= date_trunc('day', now() AT TIME ZONE 'America/Vancouver') AT TIME ZONE 'America/Vancouver'`;
+  const [t, w, out, list, tests, staff, last] = await Promise.all([
+    q(`SELECT count(*)::int n FROM events WHERE ${m} AND ${today}`),
+    q(`SELECT count(*)::int n FROM events WHERE ${m} AND started_at > now() - interval '7 days'`),
+    q(`SELECT outcome, count(*)::int n FROM events WHERE ${m} AND started_at > now() - interval '30 days' GROUP BY outcome`),
+    q('SELECT count(*)::int n FROM sandbag WHERE cleared_at IS NULL'),
+    q(`SELECT count(*)::int attempts, count(*) FILTER (WHERE passed)::int passed FROM attempts WHERE finished_at > now() - interval '30 days'`),
+    q(`SELECT count(DISTINCT staff_code)::int n FROM events WHERE ${m} AND started_at > now() - interval '7 days'`),
+    q(`SELECT ref, short_code short, started_at start, observations obs, outcome out, staff_code staff, observed, mountain FROM events WHERE ${m} ORDER BY started_at DESC LIMIT 8`)
+  ]);
+  const days = await q(`SELECT to_char(d, 'YYYY-MM-DD') AS "day", (SELECT count(*)::int FROM events WHERE ${m} AND (started_at AT TIME ZONE 'America/Vancouver')::date = d) n
+    FROM generate_series((now() AT TIME ZONE 'America/Vancouver')::date - 13, (now() AT TIME ZONE 'America/Vancouver')::date, interval '1 day') d`);
+  return { today: t.rows[0].n, week: w.rows[0].n, outcomes30: Object.fromEntries(out.rows.map(r => [r.outcome, r.n])), onList: list.rows[0].n,
+    tests30: tests.rows[0], activeStaff7: staff.rows[0].n, recent: last.rows, days: days.rows };
+});
+
+function eventFilter(qs: any) {
+  const where: string[] = [], p: unknown[] = [];
+  const add = (sql: string, v: unknown) => { p.push(v); where.push(sql.replace('?', '$' + p.length)); };
+  if (qs.mountain === 'B' || qs.mountain === 'W') add('mountain=?', qs.mountain);
+  if (OUTCOMES.includes(qs.outcome)) add('outcome=?', qs.outcome);
+  if (/^[A-Z]{4}$/i.test(qs.staff || '')) add('staff_code=?', qs.staff.toUpperCase());
+  if (digits(qs.pass).length >= 4) add("pass_number LIKE '%' || ? || '%'", digits(qs.pass));
+  if (qs.from && !isNaN(Date.parse(qs.from))) add('started_at >= ?', new Date(qs.from));
+  if (qs.to && !isNaN(Date.parse(qs.to))) add('started_at < ?', new Date(Date.parse(qs.to) + 864e5));
+  if (qs.text) { p.push(String(qs.text).replace(/-/g, '')); const i = '$' + p.length; where.push(`(replace(ref,'-','') ILIKE '%' || ${i} || '%' OR short_code ILIKE '%' || ${i} || '%' OR notes ILIKE '%' || ${i} || '%')`); }
+  return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', p };
+}
+app.get('/api/admin/events', async (req) => {
+  need(req, 'admin');
+  const f = eventFilter(req.query);
+  const lim = Math.min(500, +(req.query as any).limit || 200);
+  const { rows } = await q(`SELECT *, (audio_path IS NOT NULL) has_audio FROM events ${f.sql} ORDER BY started_at DESC LIMIT ${lim}`, f.p);
+  const { rows: [{ n }] } = await q(`SELECT count(*)::int n FROM events ${f.sql}`, f.p);
+  rows.forEach(r => delete r.audio_path);
+  return { total: n, rows };
+});
+const csvCell = (v: unknown) => { const s = v == null ? '' : typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v instanceof Date ? v.toISOString() : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+app.get('/api/admin/export/:what', async (req, reply) => {
+  const w = need(req, 'admin');
+  const what = (req.params as any).what;
+  let rows: any[];
+  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') observations, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, received_at FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
+  else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, cleared_at, cleared_how, cleared_by FROM sandbag ORDER BY listed_at')).rows;
+  else if (what === 'attempts.csv') rows = (await q('SELECT pass_number, started_at, finished_at, language, score, total, passed FROM attempts ORDER BY finished_at')).rows;
+  else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
+  else if (what === 'questions.csv') rows = (await q("SELECT id, status, topic, src, content->'en'->>'q' question, content->'en'->'a'->>0 correct, content->'en'->>'e' why, author, updated_at FROM questions ORDER BY id")).rows;
+  else throw new HttpError(404, 'Unknown export');
+  await audit(w.c, 'export', { what, rows: rows.length });
+  reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="misty-${what.replace('.csv', '')}-${new Date().toISOString().slice(0, 10)}.csv"`);
+  if (!rows.length) return '';
+  const cols = Object.keys(rows[0]);
+  return '﻿' + cols.join(',') + '\n' + rows.map(r => cols.map(c => csvCell(r[c])).join(',')).join('\n') + '\n';
+});
+app.get('/api/admin/events/:ref/audio', async (req, reply) => {
+  need(req, 'admin');
+  const { rows: [e] } = await q('SELECT audio_path FROM events WHERE ref=$1', [(req.params as any).ref]);
+  if (!e || !e.audio_path) throw new HttpError(404, 'No voice note');
+  const ext = path.extname(e.audio_path);
+  reply.type(ext === '.m4a' ? 'audio/mp4' : ext === '.ogg' ? 'audio/ogg' : 'audio/webm');
+  return reply.send(createReadStream(path.join(AUDIO, path.basename(e.audio_path))));
+});
+
+app.get('/api/admin/staff', async (req) => {
+  need(req, 'admin');
+  const { rows } = await q(`SELECT s.code, s.name, s.role, s.active, s.created_at, s.last_seen, CASE WHEN s.locked_until > now() THEN s.locked_until END locked_until, s.failed_count,
+    (SELECT count(*)::int FROM events e WHERE e.staff_code=s.code AND e.started_at > now() - interval '30 days') events30
+    FROM staff s ORDER BY s.active DESC, s.code`);
+  return rows;
+});
+app.post('/api/admin/staff', async (req) => {
+  const w = need(req, 'admin');
+  const b = (req.body as any) || {};
+  const code = str(b.code, 4).toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) throw new HttpError(400, 'Staff code must be four letters');
+  if (!/^\d{4,8}$/.test(b.pin || '')) throw new HttpError(400, 'PIN must be 4 to 8 digits');
+  const role = b.role === 'admin' ? 'admin' : 'staff';
+  const r = await q('INSERT INTO staff(code,name,role,pin_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [code, str(b.name, 80), role, hashPin(b.pin)]);
+  if (!r.rowCount) throw new HttpError(409, 'That staff code is already used');
+  await audit(w.c, 'staff added', { code, role });
+  return { ok: true };
+});
+app.patch('/api/admin/staff/:code', async (req) => {
+  const w = need(req, 'admin');
+  const code = (req.params as any).code.toUpperCase(), b = (req.body as any) || {};
+  const sets: string[] = [], p: unknown[] = [code];
+  const set = (col: string, v: unknown) => { p.push(v); sets.push(`${col}=$${p.length}`); };
+  if (b.name != null) set('name', str(b.name, 80));
+  if (b.role === 'admin' || b.role === 'staff') { if (code === w.c && b.role !== 'admin') throw new HttpError(400, "You can't remove your own admin role"); set('role', b.role); }
+  if (typeof b.active === 'boolean') { if (code === w.c && !b.active) throw new HttpError(400, "You can't deactivate yourself"); set('active', b.active); }
+  if (b.pin != null) { if (!/^\d{4,8}$/.test(b.pin)) throw new HttpError(400, 'PIN must be 4 to 8 digits'); set('pin_hash', hashPin(b.pin)); }
+  if (b.pin != null || b.unlock === true) { set('locked_until', null); set('failed_count', 0); }
+  if (!sets.length) return { ok: true };
+  const r = await q(`UPDATE staff SET ${sets.join(',')} WHERE code=$1`, p);
+  if (!r.rowCount) throw new HttpError(404, 'No such staff code');
+  await audit(w.c, b.unlock === true && Object.keys(b).length === 1 ? 'account unlocked' : 'staff changed', { code, fields: Object.keys(b).map(k => k === 'pin' ? 'pin (reset)' : k) });
+  return { ok: true };
+});
+
+app.get('/api/admin/sandbag', async (req) => {
+  const w = need(req);
+  const open = (req.query as any).state !== 'cleared';
+  if (!open && w.r !== 'admin') throw new HttpError(403, 'Admins only');
+  const { rows } = await q(`SELECT s.*, (SELECT count(*)::int FROM attempts a WHERE a.sandbag_id=s.id) attempts,
+      (SELECT max(score) FROM attempts a WHERE a.sandbag_id=s.id) best,
+      (SELECT count(*)::int FROM events e WHERE e.pass_number=s.pass_number) events,
+      e.staff_code, e.mountain, e.observations, e.short_code
+    FROM sandbag s LEFT JOIN events e ON e.ref=s.first_ref
+    WHERE ${open ? 's.cleared_at IS NULL' : 's.cleared_at IS NOT NULL'} ORDER BY ${open ? 's.listed_at DESC' : 's.cleared_at DESC'} LIMIT 1000`);
+  if (w.r !== 'admin') rows.forEach(r => { r.pass_number = '•••• ' + String(r.pass_number).slice(-4); r.first_ref = null; });
+  return rows;
+});
+app.post('/api/admin/sandbag', async (req) => {
+  const w = need(req, 'admin');
+  const pass = digits((req.body as any)?.pass);
+  if (pass.length < 6) throw new HttpError(400, 'Pass number too short');
+  const r = await q('INSERT INTO sandbag(pass_number) VALUES($1) ON CONFLICT (pass_number) WHERE cleared_at IS NULL DO NOTHING', [pass]);
+  if (!r.rowCount) throw new HttpError(409, 'That pass is already on the list');
+  await audit(w.c, 'sandbag added by admin', { pass });
+  return { ok: true };
+});
+app.post('/api/admin/sandbag/:id/clear', async (req) => {
+  const w = need(req, 'admin');
+  const reason = str((req.body as any)?.reason, 300).trim();
+  if (reason.length < 3) throw new HttpError(400, 'Give a reason');
+  const r = await q("UPDATE sandbag SET cleared_at=now(), cleared_how=$2, cleared_by=$3 WHERE id=$1 AND cleared_at IS NULL RETURNING pass_number", [+(req.params as any).id, 'admin: ' + reason, w.c]);
+  if (!r.rowCount) throw new HttpError(404, 'Not on the list');
+  await audit(w.c, 'sandbag cleared by admin', { pass: r.rows[0].pass_number, reason });
+  return { ok: true };
+});
+app.get('/api/admin/comments', async (req) => {
+  need(req, 'admin');
+  return (await q(`SELECT c.id, c.at, c.language, c.mode, c.text, a.score, a.passed FROM comments c LEFT JOIN attempts a ON a.id=c.attempt_id ORDER BY c.at DESC LIMIT 500`)).rows;
+});
+app.get('/api/admin/attempts', async (req) => {
+  need(req, 'admin');
+  const pass = digits((req.query as any).pass);
+  const { rows } = await q(`SELECT id, pass_number, started_at, finished_at, language, score, total, passed FROM attempts ${pass ? 'WHERE pass_number=$1' : ''} ORDER BY finished_at DESC LIMIT 200`, pass ? [pass] : []);
+  return rows;
+});
+
+// Question bank: every signed-in user can read and draft; admins set status and delete.
+function checkContent(c: any) {
+  const en = c && c.en;
+  if (!en || !str(en.q).trim() || !Array.isArray(en.a) || en.a.length !== 4 || en.a.some((x: unknown) => !str(x).trim()) || !str(en.e).trim())
+    throw new HttpError(400, 'A question needs the English question, the correct answer, three wrong answers and an explanation');
+  const out: any = {};
+  for (const l of LANGS) if (c[l] && c[l].q) out[l] = { q: str(c[l].q, 400), a: (c[l].a || []).slice(0, 4).map((x: unknown) => str(x, 200)), e: str(c[l].e, 800), ...(c[l].vt ? { vt: str(c[l].vt, 120) } : {}) };
+  return out;
+}
+const TOPICS = ['code', 'slow', 'slope', 'park', 'lift', 'bounds', 'prep', 'sis'];
+app.get('/api/admin/questions', async (req) => {
+  need(req);
+  const { rows } = await q(`SELECT id, status, topic, src, video, content, author, created_at, updated_at, updated_by, fixed_order,
+    (SELECT count(*)::int FROM attempts a, jsonb_array_elements(a.answers) x WHERE (x->>'id')::int = questions.id) asked,
+    (SELECT count(*)::int FROM attempts a, jsonb_array_elements(a.answers) x WHERE (x->>'id')::int = questions.id AND (x->>'ok')::boolean) right_n
+    FROM questions ORDER BY id`);
+  return rows;
+});
+app.post('/api/admin/questions', async (req) => {
+  const w = need(req);
+  const b = (req.body as any) || {};
+  const content = checkContent(b.content);
+  const topic = TOPICS.includes(b.topic) ? b.topic : 'code';
+  const src = ['wb', 'arc', 'dss', 'dssP', 'dssW'].includes(b.src) ? b.src : 'wb';
+  const { rows: [r] } = await q('INSERT INTO questions(status,topic,src,content,author,updated_by) VALUES($1,$2,$3,$4,$5,$5) RETURNING id', ['draft', topic, src, JSON.stringify(content), w.c]);
+  await audit(w.c, 'question drafted', { id: r.id });
+  return { id: r.id };
+});
+app.patch('/api/admin/questions/:id', async (req) => {
+  const w = need(req);
+  const id = +(req.params as any).id, b = (req.body as any) || {};
+  const { rows: [cur] } = await q('SELECT * FROM questions WHERE id=$1', [id]);
+  if (!cur) throw new HttpError(404, 'No such question');
+  const admin = w.r === 'admin';
+  if (b.status != null) {
+    if (!admin) throw new HttpError(403, 'Only admins can change the status');
+    if (!['live', 'paused', 'draft'].includes(b.status)) throw new HttpError(400, 'Bad status');
+    if (b.status === 'paused' || b.status === 'draft') {
+      const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status='live' AND id<>$1", [id]);
+      if (n < TEST_LEN) throw new HttpError(400, `At least ${TEST_LEN} questions must stay live`);
+    }
+  }
+  if (b.content != null || b.topic != null || b.src != null) {
+    if (!admin && !(cur.status === 'draft' && cur.author === w.c)) throw new HttpError(403, 'Staff can edit only their own drafts');
+  }
+  const content = b.content != null ? checkContent(b.content) : cur.content;
+  let video = cur.video, fixed = cur.fixed_order;
+  if (admin && b.video !== undefined) {
+    const v = b.video;
+    video = !v ? null : /^[\w-]{6,20}$/.test(v.yt || '') ? { yt: v.yt, title: str(v.title, 120), by: str(v.by, 80), vertical: !!v.vertical }
+      : /^\d{5,12}$/.test(v.vimeo || '') ? { vimeo: v.vimeo, title: str(v.title, 120), by: str(v.by, 80), vertical: !!v.vertical } : cur.video;
+  }
+  if (admin && typeof b.fixed === 'boolean') fixed = b.fixed;
+  await q('UPDATE questions SET status=$2, topic=$3, src=$4, content=$5, updated_at=now(), updated_by=$6, video=$7, fixed_order=$8 WHERE id=$1',
+    [id, b.status ?? cur.status, TOPICS.includes(b.topic) ? b.topic : cur.topic, b.src ?? cur.src, JSON.stringify(content), w.c, video ? JSON.stringify(video) : null, fixed]);
+  await audit(w.c, b.status != null && b.status !== cur.status ? `question ${b.status}` : 'question edited', { id });
+  return { ok: true };
+});
+app.delete('/api/admin/questions/:id', async (req) => {
+  const w = need(req, 'admin');
+  const id = +(req.params as any).id;
+  const { rows: [cur] } = await q('SELECT status FROM questions WHERE id=$1', [id]);
+  if (!cur) throw new HttpError(404, 'No such question');
+  if (cur.status === 'live') {
+    const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status='live'");
+    if (n <= TEST_LEN) throw new HttpError(400, `At least ${TEST_LEN} questions must stay live`);
+  }
+  await q('DELETE FROM questions WHERE id=$1', [id]);
+  await audit(w.c, 'question deleted', { id });
+  return { ok: true };
+});
+
+app.get('/api/admin/settings', async (req) => {
+  need(req, 'admin');
+  const { rows: [{ n }] } = await q('SELECT count(*)::int n FROM events');
+  return { retention: RETENTION, passMark: PASS_MARK, testLength: TEST_LEN, events: n };
+});
+app.get('/api/admin/lift', async (req) => {
+  const w = need(req, 'admin');
+  await audit(w.c, 'Lift Access credentials revealed');
+  const ch = await getSetting('lift_changed') || {};
+  return { path: '/api/lift/sandbag', user: await getSetting('lift_user'), password: decrypt(await getSetting('lift_pass')),
+    changedAt: ch.at, changedBy: ch.by, lastRead: await getSetting('lift_last_read') || null };
+});
+app.get('/api/admin/lift/status', async (req) => {
+  need(req);
+  return { lastRead: await getSetting('lift_last_read') || null };
+});
+app.put('/api/admin/lift', async (req) => {
+  const w = need(req, 'admin');
+  const b = (req.body as any) || {};
+  const user = str(b.user, 60).trim(), password = str(b.password, 200);
+  if (!/^[A-Za-z0-9._-]{3,40}$/.test(user)) throw new HttpError(400, 'The API user must be 3 to 40 letters, digits, dots, dashes or underscores');
+  if (password.length < 16) throw new HttpError(400, 'The password needs at least 16 characters');
+  if (/[\s:]/.test(password)) throw new HttpError(400, "The password can't contain spaces or colons");
+  await setSetting('lift_user', user); await setSetting('lift_pass', encrypt(password)); await setSetting('lift_changed', { at: new Date(), by: w.c });
+  await audit(w.c, 'Lift Access credentials changed', { user });
+  return { ok: true };
+});
+app.get('/api/admin/audit', async (req) => {
+  need(req, 'admin');
+  return (await q('SELECT * FROM audit ORDER BY at DESC LIMIT 200')).rows;
+});
+
+app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found' }));
+
+// ---------- static apps ----------
+const setHeaders = (res: any, file: string) => {
+  if (/\.(html|webmanifest)$/.test(file) || file.endsWith('sw.js') || file.endsWith('index.json')) res.setHeader('cache-control', 'no-cache');
+  else if (file.includes(`${path.sep}tiles${path.sep}`)) res.setHeader('cache-control', 'public, max-age=2592000, immutable');
+  else res.setHeader('cache-control', 'public, max-age=3600');
+};
+app.register(fastifyStatic, { root: path.join(WEB, 'refresher'), prefix: '/', setHeaders });
+app.register(fastifyStatic, { root: path.join(WEB, 'staff'), prefix: '/staff/', decorateReply: false, setHeaders });
+app.register(fastifyStatic, { root: path.join(WEB, 'admin'), prefix: '/admin/', decorateReply: false, setHeaders });
+app.get('/staff', async (_r, reply: FastifyReply) => reply.redirect('/staff/'));
+app.get('/admin', async (_r, reply: FastifyReply) => reply.redirect('/admin/'));
+
+async function start() {
+  for (let i = 0; ; i++) {
+    try { await migrate(); break; }
+    catch (err: any) { if (i > 30) throw err; console.log('Waiting for the database…', err.code || err.message); await new Promise(r => setTimeout(r, 2000)); }
+  }
+  await retention();
+  setInterval(() => retention().catch(e => app.log.error(e)), 6 * 3600e3);
+  await app.listen({ port: PORT, host: '0.0.0.0' });
+}
+start().catch(err => { console.error(err); process.exit(1); });
