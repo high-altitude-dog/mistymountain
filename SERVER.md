@@ -35,5 +35,6 @@ As reported by Canvas on 2026-11-19:
 | Date | Commit | Rollback |
 | --- | --- | --- |
 | 2026-11-19 20:07 UTC | 4e9bdc8 (Canvas 19 Nov code + 2.2 uphill map + admin list note) | Image `misty-app:prev-20261119-2006`, code `~/misty/backup-code-20261119-2006.tgz` |
+| 2026-11-19 20:30 UTC | 552d89f (2.1 zones with admin-drawn geofences) | Image `misty-app:prev-20261119-2030`, code `~/misty/backup-code-20261119-2030.tgz` |
 
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.

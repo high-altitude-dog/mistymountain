@@ -5,8 +5,8 @@ Relayed by Canvas on 2026-11-19 (bus message 9). Canvas will send each item as i
 | Item | Decision |
 | --- | --- |
 | 1.2 Lockout | As built: staff and admin sign-ins lock, admins can unlock, and the Lift feed and guest pass entry are rate-limited rather than locked. Plus the admin-only note about moving the list endpoint (done). |
-| 2.1 Zone picture | Zones are server data; admins draw each zone's geofence (polygon) in Settings → Zones; the staff app shows it on a map tile when a zone is picked. Built (Canvas messages 11 and 12). |
-| 2.2 Uphill framing | Done in the code; not deployed yet. |
+| 2.1 Zone picture | Zones are server data; admins draw each zone's geofence (polygon) in Settings → Zones; the staff app shows it on a map tile when a zone is picked. Live since 19 Nov (Canvas messages 11 and 12). |
+| 2.2 Uphill framing | Live since 19 Nov. |
 | 2.4 Staff on the map | Shown only while signed in with the app open. The server keeps the latest position only, no history. All signed-in staff see it. Grey after 10 min, gone after 30. A short note on the screen explains how it works. |
 | 2.5 Downhill alerts | In-app sound and banner only, no push service. "Downhill" means a lower GPS altitude than the reporter and within 3 km. Alerts expire after 30 seconds. Recipients tap "Seen". |
 | 4.1 Question statuses | Live (random pool), Every exam, Every quiz, Every exam and quiz. Pinned questions count toward the 20, with at most 10 pinned per mode. |
