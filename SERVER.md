@@ -29,3 +29,11 @@ As reported by Canvas on 2026-11-19:
 4. **Secrets**: `.env` is root-owned with mode 600 and holds MISTY_PORT, DB_PASSWORD, SECRET, ADMIN_CODE, ADMIN_PIN, ADMIN_NAME, LIFT_USER and LIFT_PASSWORD. The LIFT_* values only seeded the settings table; the live Lift Access credentials are in the database.
 5. **Map tiles**: `web/staff/tiles` (about 100 MB: 6 packs plus `index.json`) is only on the VM. If the deploy folder is ever replaced wholesale, keep it, or copy it off the VM first.
 6. **Database**: 10 staff accounts (ADMN plus 9 mock users), questions 1 to 50 (51 seeds on restart), and the Lift Access credentials. No real events yet.
+
+## Deploy log
+
+| Date | Commit | Rollback |
+| --- | --- | --- |
+| 2026-11-19 20:07 UTC | 4e9bdc8 (Canvas 19 Nov code + 2.2 uphill map + admin list note) | Image `misty-app:prev-20261119-2006`, code `~/misty/backup-code-20261119-2006.tgz` |
+
+Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
