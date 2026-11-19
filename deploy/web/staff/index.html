@@ -812,6 +812,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .gps-note{margin:0;font-size:14px;color:var(--ink)}
 .locate{position:absolute;right:10px;bottom:34px;z-index:500;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #111;background:#fff;color:#111;font:700 17px 'Barlow Condensed',sans-serif;cursor:pointer}
 .mapwrap{position:relative}
+.tile.zon{background:var(--go);color:var(--goInk);border-color:var(--go)}
+.ztile{position:relative;display:block;width:100%;height:200px;padding:0;border:1.5px solid var(--ink);border-radius:12px;overflow:hidden;background:#e8e6e1;cursor:pointer;touch-action:manipulation}
+.ztile #mmap{position:absolute;inset:0;pointer-events:none;background:#e8e6e1}.ztile #mmap *{pointer-events:none!important}
+.ztile .zlbl{position:absolute;left:8px;top:8px;z-index:500;padding:3px 8px;border-radius:6px;background:#fff;color:#111;border:1.5px solid #ff5f00;font:700 17px 'Barlow Condensed',sans-serif;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ztile .zcopy{position:absolute;right:6px;top:4px;z-index:500;font:500 10px Barlow,sans-serif;color:#333;background:rgba(255,255,255,.7);padding:0 3px;border-radius:3px}
+.ztile .zstrips{position:absolute;left:0;right:0;bottom:0;z-index:500;display:flex;flex-direction:column}
+.ztile .zstrip{background:rgba(13,15,18,.8);color:#fff;font:600 17px/1.2 'Barlow Condensed',sans-serif;padding:7px 10px;text-align:left}
+.ztile .zstrip.warn{background:rgba(255,247,224,.95);color:#3d2a00;font:500 14px/1.3 Barlow,sans-serif}
 #lmap{height:clamp(240px, calc(100svh - 360px), 560px);border-radius:12px;border:2px solid var(--ink);background:#e8e6e1}
 .leaflet-container{font:500 13px Barlow,sans-serif}
 .uphill-lbl{position:absolute;transform:translate(-50%,-130%);white-space:nowrap;font:600 12px/1.2 system-ui,sans-serif;color:#7a2e00;background:rgba(255,255,255,.85);border:1px solid #ff5f00;border-radius:6px;padding:2px 6px;pointer-events:none}
@@ -837,7 +845,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 {
 const app = document.getElementById('app'), bar = document.getElementById('bar');
 const OBS = ['Not controlling speed adequately – Slow Zone','Not controlling speed adequately','Insufficient separation with other skiers/riders','Jumping/hitting signs','Failure to stop when requested'];
-const ZONES = ['Jackpot','C-Landing','1010','Sulphur Alley','Blackcomb Base','Whistler Base','The Office'];
+// Zones come from the server (GET /api/zones), cached for offline use; this built-in list is the fallback (no geofences).
+const ZONES_BUILTIN = ['Jackpot','C-Landing','1010','Sulphur Alley','Blackcomb Base','Whistler Base','The Office'].map(name => ({name, polygon: null}));
+let ZONES = (() => { try { const z = JSON.parse(localStorage.getItem('misty.zones')); return Array.isArray(z) && z.length ? z : ZONES_BUILTIN; } catch (e) { return ZONES_BUILTIN; } })();
+const zoneBy = name => ZONES.find(z => z.name === name) || null;
 const AGES = [['Child','under 13'],['Teen','13–17'],['Young adult','18–29'],['Adult','30–59'],['Senior','60+']];
 const COLS = [['Black','#111111'],['White','#f4f4f4'],['Grey','#8a8f98'],['Red','#d62d2d'],['Orange','#f07c1b'],['Yellow','#f5c400'],['Green','#2e9b4f'],['Blue','#2d6fd6'],['Navy','#1d2b55'],['Purple','#7a3fc2'],['Pink','#e66aa8'],['Brown','#7a4e2d']];
 const PARTS = ['Helmet','Goggles','Upper clothing','Gloves','Lower clothing','Boots','Skis/board'];
@@ -942,6 +953,11 @@ async function sync() {
   } finally { syncing = false; if (!S.ev && S.screen !== 'login') render(); }
 }
 if (HOSTED) { window.addEventListener('online', sync); setInterval(sync, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); }
+async function fetchZones() {
+  if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
+  try { const r = await api('/zones'); if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
+}
+fetchZones();
 async function mapCheck() {
   if (!HOSTED || !window.caches) return;
   try { const c = await caches.open('misty-map'); const got = await Promise.all(PACKS.map(p => c.match('tiles/' + p + '.jpg'))); S.mapState = got.every(Boolean) ? 'ready' : 'missing'; } catch (e) { S.mapState = ''; }
@@ -1069,10 +1085,14 @@ obs: () => `<section class="pad">${stepHead(1, 'What did you observe?')}<h2>Tap 
   <div class="tiles">${OBS.map((o, i) => `<button class="tile ${i === 0 ? 'big' : ''} ${S.ev.obs.includes(o) ? 'on' : ''}" data-act="obs" data-i="${i}">${esc(o)}${S.ev.obs.includes(o) ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
   ${S.ev.obs.length ? `<button class="btn go" data-act="obsDone">Continue with ${S.ev.obs.length} observation${S.ev.obs.length > 1 ? 's' : ''}</button><p class="note">Tap a ticked observation to remove it.</p>` : ''}</section>`,
 
-loc: () => `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Observed at</h2>
-  <div class="tiles two">${ZONES.map((z, i) => `<button class="tile" data-act="zone" data-i="${i}">${esc(z)}</button>`).join('')}
-  <button class="tile" data-act="toPin" style="border-style:dashed">Drop a pin on the map</button></div>
-  <p class="note">The guest is often stopped somewhere else; the logged location comes from GPS at the end.</p></section>`,
+loc: () => {
+  if (S.ev.zsel === undefined) S.ev.zsel = (S.ev.observed && S.ev.observed.zone) || null;
+  return `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Observed at</h2>
+  <div class="tiles two" id="zoneBtns">${ZONES.map((z, i) => { const on = S.ev.zsel === z.name; return `<button class="tile ${on ? 'zon' : ''}" data-act="zone" data-i="${i}" aria-pressed="${on}">${esc(z.name)}${on ? '<span class="tick">✓</span>' : ''}</button>`; }).join('')}</div>
+  <button type="button" class="ztile" data-act="toPin" aria-label="Map of the zone. Tap to drop a pin on the map instead."><div id="mmap" aria-hidden="true"></div><span class="zcopy">© ULLR</span><span id="zlbl"></span><span class="zstrips"><span class="zstrip warn" id="znopic" hidden>No picture for this zone yet. An admin can set its area in Settings.</span><span class="zstrip">Tap the map to drop a pin instead</span></span></button>
+  <div id="zgo">${zoneGoBtn()}</div>
+  <p class="note">The guest is often stopped somewhere else; the logged location comes from GPS at the end.</p></section>`;
+},
 
 pin: () => `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Tap where it happened</h2>
   <div class="mapwrap"><div id="lmap" role="application" aria-label="Map of the Blackcomb base area. Tap to drop a pin."></div><button type="button" class="locate" data-act="locate">Show me</button></div>
@@ -1201,12 +1221,14 @@ function render() {
    ${S.ev && S.screen !== 'saved' ? gpsChip() : ''}
    ${signed && !(S.ev && S.screen !== 'saved') ? `<span class="chip q">${HOSTED ? (unsynced().length ? unsynced().length + ' queued' : 'synced') : S.events.filter(e => !e.sample).length + ' queued'}</span>` : ''}
    ${S.ev && S.screen !== 'saved' ? '<button class="link" data-act="cancel">Cancel</button>' : signed ? '<button class="link" data-act="logout">Sign out</button>' : ''}`;
+  if (mmap) { mmap.remove(); mmap = null; mmLayer = null; }
   if (S.screen !== 'read') stopReader();
   if (S.screen !== 'notes' && REC.mr) stopRec();
   app.innerHTML = V[S.screen]();
   if (S.screen === 'read' && HOSTED) startReader();
   if (S.screen === 'sev') bindSlider();
   if (S.screen === 'pin') initMap();
+  if (S.screen === 'loc') initMini();
   const cal = document.getElementById('cal'); if (cal) cal.onchange = () => { S.showCal = cal.checked; render(); };
   const later = document.getElementById('later'); if (later) later.onchange = () => { S.ev.later = later.checked; render(); };
   const wi = document.getElementById('whenIn'); if (wi) wi.onchange = async () => {
@@ -1335,13 +1357,8 @@ function frameUphill(map, fix) {
     return true;
   });
 }
-function initMap() {
-  const el = document.getElementById('lmap');
-  if (!el) return;
-  if (!window.L) { el.innerHTML = '<p class="note" style="padding:16px">The map library could not load. Use a zone button instead.</p>'; return; }
-  if (lmap) { lmap.remove(); lmap = null; } meDot = meCircle = null; uphillLayer = null;
-  lmap = L.map(el, { maxBounds: L.latLngBounds(MAP_BOUNDS).pad(0.05), maxBoundsViscosity: 1, minZoom: 14, maxZoom: 19, zoomSnap: 0.5, attributionControl: true });
-  lmap.attributionControl.setPrefix('Leaflet');
+// Offline ULLR tiles from the packs (shared by the pin map and the zone tile).
+function packLayer(opts) {
   const PackLayer = L.GridLayer.extend({
     createTile(c, done) {
       const img = document.createElement('img'); img.alt = ''; img.style.cssText = 'width:256px;height:256px';
@@ -1357,12 +1374,53 @@ function initMap() {
       return img;
     }
   });
-  new PackLayer({ minZoom: 14, maxZoom: 19, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps, used with permission' }).addTo(lmap);
+  return new PackLayer(Object.assign({ minZoom: 14, maxZoom: 19, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps, used with permission' }, opts));
+}
+const ZONE_STYLE = { color: '#ff5f00', weight: 3, fillColor: '#ff5f00', fillOpacity: 0.15, interactive: false };
+// Zone tile on the 'loc' screen: a still mini-map, created once per visit and removed by render() on leaving.
+let mmap = null, mmLayer = null;
+function initMini() {
+  const el = document.getElementById('mmap');
+  if (!el || !window.L) return;
+  mmap = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.25, minZoom: 13, maxZoom: 19 });
+  packLayer({ minZoom: 13 }).addTo(mmap);
+  refreshLoc(true);
+}
+// Update the 'loc' screen for the selected zone without rebuilding it (keeps the mini-map).
+function refreshLoc(first) {
+  const sel = S.ev && S.ev.zsel, z = sel ? zoneBy(sel) : null;
+  document.querySelectorAll('#zoneBtns [data-act=zone]').forEach(b => { const on = (ZONES[b.dataset.i] || {}).name === sel;
+    b.classList.toggle('zon', on); b.setAttribute('aria-pressed', on); const t = b.querySelector('.tick'); if (on && !t) b.insertAdjacentHTML('beforeend', '<span class="tick">✓</span>'); if (!on && t) t.remove(); });
+  const g = document.getElementById('zgo'); if (g) g.innerHTML = zoneGoBtn();
+  const lbl = document.getElementById('zlbl'); if (lbl) { lbl.className = z && z.polygon ? 'zlbl' : ''; lbl.textContent = z && z.polygon ? z.name : ''; }
+  const np = document.getElementById('znopic'); if (np) np.hidden = !(z && !z.polygon);
+  if (!mmap) return;
+  if (mmLayer) { mmLayer.remove(); mmLayer = null; }
+  mmLayer = L.layerGroup().addTo(mmap);
+  const all = L.latLngBounds(MAP_BOUNDS), fix = GPS.best || GPS.fix, inMap = fix && all.contains([fix.lat, fix.lng]);
+  if (GPS.fix) L.circleMarker([GPS.fix.lat, GPS.fix.lng], { radius: 6, color: '#fff', weight: 2.5, fillColor: '#1d6fd6', fillOpacity: 1, interactive: false }).addTo(mmLayer);
+  if (z && z.polygon) { L.polygon(z.polygon, ZONE_STYLE).addTo(mmLayer); mmap.fitBounds(L.latLngBounds(z.polygon), { maxZoom: 17, padding: [36, 16], animate: !first }); return; }
+  mmap.fitBounds(all, { animate: false });
+  if (!z && inMap) { const m = mmap; getDem().then(dem => { if (m !== mmap || (S.ev && S.ev.zsel) || !dem) return; const u = MistyUphill.frame(m, dem, { lat: fix.lat, lng: fix.lng }, { bounds: MAP_BOUNDS });
+    if (u) L.polyline(u.path, { color: '#ff5f00', weight: 3, opacity: 0.5, dashArray: '6 6', interactive: false }).addTo(mmLayer); }); }
+}
+const zoneGoBtn = () => S.ev && S.ev.zsel ? `<button class="btn go" data-act="zoneGo">Continue with ${esc(S.ev.zsel)}</button>` : '';
+function initMap() {
+  const el = document.getElementById('lmap');
+  if (!el) return;
+  if (!window.L) { el.innerHTML = '<p class="note" style="padding:16px">The map library could not load. Use a zone button instead.</p>'; return; }
+  if (lmap) { lmap.remove(); lmap = null; } meDot = meCircle = null; uphillLayer = null;
+  lmap = L.map(el, { maxBounds: L.latLngBounds(MAP_BOUNDS).pad(0.05), maxBoundsViscosity: 1, minZoom: 14, maxZoom: 19, zoomSnap: 0.5, attributionControl: true });
+  lmap.attributionControl.setPrefix('Leaflet');
+  packLayer().addTo(lmap);
   const icon = L.divIcon({ className: '', html: '<div class="pinmark"></div>', iconSize: [0, 0] });
-  // Open zoomed in far enough to read run and lift names: on the existing pin, else on the GPS fix, else mid-mountain.
-  // With a fix and no pin, then reframe on the fix plus the likely event area uphill (falls back silently).
+  // Open zoomed in far enough to read run and lift names: on the existing pin, else on the selected zone's geofence,
+  // else on the GPS fix, else mid-mountain. With a fix and no pin or zone, reframe on the fix plus the likely event area uphill.
   const fix = GPS.best || GPS.fix, inMap = f => f && L.latLngBounds(MAP_BOUNDS).contains([f.lat, f.lng]);
+  const zp = S.ev.zsel && (zoneBy(S.ev.zsel) || {}).polygon;
+  if (zp) L.polygon(zp, ZONE_STYLE).addTo(lmap);
   if (S.ev.pin) { lmarker = L.marker(S.ev.pin, { icon }).addTo(lmap); lmap.setView(S.ev.pin, PIN_ZOOM); }
+  else if (zp) lmap.fitBounds(L.latLngBounds(zp), { maxZoom: 17, padding: [24, 24] });
   else if (inMap(fix)) { lmap.setView([fix.lat, fix.lng], PIN_ZOOM); frameUphill(lmap, fix); }
   else lmap.setView(L.latLngBounds(MAP_BOUNDS).getCenter(), PIN_ZOOM);
   showMe(false);
@@ -1483,7 +1541,7 @@ const ACT = {
     msg.textContent = 'Signing in…';
     try { const r = await api('/auth/login', {method: 'POST', body: {code: c, pin}});
       S.staff = {code: r.staff.code, name: r.staff.name, role: r.staff.role, token: r.token}; save('misty.staff', S.staff); S.syncMsg = '';
-      go(load('misty.tapsSeen', false) ? 'home' : 'taps'); sync(); mapCheck(); }
+      go(load('misty.tapsSeen', false) ? 'home' : 'taps'); sync(); mapCheck(); fetchZones(); }
     catch (e) { msg.textContent = e.offline ? 'No connection. Signing in needs a connection.' : e.message; } },
   relogin: () => go('login'),
   tapTry: () => { S.tries = (S.tries || 0) + 1; render(); },
@@ -1503,7 +1561,9 @@ const ACT = {
     if (a.includes(o)) { a.splice(a.indexOf(o), 1); render(); return; }
     a.push(o); confirmStep(a.length > 1 ? a.length + ' observations' : 'Observation', a.slice(), 'obs', 'loc', ['Add another observation', 'obs']); },
   obsDone: () => confirmStep(S.ev.obs.length > 1 ? S.ev.obs.length + ' observations' : 'Observation', S.ev.obs.slice(), 'obs', 'loc'),
-  zone: el => { S.ev.observed = {zone: ZONES[el.dataset.i]}; confirmStep('Observed at', ZONES[el.dataset.i], 'loc', 'guest'); },
+  // Tapping a zone selects it (tap again to deselect); the map tile shows its geofence as the confirmation.
+  zone: el => { const z = ZONES[el.dataset.i]; if (!z) return; S.ev.zsel = S.ev.zsel === z.name ? null : z.name; refreshLoc(); },
+  zoneGo: () => { if (!S.ev.zsel) return; S.ev.observed = {zone: S.ev.zsel}; const n = S.ret || 'guest'; if (n === 'review') S.ret = null; go(n); },
   toPin: () => go('pin'),
   pinDone: () => { S.ev.observed = {lat: S.ev.pin.lat, lng: S.ev.pin.lng}; confirmStep('Observed at', where(S.ev.observed), 'pin', 'guest'); },
   simRead: el => passRead(String(Math.floor(1e11 + Math.random() * 9e11)), el.dataset.by),

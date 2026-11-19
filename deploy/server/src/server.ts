@@ -68,6 +68,45 @@ const limit = (req: FastifyRequest, max = 30, ms = 60_000) => {
   if (a.length > max) throw new HttpError(429, 'Too many requests. Try again in a minute.');
 };
 
+// ---------- zones (2.1): staff pick a zone; admins draw each zone's geofence on the map ----------
+type LL = [number, number];
+type Zone = { id: string; name: string; mountain: 'B' | 'W'; polygon: LL[] | null; hidden: boolean };
+const MAP_BOUNDS: [LL, LL] = [[50.09327, -122.95624], [50.12234, -122.89581]]; // same as the staff app
+const ZB = (() => { const [[s, w], [n, e]] = MAP_BOUNDS, dl = (n - s) * 0.05, dg = (e - w) * 0.05; return { s: s - dl, n: n + dl, w: w - dg, e: e + dg }; })();
+// A rectangle of w x h metres centred on lat,lng (corners clockwise from north-west).
+const rect = (lat: number, lng: number, w: number, h: number): LL[] => {
+  const dLat = h / 2 / 111320, dLng = w / 2 / (111320 * Math.cos(lat * Math.PI / 180)), r = (x: number) => +x.toFixed(6);
+  return [[r(lat + dLat), r(lng - dLng)], [r(lat + dLat), r(lng + dLng)], [r(lat - dLat), r(lng + dLng)], [r(lat - dLat), r(lng - dLng)]];
+};
+const ZONE_SEED: Zone[] = [
+  ['jackpot', 'Jackpot', 'B'], ['c-landing', 'C-Landing', 'B'], ['1010', '1010', 'B'], ['sulphur-alley', 'Sulphur Alley', 'B'],
+  ['blackcomb-base', 'Blackcomb Base', 'B'], ['whistler-base', 'Whistler Base', 'W'], ['the-office', 'The Office', 'B'],
+].map(([id, name, mountain]) => ({ id, name, mountain: mountain as 'B' | 'W', hidden: false,
+  polygon: id === 'blackcomb-base' ? rect(50.1152, -122.9476, 400, 250) : id === 'whistler-base' ? rect(50.1128, -122.9545, 400, 250) : null }));
+// Do segments ab and cd cross (touching at a shared end point does not count)?
+const cross = (a: LL, b: LL, c: LL, d: LL) => {
+  const o = (p: LL, q: LL, r: LL) => Math.sign((q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]));
+  const on = (p: LL, q: LL, r: LL) => Math.min(p[0], r[0]) <= q[0] && q[0] <= Math.max(p[0], r[0]) && Math.min(p[1], r[1]) <= q[1] && q[1] <= Math.max(p[1], r[1]);
+  const o1 = o(a, b, c), o2 = o(a, b, d), o3 = o(c, d, a), o4 = o(c, d, b);
+  if (o1 !== o2 && o3 !== o4 && o1 && o2 && o3 && o4) return true;
+  return (!o1 && on(a, c, b)) || (!o2 && on(a, d, b)) || (!o3 && on(c, a, d)) || (!o4 && on(c, b, d));
+};
+function checkPolygon(p: unknown, name: string): LL[] | null {
+  if (p == null) return null;
+  if (!Array.isArray(p) || p.length < 3 || p.length > 40) throw new HttpError(400, `${name}: a geofence needs 3 to 40 corners`);
+  const pts = p.map(x => { if (!Array.isArray(x) || x.length !== 2 || !x.every(n => typeof n === 'number' && isFinite(n))) throw new HttpError(400, `${name}: each corner must be [lat, lng]`); return [+x[0].toFixed(6), +x[1].toFixed(6)] as LL; });
+  if (pts.some(([la, lo]) => la < ZB.s || la > ZB.n || lo < ZB.w || lo > ZB.e)) throw new HttpError(400, `${name}: every corner must be on the map`);
+  const n = pts.length;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    if (j === i + 1 || (i === 0 && j === n - 1)) continue; // neighbouring edges share a corner
+    if (cross(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n])) throw new HttpError(400, `${name}: the geofence's edges cross each other. Move or undo corners so the outline doesn't cross itself.`);
+  }
+  // Repeated corners or a zero-area outline are mistakes too.
+  let area = 0; for (let i = 0; i < n; i++) { const [a, b] = [pts[i], pts[(i + 1) % n]]; area += a[1] * b[0] - b[1] * a[0]; }
+  if (Math.abs(area) < 1e-9) throw new HttpError(400, `${name}: the geofence has no area`);
+  return pts;
+}
+
 const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 const str = (s: unknown, max = 2000) => String(s ?? '').slice(0, max);
 
@@ -105,6 +144,7 @@ async function migrate() {
     await setSetting('lift_changed', { at: new Date(), by: 'install' });
   }
   await q("DELETE FROM settings WHERE key='lift_key'");
+  if (!(await getSetting('zones'))) { await setSetting('zones', ZONE_SEED); console.log('Seeded zones'); }
 }
 async function retention() {
   const r1 = await q(`DELETE FROM events WHERE started_at < now() - interval '${RETENTION}'`);
@@ -537,6 +577,51 @@ app.put('/api/admin/lift', async (req) => {
   await setSetting('lift_user', user); await setSetting('lift_pass', encrypt(password)); await setSetting('lift_changed', { at: new Date(), by: w.c });
   await audit(w.c, 'Lift Access credentials changed', { user });
   return { ok: true };
+});
+// Zones: staff get the visible ones in order; admins get all of them with recent use, and replace the whole list.
+const zonesNow = async (): Promise<Zone[]> => (await getSetting('zones')) || ZONE_SEED;
+app.get('/api/zones', async (req) => {
+  need(req);
+  return { zones: (await zonesNow()).filter(z => !z.hidden).map(({ id, name, mountain, polygon }) => ({ id, name, mountain, polygon })) };
+});
+app.get('/api/admin/zones', async (req) => {
+  need(req, 'admin');
+  const { rows } = await q(`SELECT observed->>'zone' zone, count(*)::int n FROM events WHERE observed ? 'zone' AND started_at > now() - interval '30 days' GROUP BY 1`);
+  const used = Object.fromEntries(rows.map(r => [r.zone, r.n]));
+  return { zones: (await zonesNow()).map(z => ({ ...z, events30: used[z.name] || 0 })), bounds: MAP_BOUNDS };
+});
+app.put('/api/admin/zones', async (req) => {
+  const w = need(req, 'admin');
+  const list = (req.body as any)?.zones;
+  if (!Array.isArray(list) || !list.length || list.length > 40) throw new HttpError(400, 'Send 1 to 40 zones');
+  const old = await zonesNow(), byId = new Map(old.map(z => [z.id, z]));
+  const names = new Set<string>(), ids = new Set<string>();
+  const next: Zone[] = list.map((z: any) => {
+    const name = str(z?.name, 60).trim().replace(/\s+/g, ' ');
+    if (!name) throw new HttpError(400, 'Every zone needs a name');
+    if (names.has(name.toLowerCase())) throw new HttpError(400, `There are two zones called ${name}`);
+    names.add(name.toLowerCase());
+    let id = str(z?.id, 60);
+    if (!/^[a-z0-9-]{1,60}$/.test(id) || ids.has(id)) id = (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'zone') + '-' + genSecret(4).toLowerCase();
+    ids.add(id);
+    const mountain = z?.mountain === 'W' ? 'W' : 'B';
+    return { id, name, mountain, polygon: checkPolygon(z?.polygon, name), hidden: !!z?.hidden };
+  });
+  // Audit what changed, zone by zone.
+  const changes: string[] = [];
+  for (const z of next) {
+    const o = byId.get(z.id);
+    if (!o) { changes.push(`added ${z.name}`); continue; }
+    if (o.name !== z.name) changes.push(`renamed ${o.name} to ${z.name}`);
+    if (o.mountain !== z.mountain) changes.push(`${z.name}: mountain ${z.mountain}`);
+    if (JSON.stringify(o.polygon) !== JSON.stringify(z.polygon)) changes.push(z.polygon ? `${z.name}: geofence ${o.polygon ? 'changed' : 'drawn'} (${z.polygon.length} corners)` : `${z.name}: geofence cleared`);
+    if (o.hidden !== z.hidden) changes.push(`${z.name}: ${z.hidden ? 'hidden' : 'shown'}`);
+  }
+  for (const o of old) if (!ids.has(o.id)) changes.push(`removed ${o.name}`);
+  if (old.map(z => z.id).filter(i => ids.has(i)).join() !== next.map(z => z.id).filter(i => byId.has(i)).join()) changes.push('reordered');
+  await setSetting('zones', next);
+  if (changes.length) await audit(w.c, 'zones changed', { changes });
+  return { ok: true, zones: next };
 });
 app.get('/api/admin/audit', async (req) => {
   need(req, 'admin');
