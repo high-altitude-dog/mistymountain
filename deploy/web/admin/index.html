@@ -313,7 +313,10 @@ P.settings = () => {
     <tr><td>Quick Sandbag list</td><td>Until the Safety Refresher is passed, then kept as history for ${esc(s.retention)}</td></tr>
     <tr><td>Safety Refresher</td><td>${s.testLength} questions drawn from the live bank; ${s.passMark} right to pass; unlimited retakes</td></tr>
     <tr><td>Guest data</td><td>Pass number only; no contact details</td></tr></tbody></table></section>
-  <section class="card"><h2 class="h">Export</h2><div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>
+  <section class="card"><h2 class="h">Data and export</h2>
+    <div class="row"><button class="btn sm" data-act="demoAdd" ${S.demo && S.demo.events ? 'disabled' : ''}>Add demo data (210 events)</button><button class="btn sm danger" data-act="demoDel" ${S.demo && S.demo.events ? '' : 'disabled'}>Remove demo data</button></div>
+    <p class="sub">${S.demo && S.demo.events ? `Demo data is in: ${S.demo.events} events, ${S.demo.sandbag} Quick Sandbag rows, ${S.demo.attempts} refresher attempts. Pass numbers start with 999; Lift Access never sees them.` : 'Demo events run Dec 2025 to Apr 2026, are flagged, and are removed in one go. Lift Access never sees them.'}</p>
+    <div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>
   </div>
   <section class="card"><h2 class="h">Audit log</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
     ${S.data.audit.map(a => `<tr><td style="white-space:nowrap">${when(a.at)}</td><td>${esc(a.who || '')}</td><td>${esc(a.action)}${a.detail ? ` <span class="sub mono">${esc(JSON.stringify(a.detail))}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Nothing yet.</td></tr>'}</tbody></table></div></section></div>`;
@@ -433,7 +436,7 @@ function render() {
     ${isAdmin() ? `<label>Mountain<select data-chg="mtn"><option value="B" ${S.mtn === 'B' ? 'selected' : ''}>Blackcomb</option><option value="W" ${S.mtn === 'W' ? 'selected' : ''}>Whistler</option><option value="" ${!S.mtn ? 'selected' : ''}>Both mountains</option></select></label>` : ''}
     <div class="nav">${NAV.filter(n => isAdmin() || !n[3]).map(([k, l, svg]) => `<a href="#${k}" class="${S.page === k ? 'on' : ''}" ${S.page === k ? 'aria-current="page"' : ''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${svg}</svg>${l}</a>`).join('')}</div>
     <div class="who"><span>${esc(S.me.name || S.me.code)} · ${esc(S.me.code)} · ${isAdmin() ? 'Admin' : 'Staff'}</span><a href="/staff/" style="color:#e8e8e6">Open the staff app</a><button data-act="logout">Sign out</button></div></nav>
-    <main>${S.msg ? `<p class="msg ${S.msg.err ? 'err' : ''}" role="status">${esc(S.msg.text)}</p>` : ''}${P[S.page]()}</main></div>${drawer()}`;
+    <main>${S.demo && S.demo.events ? '<p class="msg" role="note" style="padding:6px 12px;background:#fff7e0;border-left:6px solid #c98a00">Includes demo data</p>' : ''}${S.msg ? `<p class="msg ${S.msg.err ? 'err' : ''}" role="status">${esc(S.msg.text)}</p>` : ''}${P[S.page]()}</main></div>${drawer()}`;
   if (S.page !== 'settings') S.zedit = null;
   zMount();
   window.scrollTo(0, y);
@@ -443,11 +446,12 @@ async function show(page) {
   try { await LOADERS[page](); } catch (e) { S.msg = {text: e.message, err: true}; }
   render();
 }
-const route = () => { const h = location.hash.slice(1); const p = !isAdmin() ? (h === 'list' ? 'list' : 'questions') : h || 'dashboard'; if (S.me) show(LOADERS[p] ? p : 'dashboard'); else render(); };
+const demoCheck = () => isAdmin() && api('/admin/demo').then(d => { S.demo = d; render(); }).catch(() => {});
+const route = () => { if (S.me && !S.demo) demoCheck(); const h = location.hash.slice(1); const p = !isAdmin() ? (h === 'list' ? 'list' : 'questions') : h || 'dashboard'; if (S.me) show(LOADERS[p] ? p : 'dashboard'); else render(); };
 window.addEventListener('hashchange', route);
 
 const A = {
-  logout: () => { S.me = null; save('misty.admin', null); S.data = {}; render(); },
+  logout: () => { S.me = null; S.demo = null; save('misty.admin', null); S.data = {}; render(); },
   openEv: async el => { try { const r = await api('/admin/events?text=' + encodeURIComponent(el.dataset.ref.replace(/-/g, '')) + '&limit=1'); S.drawer = r.rows[0] || null; S.audioUrl = null; render(); } catch (e) { flash(e.message, true); } },
   closeEv: () => { if (S.audioUrl) URL.revokeObjectURL(S.audioUrl); S.drawer = null; S.audioUrl = null; render(); },
   playAudio: async () => { try { const r = await fetch('/api/admin/events/' + encodeURIComponent(S.drawer.ref) + '/audio', {headers: {authorization: 'Bearer ' + S.me.token}}); if (!r.ok) throw new Error('The voice note could not load'); S.audioUrl = URL.createObjectURL(await r.blob()); render(); } catch (e) { flash(e.message, true); } },
@@ -487,6 +491,10 @@ const A = {
   cancelLift: () => { S.liftEdit = null; render(); },
   askRm: el => { S.rm = String(el.dataset.id); render(); const i = document.querySelector('#rmF input'); if (i) i.focus(); },
   cancelRm: () => { S.rm = null; render(); },
+  demoAdd: async () => { if (!(await ask({title: 'Add demo data?', body: '210 demo events from Dec 2025 to Apr 2026, with their Quick Sandbag rows and refresher attempts. Every row is flagged as demo and can be removed in one go.', ok: 'Add demo data'}))) return;
+    try { const n = await api('/admin/demo', {method: 'POST'}); S.demo = n; flash(`Added ${n.events} demo events, ${n.sandbag} Quick Sandbag rows and ${n.attempts} attempts`); show(S.page); } catch (e) { flash(e.message, true); } },
+  demoDel: async () => { if (!(await ask({title: 'Remove all demo data?', body: 'Every demo event, Quick Sandbag row and refresher attempt is deleted. Real data is not touched.', ok: 'Remove demo data', danger: true}))) return;
+    try { const n = await api('/admin/demo', {method: 'DELETE'}); S.demo = {events: 0, sandbag: 0, attempts: 0}; flash(`Removed ${n.events} demo events`); show(S.page); } catch (e) { flash(e.message, true); } },
   zAdd: async () => { const v = await ask({title: 'Add a zone', body: 'It goes at the end of the list. Draw its geofence after adding it.', fields: [{name: 'name', label: 'Zone name', required: true}], ok: 'Add zone'}); if (!v) return;
     const zs = zCopy(); zs.push({name: v.name, mountain: S.mtn === 'W' ? 'W' : 'B', polygon: null, hidden: false}); zPut(zs, v.name.trim() + ' added. Staff see it after their app next connects.'); },
   zRen: async el => { const z = S.data.zones[el.dataset.i]; const v = await ask({title: 'Rename ' + z.name, body: 'Past events keep the name they were logged with.', fields: [{name: 'name', label: 'New name', value: z.name, required: true}], ok: 'Rename'}); if (!v) return;

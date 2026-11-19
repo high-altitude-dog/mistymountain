@@ -1,6 +1,35 @@
-# Backlog: the user's decisions on the 19 Nov list
+# Backlog
 
-Relayed by Canvas on 2026-11-19 (bus message 9). Canvas will send each item as its own task.
+Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
+
+| # | Task | Notes | Size | Status |
+|---|---|---|---|---|
+| 1.1 | Last night's live update: sketch, boots, Back buttons, map zoom, renamed outcomes | | S | Live |
+| 1.2 | Lock an account for 2 h after 5 wrong sign-ins | Admins unlock; Lift feed and guest pass entry rate-limited; admin note that the list may move to its own address after testing | S | Live |
+| 1.3 | Describe the guest: Back button, pictogram, skis or board | | S | Live |
+| 2.1 | Observed at: zone buttons plus map tile with the zone's picture; tap the tile to pin | Zones are geofences drawn in Settings > Zones (messages 11, 12) | M | Live |
+| 2.2 | Map opens on you plus the likely event area uphill | NRCan DEM, offline | M | Live |
+| 2.3 | 'Use this pin' under the map; GPS box lower | | S | Live |
+| 2.4 | Signed-in staff on the map: ID, position, last fix, accuracy ring | App open only; latest position only; grey 10 min, gone 30; on-screen note | M | To do |
+| 2.5 | Alert users downhill of a description-only event | In-app only; lower altitude and within 3 km; expiry 30 s (user to confirm s or min); 'Seen' | L | To do |
+| 2.6 | Suggest the zone from GPS using the geofences | Checks your zone and zones along the 2.2 uphill line; pre-selects with 'Suggested from GPS'; staff still tap Continue; only at accuracy 30 m or better; final logged location gets a zone name too | M | After the user draws geofences |
+| 3.1 | How to tap through weatherproofing | | S | Live |
+| 4.1 | Statuses: Live, Every exam, Every quiz, Every exam and quiz | Pinned count toward the 20; max 10 pinned per mode | M | To do |
+| 4.2 | Upload picture or video per question | Images 5 MB; video 50 MB, 90 s; on the VM | M | To do |
+| 4.3 | Video watched in full once before answering | 20 s load timeout lets the guest answer, recorded 'not watched' | M | To do |
+| 4.4 | Question 51, YouTube Short | | S | Live |
+| 4.5 | Pictogram per question without video | One each, guest-sketch style (~49) | L | To do |
+| 5.1 | English under translations | | S | Live |
+| 5.2 | Machine-translation notice | | S | Live |
+| 5.3 | End-of-test survey plus comments | ~6 questions, optional, linked to attempt; deeper behavioural analysis later | M | To do |
+| 6.1 | Lift Access in Settings; Quick Sandbag List explained | | S | Live |
+| 6.2 | 210 demo events reflecting Whistler's guest mix | Message 14; added from Settings > Data and export | M | Live (button) |
+| 6.3 | Statistics for data scientists | Uses 5.3, 6.2 | L | To do |
+| 6.4 | About tab | Researched and cited; petition doctor's name confirmed with the user first; all signed-in users | L | To do |
+| 6.5 | Reward options and illustrations | Generic pictures; guest picks one; PROPOSAL watermark | M | To do |
+| 7.1 | Design review of every page and screen; no sideways scrolling | Last | M | To do |
+
+## The user's decisions (bus message 9)
 
 | Item | Decision |
 | --- | --- |

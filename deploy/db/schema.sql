@@ -95,3 +95,7 @@ CREATE TABLE IF NOT EXISTS comments (
   attempt_id  bigint REFERENCES attempts(id) ON DELETE SET NULL,
   text        text NOT NULL
 );
+-- 6.2 demo data: flagged rows, removable in one go, never sent to Lift Access.
+ALTER TABLE events   ADD COLUMN IF NOT EXISTS demo boolean NOT NULL DEFAULT false;
+ALTER TABLE sandbag  ADD COLUMN IF NOT EXISTS demo boolean NOT NULL DEFAULT false;
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS demo boolean NOT NULL DEFAULT false;

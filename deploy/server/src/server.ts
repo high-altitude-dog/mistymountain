@@ -6,6 +6,7 @@ import { createHmac, createHash, createCipheriv, createDecipheriv, randomBytes, 
 import { readFileSync, existsSync, mkdirSync, createReadStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { addDemo } from './demo.js';
 
 const env = (k: string, d?: string) => {
   const v = process.env[k] ?? d;
@@ -267,7 +268,7 @@ app.get('/api/lift/sandbag', async (req, reply) => {
     throw new HttpError(401, 'Wrong API user or password');
   }
   if (Date.now() - lastReadWrite > 30_000) { lastReadWrite = Date.now(); await setSetting('lift_last_read', new Date()); }
-  const { rows } = await q('SELECT pass_number, listed_at FROM sandbag WHERE cleared_at IS NULL ORDER BY listed_at');
+  const { rows } = await q('SELECT pass_number, listed_at FROM sandbag WHERE cleared_at IS NULL AND NOT demo AND pass_number NOT LIKE \'999%\' ORDER BY listed_at');
   reply.header('cache-control', 'no-store');
   if ((req.query as any).format === 'csv') {
     reply.type('text/csv; charset=utf-8');
@@ -380,9 +381,9 @@ app.get('/api/admin/export/:what', async (req, reply) => {
   const w = need(req, 'admin');
   const what = (req.params as any).what;
   let rows: any[];
-  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') observations, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, received_at FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
-  else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, cleared_at, cleared_how, cleared_by FROM sandbag ORDER BY listed_at')).rows;
-  else if (what === 'attempts.csv') rows = (await q('SELECT pass_number, started_at, finished_at, language, score, total, passed FROM attempts ORDER BY finished_at')).rows;
+  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') observations, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
+  else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, cleared_at, cleared_how, cleared_by, demo FROM sandbag ORDER BY listed_at')).rows;
+  else if (what === 'attempts.csv') rows = (await q('SELECT pass_number, started_at, finished_at, language, score, total, passed, demo FROM attempts ORDER BY finished_at')).rows;
   else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
   else if (what === 'questions.csv') rows = (await q("SELECT id, status, topic, src, content->'en'->>'q' question, content->'en'->'a'->>0 correct, content->'en'->>'e' why, author, updated_at FROM questions ORDER BY id")).rows;
   else throw new HttpError(404, 'Unknown export');
@@ -622,6 +623,35 @@ app.put('/api/admin/zones', async (req) => {
   await setSetting('zones', next);
   if (changes.length) await audit(w.c, 'zones changed', { changes });
   return { ok: true, zones: next };
+});
+// 6.2 demo data: add (refused if any exist) or remove all of it, each in one transaction.
+const demoCounts = async () => (await q('SELECT (SELECT count(*) FROM events WHERE demo)::int events, (SELECT count(*) FROM sandbag WHERE demo)::int sandbag, (SELECT count(*) FROM attempts WHERE demo)::int attempts')).rows[0];
+app.get('/api/admin/demo', async (req) => { need(req, 'admin'); return demoCounts(); });
+app.post('/api/admin/demo', async (req) => {
+  const w = need(req, 'admin');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if ((await client.query('SELECT 1 FROM events WHERE demo LIMIT 1')).rowCount) throw new HttpError(409, 'Demo data is already there. Remove it first.');
+    const staff = (await client.query("SELECT code FROM staff WHERE role='staff' ORDER BY code")).rows.map(r => r.code);
+    if (!staff.length) staff.push(w.c);
+    const n = await addDemo(client, staff, w.c);
+    await client.query('COMMIT');
+    await audit(w.c, 'demo data added', n);
+    return n;
+  } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+});
+app.delete('/api/admin/demo', async (req) => {
+  const w = need(req, 'admin');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const a = await client.query('DELETE FROM attempts WHERE demo'), s = await client.query('DELETE FROM sandbag WHERE demo'), e = await client.query('DELETE FROM events WHERE demo');
+    await client.query('COMMIT');
+    const n = { events: e.rowCount, sandbag: s.rowCount, attempts: a.rowCount };
+    await audit(w.c, 'demo data removed', n);
+    return n;
+  } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
 });
 app.get('/api/admin/audit', async (req) => {
   need(req, 'admin');
