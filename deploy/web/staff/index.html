@@ -121,7 +121,9 @@ dl{margin:0;display:grid;gap:2px}
 .ref{font:500 15px ui-monospace,Menlo,monospace;overflow-wrap:anywhere;text-align:center;color:var(--mute)}
 .list{display:flex;flex-direction:column;gap:8px}
 .ev{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px}
-.ev.hasthumb{grid-template-columns:28px auto 1fr}.ev.hasthumb small{grid-column:3}.ev .c{grid-row:1/3;font:700 22px 'Barlow Condensed',sans-serif;align-self:center}
+.evbtn{width:100%;text-align:left;font:inherit;color:inherit;background:var(--card,transparent);cursor:pointer;grid-template-columns:auto 1fr 20px;min-height:64px;align-items:center}.evbtn:active{background:light-dark(#f0f0ec,#2a2d33)}.evbtn small{grid-column:2}.evbtn .chev{grid-column:3;grid-row:1/3;font:700 30px/1 'Barlow Condensed',sans-serif;color:var(--mute)}
+.ev.hasthumb{grid-template-columns:64px auto 1fr 20px}.ev.hasthumb small{grid-column:3}.ev.hasthumb .chev{grid-column:4}.ev .gt{background:#fff;border-radius:8px;padding:2px}
+.evd{display:flex;flex-direction:column;gap:12px}.evd .bigpic{align-self:center;width:min(78vw,300px);background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px}.evd .bigpic svg{display:block;width:100%;height:auto;max-height:62vh}.evd .who{font:700 26px/1.2 'Barlow Condensed',sans-serif;text-align:center}.evd dl{margin:0}.ev .c{grid-row:1/3;font:700 22px 'Barlow Condensed',sans-serif;align-self:center}
 .ev small{color:var(--mute);font-size:14px}
 .warn{background:light-dark(#fff3e0,#3a2a12);border-left:6px solid var(--go)}
 .foot{padding:10px 16px 16px;color:var(--mute);font-size:13px;text-align:center}
@@ -1030,8 +1032,8 @@ home: () => {
   <button class="btn small" data-act="newLater">Log an event from notes</button>
   ${TAPTIPS ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
   <h2 style="margin-top:8px">Recent events</h2>
-  <div class="list">${mine.map(e => `<div class="ev${e.guest && e.guest.desc ? ' hasthumb' : ''}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 28, 52)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
-    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small></div>`).join('') || '<p class="note">No events yet.</p>'}</div>${map}</section>`;
+  <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
+    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${map}</section>`;
 },
 
 taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
@@ -1170,6 +1172,17 @@ review: () => {
   <label class="toggle"><input type="checkbox" id="later" ${e.later ? 'checked' : ''}> Logged later, off the mountain</label>
   ${e.later ? `<label>Time of the event (Pacific)<input type="datetime-local" step="1" id="whenIn" value="${local}"></label>` : ''}
   <button class="btn go" data-act="saveEv">Save event</button><button class="link" data-act="cancel">Discard this event</button></section>`;
+},
+
+evd: () => {
+  const e = S.events.find(x => x.ref === S.viewRef); if (!e) return '<section class="pad"><p class="note">This event is no longer on this phone.</p><button class="btn backbtn" data-act="goto" data-v="home">↑ Back</button></section>';
+  const d = e.guest && e.guest.desc, row = (t, v) => `<div class="rv"><dt>${t}</dt><dd>${v}</dd></div>`;
+  return `<section class="pad evd"><button class="btn backbtn" data-act="goto" data-v="home">↑ Back</button>
+  <div class="code">${e.short ? group(e.short) : 'Sample'}</div>
+  ${d ? `<div class="bigpic">${guestThumb(d, 300, 600).replace(/ width="300" height="600"/, '')}</div><p class="who">${esc(guestText(d) || d.type || 'Guest')}</p>` : `<p class="who">${esc(describe(e.guest))}</p>`}
+  <dl>${row(e.obs && e.obs.length > 1 ? e.obs.length + ' observations' : 'Observed', (e.obs || []).map(esc).join('<br>'))}${row('Observed at', esc(where(e.observed)))}${row('When', when(e.start) + (e.later ? ' · entered later' : ''))}
+  ${d && !(e.guest.cred || e.guest.name) ? '' : row('Guest', esc(describe(e.guest)))}${row('Severity and outcome', `${e.sev ?? '—'} · ${esc(outName(e.out))}`)}${row('Notes', esc(e.notes) || '—')}${row('Logged by', esc(e.ref.slice(0, 4)))}</dl>
+  <p class="ref">${esc(e.ref)}</p></section>`;
 },
 
 saved: () => `<section class="pad" style="justify-content:center;text-align:center"><p class="step" style="justify-content:center">${HOSTED && S.last.synced ? 'Saved and synced' : 'Saved on this phone · queued to sync'}</p>
@@ -1522,6 +1535,7 @@ const ACT = {
   new: () => newEvent(false), newLater: () => newEvent(true),
   cancel: () => { stopGps(); if (REC.mr) stopRec(); if (S.ev && S.ev.audio === 'local') idbDel(S.ev.ref).catch(() => {}); S.ev = null; go('home'); sync(); },
   goto: el => go(el.dataset.v),
+  openEv: el => { S.viewRef = el.dataset.ref; go('evd'); },
   edit: el => { S.ret = 'review'; go(el.dataset.v); },
   obs: el => { const o = OBS[el.dataset.i], a = S.ev.obs;
     if (a.includes(o)) { a.splice(a.indexOf(o), 1); render(); return; }
