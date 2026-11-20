@@ -23,7 +23,7 @@ Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 | 5.2 | Machine-translation notice | | S | Live |
 | 5.3 | End-of-test survey plus comments | ~6 questions, optional, linked to attempt; deeper behavioural analysis later | M | To do |
 | 6.1 | Lift Access in Settings; Quick Sandbag List explained | | S | Live |
-| 6.2 | 210 demo events reflecting Whistler's guest mix | Message 14; added from Settings > Data and export | M | Live (button) |
+| 6.2 | 210 demo events reflecting Whistler's guest mix | Message 14; added from Settings > Data and export | M | Live (demo rows added 20 Nov) |
 | 6.3 | Statistics for data scientists | Uses 5.3, 6.2 | L | To do |
 | 6.4 | About tab | Researched and cited; petition doctor's name confirmed with the user first; all signed-in users | L | To do |
 | 6.5 | Reward options and illustrations | Generic pictures; guest picks one; PROPOSAL watermark | M | To do |
