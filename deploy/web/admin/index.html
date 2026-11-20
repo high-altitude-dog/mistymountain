@@ -321,7 +321,7 @@ P.settings = () => {
     staff: () => `<section class="card"><h2 class="h">Weatherproof tapping tips</h2>
       <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="tapTips" ${s.tapTips ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Weatherproof tapping tips: ${s.tapTips ? 'on' : 'off'}</b></label>
       <p class="sub">When on, staff see the tapping tips once after signing in, and a Tapping tips button on the home screen.</p></section>`,
-    events: () => `<section class="card"><h2 class="h">Observation types</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Set in the staff app.</p></section>
+    events: () => `<section class="card"><h2 class="h">Observation types</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Set in the staff app. Staff can also tap <b>Other</b> and type an observation; it's saved as "Other: …".</p></section>
       <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span></td></tr>`).join('')}</tbody></table></div></section>`,
     lift: () => `<section class="card"><h2 class="h">Lift Access connection</h2>${liftConn()}</section>
   <section class="card"><h2 class="h">How Lift Access reads the Quick Sandbag List</h2>

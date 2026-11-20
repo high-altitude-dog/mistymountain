@@ -51,6 +51,7 @@ h1{font-size:38px}h2{font-size:30px}
 .tile{min-height:76px;border:2.5px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);padding:12px 14px;
  font:600 21px/1.1 'Barlow Condensed',sans-serif;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;touch-action:manipulation}
 .tile.big{min-height:120px;font-size:27px;background:var(--card)}
+.otherbox{display:flex;flex-direction:column;gap:8px}.otherbox label{font:600 18px 'Barlow Condensed',sans-serif}.otherbox textarea{font:500 19px Barlow,sans-serif;padding:12px;border:2.5px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
 .tile.on{background:var(--ink);color:var(--bg)}
 .tile small{display:block;font:500 15px Barlow,sans-serif;color:inherit;opacity:.75}
 .tick{margin-left:auto;font-size:26px}
@@ -1049,7 +1050,11 @@ taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
   <button class="btn go" data-act="tapsDone">Got it</button></section>`,
 
 obs: () => `<section class="pad">${stepHead(1, 'What did you observe?')}<h2>Tap the observation</h2>
-  <div class="tiles">${OBS.map((o, i) => `<button class="tile ${i === 0 ? 'big' : ''} ${S.ev.obs.includes(o) ? 'on' : ''}" data-act="obs" data-i="${i}">${esc(o)}${S.ev.obs.includes(o) ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
+  <div class="tiles">${OBS.map((o, i) => `<button class="tile ${S.ev.obs.includes(o) ? 'on' : ''}" data-act="obs" data-i="${i}">${esc(o)}${S.ev.obs.includes(o) ? '<span class="tick">✓</span>' : ''}</button>`).join('')}
+  ${S.ev.obs.filter(o => !OBS.includes(o)).map(o => `<button class="tile on" data-act="obsRm" data-v="${esc(o)}">${esc(o)}<span class="tick">✓</span></button>`).join('')}
+  <button class="tile ${S.otherOpen ? 'zon' : ''}" data-act="obsOther" aria-expanded="${!!S.otherOpen}">Other (type it in)</button></div>
+  ${S.otherOpen ? `<div class="otherbox"><label for="otherIn">Describe what you observed</label><textarea id="otherIn" rows="3" maxlength="180" placeholder="For example: skiing inside a closed run"></textarea>
+    <p class="note" id="otherMsg" role="alert"></p><button class="btn go" data-act="obsOtherAdd">Add this observation</button></div>` : ''}
   ${S.ev.obs.length ? `<button class="btn go" data-act="obsDone">Continue with ${S.ev.obs.length} observation${S.ev.obs.length > 1 ? 's' : ''}</button><p class="note">Tap a ticked observation to remove it.</p>` : ''}</section>`,
 
 loc: () => {
@@ -1429,7 +1434,7 @@ function bindSlider() {
 }
 
 function setGuest(patch) { S.ev.guest = Object.assign({}, S.ev.guest, patch); if (patch.cred) fetchHistory(patch.cred); }
-async function newEvent(later) {
+async function newEvent(later) { S.otherOpen = false;
   S.ev = {start: new Date(), obs: [], observed: null, guest: null, sev: null, out: null, notes: '', later: !!later, logged: null};
   const clash = () => S.events.some(e => e.ref && e.ref.startsWith(S.ev.prefix + '-'));
   await makeRef(S.ev); while (clash()) { S.ev.start = new Date(S.ev.start.getTime() + 1000); await makeRef(S.ev); }
@@ -1540,6 +1545,12 @@ const ACT = {
   obs: el => { const o = OBS[el.dataset.i], a = S.ev.obs;
     if (a.includes(o)) { a.splice(a.indexOf(o), 1); render(); return; }
     a.push(o); confirmStep(a.length > 1 ? a.length + ' observations' : 'Observation', a.slice(), 'obs', 'loc', ['Add another observation', 'obs']); },
+  obsRm: el => { const a = S.ev.obs; a.splice(a.indexOf(el.dataset.v), 1); render(); },
+  obsOther: () => { S.otherOpen = !S.otherOpen; render(); if (S.otherOpen) { const t = document.getElementById('otherIn'); t.focus(); t.scrollIntoView({block: 'center'}); } },
+  obsOtherAdd: () => { const v = document.getElementById('otherIn').value.replace(/\s+/g, ' ').trim(), m = document.getElementById('otherMsg');
+    if (v.length < 3) { m.textContent = 'Type the observation first.'; document.getElementById('otherIn').focus(); return; }
+    const o = 'Other: ' + v, a = S.ev.obs; S.otherOpen = false; if (!a.includes(o)) a.push(o);
+    confirmStep(a.length > 1 ? a.length + ' observations' : 'Observation', a.slice(), 'obs', 'loc', ['Add another observation', 'obs']); },
   obsDone: () => confirmStep(S.ev.obs.length > 1 ? S.ev.obs.length + ' observations' : 'Observation', S.ev.obs.slice(), 'obs', 'loc'),
   // Tapping a zone selects it (tap again to deselect); the map tile shows its geofence as the confirmation.
   zone: el => { const z = ZONES[el.dataset.i]; if (!z) return; S.ev.zsel = S.ev.zsel === z.name ? null : z.name; refreshLoc(); },
