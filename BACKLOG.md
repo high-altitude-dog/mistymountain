@@ -7,6 +7,8 @@ Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 | 1.1 | Last night's live update: sketch, boots, Back buttons, map zoom, renamed outcomes | | S | Live |
 | 1.2 | Lock an account for 2 h after 5 wrong sign-ins | Admins unlock; Lift feed and guest pass entry rate-limited; admin note that the list may move to its own address after testing | S | Live |
 | 1.3 | Describe the guest: Back button, pictogram, skis or board | | S | Live |
+| 1.4 | Describe the guest: poles, goggle straps, side-on boots, angled skis, a pictogram beside each colour chooser | Messages 21, 24, 25 | S | Live |
+| 1.5 | Guest sketch wherever a described guest appears (staff home, admin Events list and detail) | Message 22; one shared web/shared/guest-sketch.js | S | Live |
 | 2.1 | Observed at: zone buttons plus map tile with the zone's picture; tap the tile to pin | Zones are geofences drawn in Settings > Zones (messages 11, 12) | M | Live |
 | 2.2 | Map opens on you plus the likely event area uphill | NRCan DEM, offline | M | Live |
 | 2.3 | 'Use this pin' under the map; GPS box lower | | S | Live |

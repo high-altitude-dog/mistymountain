@@ -681,13 +681,14 @@ app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not foun
 
 // ---------- static apps ----------
 const setHeaders = (res: any, file: string) => {
-  if (/\.(html|webmanifest)$/.test(file) || file.endsWith('sw.js') || file.endsWith('index.json')) res.setHeader('cache-control', 'no-cache');
+  if (/\.(html|webmanifest)$/.test(file) || file.includes(`${path.sep}shared${path.sep}`) || file.endsWith('sw.js') || file.endsWith('index.json')) res.setHeader('cache-control', 'no-cache');
   else if (file.includes(`${path.sep}tiles${path.sep}`)) res.setHeader('cache-control', 'public, max-age=2592000, immutable');
   else res.setHeader('cache-control', 'public, max-age=3600');
 };
 app.register(fastifyStatic, { root: path.join(WEB, 'refresher'), prefix: '/', setHeaders });
 app.register(fastifyStatic, { root: path.join(WEB, 'staff'), prefix: '/staff/', decorateReply: false, setHeaders });
 app.register(fastifyStatic, { root: path.join(WEB, 'admin'), prefix: '/admin/', decorateReply: false, setHeaders });
+app.register(fastifyStatic, { root: path.join(WEB, 'shared'), prefix: '/shared/', decorateReply: false, setHeaders });
 app.get('/staff', async (_r, reply: FastifyReply) => reply.redirect('/staff/'));
 app.get('/admin', async (_r, reply: FastifyReply) => reply.redirect('/admin/'));
 
