@@ -14,7 +14,7 @@ Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 | 2.5 | Alert users downhill of a description-only event | In-app only; lower altitude and within 3 km; expiry 30 s (user to confirm s or min); 'Seen' | L | To do |
 | 2.6 | Suggest the zone from GPS using the geofences | Checks your zone and zones along the 2.2 uphill line; pre-selects with 'Suggested from GPS'; staff still tap Continue; only at accuracy 30 m or better; final logged location gets a zone name too | M | After the user draws geofences |
 | 3.1 | How to tap through weatherproofing | | S | Live |
-| 4.1 | Statuses: Live, Every exam, Every quiz, Every exam and quiz | Pinned count toward the 20; max 10 pinned per mode | M | To do |
+| 4.1 | Statuses: Live, Every exam, Every quiz, Every exam and quiz | Pinned count toward the 20; max 10 pinned per mode | M | Live |
 | 4.2 | Upload picture or video per question | Images 5 MB; video 50 MB, 90 s; on the VM | M | To do |
 | 4.3 | Video watched in full once before answering | 20 s load timeout lets the guest answer, recorded 'not watched' | M | To do |
 | 4.4 | Question 51, YouTube Short | | S | Live |
