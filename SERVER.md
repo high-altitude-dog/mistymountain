@@ -43,5 +43,6 @@ As reported by Canvas on 2026-11-19:
 | 2026-11-20 06:01 UTC | ec82cbc (1.4 + 1.5 guest sketch, shared /shared/guest-sketch.js, staff SW v3) | Image `misty-app:prev-20261120-0601`, code `~/misty/backup-code-20261120-0601.tgz` |
 | 2026-11-20 06:09 UTC | 56684fc (1.6 tappable recent events + event screen) | Image `misty-app:prev-20261120-0608` |
 | 2026-11-20 06:10 UTC | e081791 (guest confirmations show the sketch) | Image `misty-app:prev-20261120-0610` |
+| 2026-11-20 06:15 UTC | b551031 (1.7 uniform observation boxes + typed Other) | Image `misty-app:prev-20261120-0615` |
 
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
