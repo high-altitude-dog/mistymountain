@@ -69,6 +69,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
 dialog{border:none;border-radius:12px;padding:22px;max-width:460px;width:calc(100% - 32px)}dialog::backdrop{background:rgba(13,15,18,.45)}
 dialog form{display:flex;flex-direction:column;gap:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.setgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}.setcard{text-decoration:none;color:inherit;gap:8px}.setcard:hover{border-color:var(--ink)}.setcard .badge{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font:700 15px 'Barlow Condensed',sans-serif}.stat{display:flex;align-items:center;gap:8px;font-size:14px}.dot{width:10px;height:10px;border-radius:50%;flex:none;background:#a3a8b0}.d-ok{background:var(--ok)}.d-warn{background:#c98a00}.d-bad{background:#c62828}.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px}.crumb .back{background:#ff5f00;color:#fff;border-color:#ff5f00}.setbody{display:flex;flex-direction:column;gap:16px;min-width:0}
 .two{display:grid;gap:16px;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start}
 @media (max-width:1100px){.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.wrap{flex-direction:column}nav{position:static;height:auto;flex:none}main{padding:20px 16px}}
@@ -249,7 +250,7 @@ P.list = () => {
       ${step(5, 'Admins can remove a pass by hand', "For example if the wrong pass was read. Use “Remove from list” and give a reason; it's recorded.")}
     </ol>
     ${admin ? `<p style="margin:16px 0 0;padding:10px 14px;background:#fff7e0;border-left:6px solid #c98a00;border-radius:6px;color:#3d2a00"><b>Note for after testing:</b> the list is currently served from the same server address as the guest exam and quiz. Before going live, we may move it to a separate address that only Lift Access can reach, so nobody else can try to read it.</p>` : ''}
-    <p class="sub">Lift Access last read the list: <b style="color:${fresh ? 'var(--ok)' : 'var(--ink)'}">${st ? esc(ago(st.lastRead)) : '…'}</b>${admin ? ' · Connection details are in <a href="#settings">Settings</a>.' : ''}</p></section>
+    <p class="sub">Lift Access last read the list: <b style="color:${fresh ? 'var(--ok)' : 'var(--ink)'}">${st ? esc(ago(st.lastRead)) : '…'}</b>${admin ? ' · Connection details are in <a href="#settings/lift">Settings</a>.' : ''}</p></section>
   <section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:18px 18px 6px"><h2 class="h">On the list now · ${rows ? rows.length : '…'}</h2><span class="sub">Newest first · times in Pacific time</span></div>
   ${!rows ? '<p class="empty" style="padding:14px 18px">Loading…</p>' : !rows.length ? '<p class="empty" style="padding:14px 18px">No passes on the list.</p>' : `<div class="tablewrap"><table><thead><tr><th style="padding-left:18px">Pass</th><th>Added</th><th>From event</th><th>Staff</th><th>Mountain</th><th class="num">Test attempts</th>${admin ? '<th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th>' : ''}</tr></thead><tbody>
   ${rows.map(r => `<tr><td class="code" style="padding-left:18px">${admin ? `<button class="btn sm" data-act="reveal" data-id="${r.id}" title="Show the full number">${S.reveal[r.id] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button>` : esc(r.pass_number)}</td><td>${when(r.listed_at)}</td>
@@ -292,12 +293,35 @@ P.questions = () => {
       <div class="row"><button class="btn go">${ed ? 'Save changes' : 'Save draft'}</button>${ed ? '<button class="btn" type="button" data-act="cancelEdit">Cancel</button>' : ''}</div>
     </form></section></div>`;
 };
+// Settings is split into sub-sections (#settings/<id>); #settings alone is the overview of cards.
+const OBS_TYPES = ['Not controlling speed adequately – Slow Zone', 'Not controlling speed adequately', 'Insufficient separation with other skiers/riders', 'Jumping/hitting signs', 'Failure to stop when requested']; // as in the staff app
+const BANDS = [['fb', 0, 25], ['inc', 26, 50], ['qs', 51, 75], ['san', 76, 100]];
+const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as each zone's picture."], ['staff', 'Staff app', 'Options for the staff phones, such as the weatherproof tapping tips.'],
+  ['events', 'Events', 'Observation types and the outcome bands on the severity slider.'], ['lift', 'Lift Access', 'How Lift Access reads the Quick Sandbag List, and its API user and password.'],
+  ['data', 'Data', 'How long data is kept, exports, and demo data.'], ['audit', 'Audit log', 'Every change, export and removal, with who made it.']];
+function setStatus(id) {
+  const s = S.data.set, zs = S.data.zones || [];
+  if (id === 'zones') { const d = zs.filter(z => z.polygon).length; return [d === zs.length ? 'ok' : 'warn', `${d} of ${zs.length} geofences drawn`]; }
+  if (id === 'staff') return [s.tapTips ? 'ok' : 'off', 'Tapping tips: ' + (s.tapTips ? 'on' : 'off')];
+  if (id === 'events') return ['ok', `${OBS_TYPES.length} observation types · ${BANDS.length} outcome bands`];
+  if (id === 'lift') { const fresh = s.lastRead && Date.now() - new Date(s.lastRead) < 300000; return [fresh ? 'ok' : 'bad', 'Last read ' + (s.lastRead ? ago(s.lastRead) : 'never')]; }
+  if (id === 'data') return ['off', (s.nextDelete ? 'Next deletion ' + new Date(s.nextDelete).toLocaleDateString('en-CA', {dateStyle: 'medium'}) : 'Nothing due for deletion') + (S.demo && S.demo.events ? ' · demo data present' : '')];
+  const a = (S.data.audit || [])[0]; return ['off', a ? 'Last entry ' + when(a.at) : 'No entries yet'];
+}
 P.settings = () => {
   const s = S.data.set; if (!s) return '<p class="empty">Loading…</p>';
-  return `<header class="top"><div><h1>Settings</h1><p class="sub">Proof of concept on Google Cloud · ${s.events} events stored</p></div></header>
-  ${zonesCard()}
-  <div class="two"><div style="display:flex;flex-direction:column;gap:16px">
-  <section class="card"><h2 class="h">Lift Access connection</h2>${liftConn()}</section>
+  const sub = SETSUB.find(x => x[0] === S.setSub);
+  if (!sub) return `<header class="top"><div><h1>Settings</h1><p class="sub">Proof of concept on Google Cloud · ${s.events} events stored</p></div></header>
+    <div class="setgrid">${SETSUB.map(([id, t, d], i) => { const [c, txt] = setStatus(id);
+      return `<a class="card setcard" href="#settings/${id}"><span class="row" style="gap:10px"><b class="badge">${i + 1}</b><h2 class="h" style="margin:0">${t}</h2></span><span class="sub">${esc(d)}</span><span class="stat"><i class="dot d-${c}" aria-hidden="true"></i>${esc(txt)}</span></a>`; }).join('')}</div>`;
+  const body = {
+    zones: () => zonesCard(),
+    staff: () => `<section class="card"><h2 class="h">Weatherproof tapping tips</h2>
+      <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="tapTips" ${s.tapTips ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Weatherproof tapping tips: ${s.tapTips ? 'on' : 'off'}</b></label>
+      <p class="sub">When on, staff see the tapping tips once after signing in, and a Tapping tips button on the home screen.</p></section>`,
+    events: () => `<section class="card"><h2 class="h">Observation types</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Set in the staff app.</p></section>
+      <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span></td></tr>`).join('')}</tbody></table></div></section>`,
+    lift: () => `<section class="card"><h2 class="h">Lift Access connection</h2>${liftConn()}</section>
   <section class="card"><h2 class="h">How Lift Access reads the Quick Sandbag List</h2>
     <ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px">
       <li>Lift Access sends <b>GET</b> to the endpoint over HTTPS, signing in with the API user and password (HTTP Basic authentication). Nothing else is needed.</li>
@@ -309,8 +333,8 @@ P.settings = () => {
 { "generated": "2026-11-18T22:41:05Z", "count": 2,
   "passes": [ { "pass_number": "004399215507", "listed_at": "2026-11-18T21:32:10Z" },
               { "pass_number": "120988734410", "listed_at": "2026-11-17T18:05:44Z" } ] }</div>
-    <p class="sub">The API user can only read the list. It can't see events, names or anything else.</p></section>
-  <section class="card"><h2 class="h">Rules in force</h2><table><tbody>
+    <p class="sub">The API user can only read the list. It can't see events, names or anything else.</p></section>`,
+    data: () => `<section class="card"><h2 class="h">Rules in force</h2><table><tbody>
     <tr><td>Event records</td><td>${esc(s.retention)}, then deleted automatically</td></tr>
     <tr><td>Quick Sandbag list</td><td>Until the Safety Refresher is passed, then kept as history for ${esc(s.retention)}</td></tr>
     <tr><td>Safety Refresher</td><td>${s.testLength} questions drawn from the live bank; ${s.passMark} right to pass; unlimited retakes</td></tr>
@@ -318,10 +342,12 @@ P.settings = () => {
   <section class="card"><h2 class="h">Data and export</h2>
     <div class="row"><button class="btn sm" data-act="demoAdd" ${S.demo && S.demo.events ? 'disabled' : ''}>Add demo data (210 events)</button><button class="btn sm danger" data-act="demoDel" ${S.demo && S.demo.events ? '' : 'disabled'}>Remove demo data</button></div>
     <p class="sub">${S.demo && S.demo.events ? `Demo data is in: ${S.demo.events} events, ${S.demo.sandbag} Quick Sandbag rows, ${S.demo.attempts} refresher attempts. Pass numbers start with 999; Lift Access never sees them.` : 'Demo events run Dec 2025 to Apr 2026, are flagged, and are removed in one go. Lift Access never sees them.'}</p>
-    <div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>
-  </div>
-  <section class="card"><h2 class="h">Audit log</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
-    ${S.data.audit.map(a => `<tr><td style="white-space:nowrap">${when(a.at)}</td><td>${esc(a.who || '')}</td><td>${esc(a.action)}${a.detail ? ` <span class="sub mono">${esc(JSON.stringify(a.detail))}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Nothing yet.</td></tr>'}</tbody></table></div></section></div>`;
+    <div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>`,
+    audit: () => `<section class="card"><h2 class="h">Audit log</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
+    ${S.data.audit.map(a => `<tr><td style="white-space:nowrap">${when(a.at)}</td><td>${esc(a.who || '')}</td><td>${esc(a.action)}${a.detail ? ` <span class="sub mono">${esc(JSON.stringify(a.detail))}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Nothing yet.</td></tr>'}</tbody></table></div></section></section>`
+  }[sub[0]];
+  return `<nav class="crumb" aria-label="Breadcrumb"><a class="btn sm back" href="#settings">← All settings</a><span class="sub"><a href="#settings">Settings</a> / ${sub[1]}</span></nav>
+    <header class="top"><div><h1>${sub[1]}</h1><p class="sub">${esc(sub[2])}</p></div></header><div class="setbody">${body()}</div>`;
 };
 
 // ---------- zones and their geofences (2.1) ----------
@@ -439,7 +465,7 @@ function render() {
     <div class="nav">${NAV.filter(n => isAdmin() || !n[3]).map(([k, l, svg]) => `<a href="#${k}" class="${S.page === k ? 'on' : ''}" ${S.page === k ? 'aria-current="page"' : ''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${svg}</svg>${l}</a>`).join('')}</div>
     <div class="who"><span>${esc(S.me.name || S.me.code)} · ${esc(S.me.code)} · ${isAdmin() ? 'Admin' : 'Staff'}</span><a href="/staff/" style="color:#e8e8e6">Open the staff app</a><button data-act="logout">Sign out</button></div></nav>
     <main>${S.demo && S.demo.events ? '<p class="msg" role="note" style="padding:6px 12px;background:#fff7e0;border-left:6px solid #c98a00">Includes demo data</p>' : ''}${S.msg ? `<p class="msg ${S.msg.err ? 'err' : ''}" role="status">${esc(S.msg.text)}</p>` : ''}${P[S.page]()}</main></div>${drawer()}`;
-  if (S.page !== 'settings') S.zedit = null;
+  if (S.page !== 'settings' || S.setSub !== 'zones') S.zedit = null;
   zMount();
   window.scrollTo(0, y);
 }
@@ -449,7 +475,7 @@ async function show(page) {
   render();
 }
 const demoCheck = () => isAdmin() && api('/admin/demo').then(d => { S.demo = d; render(); }).catch(() => {});
-const route = () => { if (S.me && !S.demo) demoCheck(); const h = location.hash.slice(1); const p = !isAdmin() ? (h === 'list' ? 'list' : 'questions') : h || 'dashboard'; if (S.me) show(LOADERS[p] ? p : 'dashboard'); else render(); };
+const route = () => { if (S.me && !S.demo) demoCheck(); const [h, sub] = location.hash.slice(1).split('/'); S.setSub = h === 'settings' ? sub || null : null; if (S.me && isAdmin() && h === 'settings' && S.page === 'settings' && S.data.set) { S.zedit = null; render(); window.scrollTo(0, 0); return; } const p = !isAdmin() ? (h === 'list' ? 'list' : 'questions') : h || 'dashboard'; if (S.me) show(LOADERS[p] ? p : 'dashboard'); else render(); };
 window.addEventListener('hashchange', route);
 
 const A = {
@@ -512,6 +538,7 @@ const A = {
     const name = z.name, keep = S.zedit; S.zedit = null; if (!(await zPut(zs, 'Geofence for ' + name + ' saved. Staff see it after their app next connects.'))) { S.zedit = keep; render(); } }
 };
 const CHG = {
+  tapTips: async el => { try { const r = await api('/admin/staffapp', {method: 'PUT', body: {tapTips: el.checked}}); S.data.set.tapTips = r.tapTips; flash('Weatherproof tapping tips are ' + (r.tapTips ? 'on' : 'off')); } catch (e) { flash(e.message, true); } show('settings'); },
   mtn: el => { S.mtn = el.value; save('misty.admin.mtn', S.mtn); show(S.page); },
   zMtn: el => { const zs = zCopy(); zs[el.dataset.i].mountain = el.value; zPut(zs, zs[el.dataset.i].name + ' is on ' + (el.value === 'W' ? 'Whistler' : 'Blackcomb')); },
   qStatus: async el => { try { await api('/admin/questions/' + el.dataset.id, {method: 'PATCH', body: {status: el.value}}); flash('Question ' + el.dataset.id + ': ' + QSTAT[el.value]); show('questions'); } catch (e) { flash(e.message, true); show('questions'); } }

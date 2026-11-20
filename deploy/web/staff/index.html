@@ -953,9 +953,12 @@ async function sync() {
   } finally { syncing = false; if (!S.ev && S.screen !== 'login') render(); }
 }
 if (HOSTED) { window.addEventListener('online', sync); setInterval(sync, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); }
+// 3.2: the admin switch for the tapping tips, cached like the zones (default off, also in the prototype).
+let TAPTIPS = (() => { try { return JSON.parse(localStorage.getItem('misty.tapTips')) === true; } catch (e) { return false; } })();
+const afterLogin = () => TAPTIPS && !load('misty.tapsSeen', false) ? 'taps' : 'home';
 async function fetchZones() {
   if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
-  try { const r = await api('/zones'); if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
+  try { const r = await api('/zones'); if (typeof r.tapTips === 'boolean') { TAPTIPS = r.tapTips; save('misty.tapTips', TAPTIPS); if (S.screen === 'home') render(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
 }
 fetchZones();
 async function mapCheck() {
@@ -1063,7 +1066,7 @@ home: () => {
   return `<section class="pad">${S.syncMsg ? `<div class="alert">${esc(S.syncMsg)}${S.staff && S.staff.expired ? '<button class="btn small" data-act="relogin" style="margin-top:8px">Sign in again</button>' : ''}</div>` : ''}
   <button class="btn go" style="min-height:38vh;font-size:40px" data-act="new">New event</button>
   <button class="btn small" data-act="newLater">Log an event from notes</button>
-  <button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>
+  ${TAPTIPS ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<div class="ev"><span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
     <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small></div>`).join('') || '<p class="note">No events yet.</p>'}</div>${map}</section>`;
@@ -1534,14 +1537,14 @@ function afterSev() { return {fb:'notes', inc:'inc', qs:'qs', san:'san'}[S.ev.ou
 const ACT = {
   mtn: el => { S.mountain = el.dataset.v; save('misty.mtn', S.mountain); render(); },
   login: async () => { const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return;
-    if (!HOSTED) { S.staff = {code: c}; save('misty.staff', S.staff); go(load('misty.tapsSeen', false) ? 'home' : 'taps'); return; }
+    if (!HOSTED) { S.staff = {code: c}; save('misty.staff', S.staff); go(afterLogin()); return; }
     const msg = document.getElementById('loginMsg'), pin = document.getElementById('pin').value;
     const waiting = unsynced().filter(e => e.ref.slice(0, 4) !== c);
     if (waiting.length) { msg.textContent = waiting.length + ' queued event(s) belong to ' + waiting[0].ref.slice(0, 4) + '. Sign in with that code first so they can be sent.'; return; }
     msg.textContent = 'Signing in…';
     try { const r = await api('/auth/login', {method: 'POST', body: {code: c, pin}});
       S.staff = {code: r.staff.code, name: r.staff.name, role: r.staff.role, token: r.token}; save('misty.staff', S.staff); S.syncMsg = '';
-      go(load('misty.tapsSeen', false) ? 'home' : 'taps'); sync(); mapCheck(); fetchZones(); }
+      await fetchZones(); go(afterLogin()); sync(); mapCheck(); }
     catch (e) { msg.textContent = e.offline ? 'No connection. Signing in needs a connection.' : e.message; } },
   relogin: () => go('login'),
   tapTry: () => { S.tries = (S.tries || 0) + 1; render(); },

@@ -562,8 +562,19 @@ app.delete('/api/admin/questions/:id', async (req) => {
 
 app.get('/api/admin/settings', async (req) => {
   need(req, 'admin');
-  const { rows: [{ n }] } = await q('SELECT count(*)::int n FROM events');
-  return { retention: RETENTION, passMark: PASS_MARK, testLength: TEST_LEN, events: n };
+  const { rows: [{ n, oldest }] } = await q(`SELECT (SELECT count(*)::int FROM events) n, LEAST((SELECT min(started_at) FROM events), (SELECT min(finished_at) FROM attempts),
+    (SELECT min(cleared_at) FROM sandbag), (SELECT min(at) FROM audit)) + interval '${RETENTION}' oldest`);
+  return { retention: RETENTION, passMark: PASS_MARK, testLength: TEST_LEN, events: n, nextDelete: oldest,
+    tapTips: (await getSetting('tap_tips')) === true, lastRead: await getSetting('lift_last_read') || null };
+});
+// 3.2 Staff app options (admin switch); staff get them with the zones.
+app.put('/api/admin/staffapp', async (req) => {
+  const w = need(req, 'admin');
+  const v = (req.body as any)?.tapTips;
+  if (typeof v !== 'boolean') throw new HttpError(400, 'tapTips must be true or false');
+  await setSetting('tap_tips', v);
+  await audit(w.c, 'Weatherproof tapping tips turned ' + (v ? 'on' : 'off'));
+  return { ok: true, tapTips: v };
 });
 app.get('/api/admin/lift', async (req) => {
   const w = need(req, 'admin');
@@ -591,7 +602,7 @@ app.put('/api/admin/lift', async (req) => {
 const zonesNow = async (): Promise<Zone[]> => (await getSetting('zones')) || ZONE_SEED;
 app.get('/api/zones', async (req) => {
   need(req);
-  return { zones: (await zonesNow()).filter(z => !z.hidden).map(({ id, name, mountain, polygon }) => ({ id, name, mountain, polygon })) };
+  return { zones: (await zonesNow()).filter(z => !z.hidden).map(({ id, name, mountain, polygon }) => ({ id, name, mountain, polygon })), tapTips: (await getSetting('tap_tips')) === true };
 });
 app.get('/api/admin/zones', async (req) => {
   need(req, 'admin');
