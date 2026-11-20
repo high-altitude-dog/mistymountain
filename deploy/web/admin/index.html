@@ -55,7 +55,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
 .code{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.04em;white-space:nowrap}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font:600 14px 'Barlow Condensed',sans-serif;white-space:nowrap;background:var(--soft)}
 .o-fb{background:#d7efe0}.o-inc{background:#e9f6ee;outline:1px solid var(--okl)}.o-qs{background:#ffe0cc}.o-san{background:#f8d7d7}
-.s-live{background:#d7efe0}.s-paused{background:#fff1cc}.s-draft{background:var(--soft)}
+.s-live{background:#d7efe0}.s-exam{background:#ffe0cc}.s-quiz{background:#dbe8fb}.s-both{background:#ead9f7}.s-paused{background:#fff1cc}.s-draft{background:var(--soft)}
 .mix{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .bars{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;align-items:end;height:140px}
@@ -156,6 +156,7 @@ const LOADERS = {
 };
 
 const P = {};
+const QSTAT = {live: 'Live (random)', exam: 'Every exam', quiz: 'Every quiz', both: 'Every exam and quiz', paused: 'Paused', draft: 'Draft'};
 P.dashboard = () => {
   const d = S.data.sum; if (!d) return '<p class="empty">Loading…</p>';
   const tot = Object.values(d.outcomes30).reduce((a, b) => a + b, 0), max = Math.max(1, ...d.days.map(x => x.n));
@@ -260,21 +261,22 @@ P.list = () => {
 };
 P.questions = () => {
   const all = S.data.qs; if (!all) return '<p class="empty">Loading…</p>';
-  const live = all.filter(q => q.status === 'live').length, tab = S.qTab;
+  const LIVEISH = ['live', 'exam', 'quiz', 'both'], live = all.filter(q => LIVEISH.includes(q.status)).length, tab = S.qTab;
+  const pins = m => all.filter(q => q.status === m || q.status === 'both').length;
   const rows = all.filter(q => tab === 'all' || q.status === tab);
   const admin = isAdmin(), ed = S.edit;
   const count = s => all.filter(q => q.status === s).length;
   const form = ed || {content: {en: {q: '', a: ['', '', '', ''], e: ''}}, topic: 'code', src: 'wb'};
   return `<header class="top"><div><h1>Question bank</h1><p class="sub">${all.length} questions · ${admin ? 'you can draft, edit, change status and delete' : 'you can draft questions and edit your own drafts; admins set the status'}</p></div><button class="btn go" data-act="newDraft">Draft a question</button></header>
-  <section class="card" style="gap:10px"><div class="row" style="justify-content:space-between"><strong>${live} live questions · the test draws 20</strong><span class="sub">The black mark is the minimum of 20. Live questions can't be paused or deleted below it.</span></div>
+  <section class="card" style="gap:10px"><div class="row" style="justify-content:space-between"><strong>${live} live questions · the test draws 20 · Pinned: exam ${pins('exam')}/10, quiz ${pins('quiz')}/10</strong><span class="sub">The black mark is the minimum of 20. Live questions can't be paused or deleted below it.</span></div>
     <div class="meter"><i style="width:${Math.min(100, live / Math.max(all.length, 20) * 100)}%"></i><b style="left:${20 / Math.max(all.length, 20) * 100}%"></b></div>
-    <div class="tabs" role="tablist">${[['all', 'All'], ['live', 'Live'], ['paused', 'Paused'], ['draft', 'Draft']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-act="qTab" data-v="${k}">${l} · ${k === 'all' ? all.length : count(k)}</button>`).join('')}</div></section>
+    <div class="tabs" role="tablist">${[['all', 'All'], ['live', 'Live (random)'], ['exam', 'Every exam'], ['quiz', 'Every quiz'], ['both', 'Every exam and quiz'], ['paused', 'Paused'], ['draft', 'Draft']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-act="qTab" data-v="${k}">${l} · ${k === 'all' ? all.length : count(k)}</button>`).join('')}</div></section>
   <div class="two">
   <section class="card"><div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Question</th><th>Topic</th><th>Languages</th><th>Status</th><th>Actions</th></tr></thead><tbody>
   ${rows.map(q => { const en = q.content.en, mine = q.author === S.me.code, canEdit = admin || (mine && q.status === 'draft');
     return `<tr><td class="num">${q.id}</td><td><div class="qtext"><span>${esc(en.q)}</span><small>✓ ${esc(en.a[0])}${q.asked ? ` · asked ${q.asked}×, ${Math.round(q.right_n / q.asked * 100)}% right` : ''} · by ${esc(q.author)}</small></div></td>
     <td>${esc(TOPICS[q.topic] || q.topic)}</td><td><span class="langs">${LANGS.filter(l => q.content[l]).map(l => `<span>${l.toUpperCase()}</span>`).join('')}</span></td>
-    <td>${admin ? `<select aria-label="Status of question ${q.id}" data-chg="qStatus" data-id="${q.id}" style="min-height:36px;width:auto">${['live', 'paused', 'draft'].map(s => `<option value="${s}" ${q.status === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select>` : `<span class="pill s-${q.status}">${q.status[0].toUpperCase() + q.status.slice(1)}</span>`}</td>
+    <td>${admin && q.status !== 'live' && q.status !== 'paused' && q.status !== 'draft' ? `<span class="pill s-${q.status}" style="margin-right:6px">${QSTAT[q.status]}</span>` : ''}${admin ? `<select aria-label="Status of question ${q.id}" data-chg="qStatus" data-id="${q.id}" style="min-height:36px;width:auto">${Object.entries(QSTAT).map(([s, l]) => `<option value="${s}" ${q.status === s ? 'selected' : ''}>${l}</option>`).join('')}</select>` : `<span class="pill s-${q.status}">${QSTAT[q.status] || q.status}</span>`}</td>
     <td><div class="row">${canEdit ? `<button class="btn sm" data-act="editQ" data-id="${q.id}">Edit</button>` : ''}${admin ? `<button class="btn sm danger" data-act="delQ" data-id="${q.id}">Delete</button>` : ''}</div></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">None.</td></tr>'}
   </tbody></table></div></section>
   <section class="card" id="draft"><h2 class="h">${ed ? 'Edit question ' + ed.id : 'Draft a question'}</h2>
@@ -512,7 +514,7 @@ const A = {
 const CHG = {
   mtn: el => { S.mtn = el.value; save('misty.admin.mtn', S.mtn); show(S.page); },
   zMtn: el => { const zs = zCopy(); zs[el.dataset.i].mountain = el.value; zPut(zs, zs[el.dataset.i].name + ' is on ' + (el.value === 'W' ? 'Whistler' : 'Blackcomb')); },
-  qStatus: async el => { try { await api('/admin/questions/' + el.dataset.id, {method: 'PATCH', body: {status: el.value}}); flash('Question ' + el.dataset.id + ' is now ' + el.value); show('questions'); } catch (e) { flash(e.message, true); show('questions'); } }
+  qStatus: async el => { try { await api('/admin/questions/' + el.dataset.id, {method: 'PATCH', body: {status: el.value}}); flash('Question ' + el.dataset.id + ': ' + QSTAT[el.value]); show('questions'); } catch (e) { flash(e.message, true); show('questions'); } }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (el.tagName !== 'A') e.preventDefault(); A[el.dataset.act](el); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[data-act]')) A[e.target.dataset.act](e.target); if (e.key === 'Escape' && S.drawer) A.closeEv(); });

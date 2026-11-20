@@ -217,7 +217,7 @@ async function loadBank() {
   BANK.length = 0; for (const l in I18N) I18N[l].length = 0;
   rows.forEach((r, k) => {
     const en = r.content.en;
-    BANK.push([r.src, en.q, en.a, en.e, r.video || undefined, !!r.fixed]); TOPIC_OF[k] = r.topic; IDS[k] = r.id;
+    BANK.push([r.src, en.q, en.a, en.e, r.video || undefined, !!r.fixed]); TOPIC_OF[k] = r.topic; IDS[k] = r.id; STATUS_OF[k] = r.status || 'live';
     for (const l in I18N) { const x = r.content[l]; I18N[l][k] = x && x.q ? [x.q, x.a, x.e, x.vt] : undefined; }
   });
 }
@@ -253,7 +253,14 @@ const mk = k => ({k, s: BANK[k][0], v: BANK[k][4], correct: 0, opts: BANK[k][5] 
   eq: BANK[k][1], ee: BANK[k][3], etxt: i => BANK[k][2][i]});
 // Translated text with the English underneath in smaller type (nothing extra when English is chosen).
 const dual = (tr, en) => esc(tr) + (L !== 'en' && en && en !== tr ? `<span class="en" lang="en">${esc(en)}</span>` : '');
-function draw() { return shuffle(BANK.map((b, k) => k)).slice(0, NQ).map(mk); }
+// 4.1: questions pinned to this mode (exam: 'exam'/'both'; quiz: 'quiz'/'both') always come; the rest are random.
+const STATUS_OF = [];
+function draw(mode) {
+  const pin = mode === 'test' ? ['exam', 'both'] : mode === 'quiz' ? ['quiz', 'both'] : [];
+  const all = BANK.map((b, k) => k), pinned = shuffle(all.filter(k => pin.includes(STATUS_OF[k] || 'live'))).slice(0, NQ);
+  const rest = shuffle(all.filter(k => !pinned.includes(k))).slice(0, NQ - pinned.length);
+  return shuffle(pinned.concat(rest)).map(mk);
+}
 const go = s => { S.screen = s; render(); window.scrollTo(0, 0); };
 const when = iso => new Date(iso).toLocaleString(L === 'en' ? 'en-CA' : L, {dateStyle: 'medium', timeStyle: 'short', hour12: false, timeZone: 'America/Vancouver'});
 const video = (v, k) => {
@@ -405,7 +412,7 @@ const ACT = {
   },
   startQuiz: () => { S.mode = 'quiz'; S.pass = null; go('intro'); },
   begin: () => { S.comSent = false; S.comDraft = ''; S.attemptId = null; if (HOSTED && !IDS[0]) { loadBank().then(ACT.begin, () => { const b = app.querySelector('[data-act=begin]'); if (b) b.insertAdjacentHTML('afterend', `<p class="mute" role="alert">${esc(t('offline'))}</p>`); }); return; }
-    S.qs = draw(); S.i = 0; S.picks = []; S.startedAt = new Date().toISOString(); S.copied = false; go('q'); },
+    S.qs = draw(S.mode); S.i = 0; S.picks = []; S.startedAt = new Date().toISOString(); S.copied = false; go('q'); },
   pick: el => { S.picks[S.i] = S.qs[S.i].opts[+el.dataset.j]; render(); },
   next: () => { if (S.picks[S.i] == null) return; if (S.i < S.qs.length - 1) { S.i++; go('q'); } else finish(); },
   practice: () => {

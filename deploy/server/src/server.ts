@@ -20,6 +20,7 @@ const DBDIR = env('DB_DIR', path.resolve('..', 'db'));
 const AUDIO = env('AUDIO_DIR', path.resolve('.', 'data', 'audio'));
 const PASS_MARK = 18, TEST_LEN = 20, RETENTION = '25 months', LOCK_AFTER = 5, LOCK_FOR = '2 hours';
 const OUTCOMES = ['fb', 'inc', 'qs', 'san'];
+const LIVEISH = ['live', 'exam', 'quiz', 'both'], MAX_PINS = 10; // 4.1: pinned questions are live too
 const LANGS = ['en', 'fr', 'es', 'ja', 'pt', 'ru'];
 mkdirSync(AUDIO, { recursive: true });
 
@@ -287,7 +288,7 @@ app.post('/api/refresher/check', async (req) => {
 });
 app.get('/api/refresher/questions', async (_req, reply) => {
   reply.header('cache-control', 'no-store');
-  const { rows } = await q("SELECT id, topic, src, video, content, fixed_order fixed FROM questions WHERE status='live' ORDER BY id");
+  const { rows } = await q("SELECT id, status, topic, src, video, content, fixed_order fixed FROM questions WHERE status = ANY($1) ORDER BY id", [LIVEISH]);
   return rows;
 });
 app.post('/api/refresher/attempt', async (req) => {
@@ -516,9 +517,16 @@ app.patch('/api/admin/questions/:id', async (req) => {
   const admin = w.r === 'admin';
   if (b.status != null) {
     if (!admin) throw new HttpError(403, 'Only admins can change the status');
-    if (!['live', 'paused', 'draft'].includes(b.status)) throw new HttpError(400, 'Bad status');
+    if (![...LIVEISH, 'paused', 'draft'].includes(b.status)) throw new HttpError(400, 'Bad status');
+    for (const [mode, label] of [['exam', 'exam'], ['quiz', 'quiz']]) {
+      const pins = (s: string) => s === mode || s === 'both';
+      if (pins(b.status) && !pins(cur.status)) {
+        const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status IN ($1,'both') AND id<>$2", [mode, id]);
+        if (n >= MAX_PINS) throw new HttpError(400, `At most ${MAX_PINS} questions can be pinned to the ${label}. Unpin one first.`);
+      }
+    }
     if (b.status === 'paused' || b.status === 'draft') {
-      const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status='live' AND id<>$1", [id]);
+      const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status = ANY($2) AND id<>$1", [id, LIVEISH]);
       if (n < TEST_LEN) throw new HttpError(400, `At least ${TEST_LEN} questions must stay live`);
     }
   }
@@ -543,8 +551,8 @@ app.delete('/api/admin/questions/:id', async (req) => {
   const id = +(req.params as any).id;
   const { rows: [cur] } = await q('SELECT status FROM questions WHERE id=$1', [id]);
   if (!cur) throw new HttpError(404, 'No such question');
-  if (cur.status === 'live') {
-    const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status='live'");
+  if (LIVEISH.includes(cur.status)) {
+    const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status = ANY($1)", [LIVEISH]);
     if (n <= TEST_LEN) throw new HttpError(400, `At least ${TEST_LEN} questions must stay live`);
   }
   await q('DELETE FROM questions WHERE id=$1', [id]);
