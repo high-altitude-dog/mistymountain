@@ -11,6 +11,7 @@ Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 | 1.5 | Guest sketch wherever a described guest appears (staff home, admin Events list and detail) | Message 22; one shared web/shared/guest-sketch.js | S | Live |
 | 1.6 | Recent events are tappable and open an event screen led by a large guest sketch (to help other staff spot the guest); the Guest, pass and name confirmations show the sketch too | User request, 20 Nov | S | Live |
 | 1.7 | Tap the observation: every box the same style; 'Other' box at the bottom where staff must type the observation (saved as 'Other: …') | User request, 20 Nov | S | Live |
+| 1.8 | 'Observed at' confirmation for a map pin: a still map tile with the pin, coordinates underneath | User request, 20 Nov | S | Live |
 | 2.1 | Observed at: zone buttons plus map tile with the zone's picture; tap the tile to pin | Zones are geofences drawn in Settings > Zones (messages 11, 12) | M | Live |
 | 2.2 | Map opens on you plus the likely event area uphill | NRCan DEM, offline | M | Live |
 | 2.3 | 'Use this pin' under the map; GPS box lower | | S | Live |
