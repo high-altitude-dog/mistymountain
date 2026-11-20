@@ -1439,7 +1439,7 @@ async function newEvent(later) {
 const READER = {stream: null, timer: null, nfc: null};
 function passRead(n, by) {
   setGuest({cred: n, by}); stopReader();
-  S.conf = {label: by === 'typed' ? 'Pass number typed' : 'Pass read by ' + by, value: fmtPass(n), back: 'read', next: S.qsBack ? 'qs' : 'guest'}; S.qsBack = false; go('confirm');
+  S.conf = {label: by === 'typed' ? 'Pass number typed' : 'Pass read by ' + by, value: fmtPass(n), pic: S.ev.guest && S.ev.guest.desc ? sketch(S.ev.guest.desc) : null, back: 'read', next: S.qsBack ? 'qs' : 'guest'}; S.qsBack = false; go('confirm');
 }
 async function startReader() {
   const msg = t => { const m = document.getElementById('camMsg'); if (m) m.textContent = t; };
@@ -1550,11 +1550,11 @@ const ACT = {
   simDemo: () => passRead(DEMO_PASS, 'nfc'),
   typedPass: () => { const n = document.getElementById('passIn').value.replace(/\D/g, ''); if (n.length < 6) return; passRead(n, 'typed'); },
   nameDone: () => { const n = document.getElementById('nameIn').value.trim(); if (!n) return; setGuest({name: n});
-    S.conf = {label: 'First name', value: n, back: 'name', next: 'guest'}; go('confirm'); },
+    S.conf = {label: 'First name', value: n, pic: S.ev.guest && S.ev.guest.desc ? sketch(S.ev.guest.desc) : null, back: 'name', next: 'guest'}; go('confirm'); },
   dset: el => { const d = Object.assign({}, (S.ev.guest || {}).desc); d[el.dataset.f] = d[el.dataset.f] === el.dataset.v ? undefined : el.dataset.v; if (d.type === 'Snowboarder') delete d.Poles;
     setGuest({desc: d}); const y = window.scrollY; render(); window.scrollTo(0, y); },
   descDone: () => { const d = (S.ev.guest && S.ev.guest.desc) || {}; S.conf = {label: 'Description', value: describe({desc: d}), pic: sketch(d), back: 'desc', next: 'guest'}; go('confirm'); },
-  guestDone: () => { S.conf = {label: 'Guest', value: describe(S.ev.guest), back: 'guest', next: S.ret || afterGuest()}; go('confirm'); },
+  guestDone: () => { S.conf = {label: 'Guest', value: describe(S.ev.guest), pic: S.ev.guest && S.ev.guest.desc ? sketch(S.ev.guest.desc) : null, back: 'guest', next: S.ret || afterGuest()}; go('confirm'); },
   out: el => { const o = OUT[el.dataset.i]; setSev(Math.round((o.lo + o.hi) / 2)); },
   sevDone: () => { S.conf = {label: 'Severity ' + S.ev.sev, value: outName(S.ev.out), back: 'sev', next: afterSev()}; go('confirm'); },
   qsRead: () => { S.qsBack = true; go('read'); },
