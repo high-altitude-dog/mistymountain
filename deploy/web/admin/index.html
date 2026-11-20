@@ -71,7 +71,7 @@ dialog{border:none;border-radius:12px;padding:22px;max-width:460px;width:calc(10
 dialog form{display:flex;flex-direction:column;gap:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .setgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}.setcard{text-decoration:none;color:inherit;gap:8px}.setcard:hover{border-color:var(--ink)}.setcard .badge{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font:700 15px 'Barlow Condensed',sans-serif}.stat{display:flex;align-items:center;gap:8px;font-size:14px}.dot{width:10px;height:10px;border-radius:50%;flex:none;background:#a3a8b0}.d-ok{background:var(--ok)}.d-warn{background:#c98a00}.d-bad{background:#c62828}.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px}.crumb .back{background:#ff5f00;color:#fff;border-color:#ff5f00}.setbody{display:flex;flex-direction:column;gap:16px;min-width:0}
-.gthumb{width:44px;padding-top:4px;padding-bottom:4px}.gthumb svg{display:block}.dpic{float:right;width:120px;margin:0 0 6px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px}.dpic svg{display:block;width:100%;height:auto}
+.gthumb{width:52px;padding-top:4px;padding-bottom:4px}.gthumb svg{display:block}.dtxt{margin:6px 0 0;font:700 22px/1.2 'Barlow Condensed',sans-serif;text-align:center}.dpic{width:220px;max-width:100%;margin:4px auto 0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px}.dpic svg{display:block;width:100%;height:auto}
 .two{display:grid;gap:16px;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start}
 @media (max-width:1100px){.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.wrap{flex-direction:column}nav{position:static;height:auto;flex:none}main{padding:20px 16px}}
@@ -185,7 +185,7 @@ function evTable(rows, compact) {
   return `<div class="tablewrap"><table><thead><tr><th>Code</th><th>When</th><th>Staff</th><th>Observed at</th><th>Observation</th>${compact ? '' : '<th>Guest</th><th>Pass / name</th><th class="num">Severity</th>'}<th>Outcome</th>${compact ? '' : '<th>Voice</th>'}</tr></thead>
   <tbody>${rows.map(e => `<tr class="click" data-act="openEv" data-ref="${esc(e.ref)}" tabindex="0"><td class="code">${esc(group(e.short || e.short_code))}</td><td>${when(e.start || e.started_at)}</td><td>${esc(e.staff || e.staff_code)} · ${e.mountain === 'W' ? 'WH' : 'BC'}</td>
     <td>${esc(where(e.observed))}</td><td>${esc((e.obs || e.observations || []).join('; '))}</td>
-    ${compact ? '' : `<td class="gthumb">${e.guest && e.guest.desc ? guestThumb(e.guest.desc, 32, 60) : ''}</td><td>${e.guest && e.guest.cred ? mask(e.guest.cred) : e.guest && (e.guest.name || e.guest.desc) ? 'Description' : '—'}</td><td class="num">${e.severity ?? '—'}</td>`}
+    ${compact ? '' : `<td class="gthumb">${e.guest && e.guest.desc ? guestThumb(e.guest.desc, 40, 80) : ''}</td><td>${e.guest && e.guest.cred ? mask(e.guest.cred) : e.guest && (e.guest.name || e.guest.desc) ? 'Description' : '—'}</td><td class="num">${e.severity ?? '—'}</td>`}
     <td><span class="pill o-${e.out || e.outcome}">${esc(OUT[e.out || e.outcome])}</span></td>${compact ? '' : `<td>${e.has_audio ? '🎙' : ''}</td>`}</tr>`).join('')}</tbody></table></div>`;
 }
 P.events = () => {
@@ -444,7 +444,7 @@ function drawer() {
     <dt>Observed at</dt><dd>${esc(where(e.observed))}${pin ? ` · <a href="https://www.openstreetmap.org/?mlat=${pin.lat}&mlon=${pin.lng}#map=18/${pin.lat}/${pin.lng}" target="_blank" rel="noopener">map</a>` : ''}</dd>
     <dt>Logged at (GPS)</dt><dd>${L ? `${L.lat}, ${L.lng} · ±${L.acc} m${L.sats ? ' · ' + L.sats.used + ' satellites' : ''}${L.acc > 20 ? ' · low accuracy' : ''}` : 'No fix'}</dd>
     <dt>Pass</dt><dd>${g.cred ? fmtPass(g.cred) + ' (' + esc(g.by) + ')' : '—'}</dd>
-    <dt>First name</dt><dd>${esc(g.name) || '—'}</dd><dt>Description</dt><dd>${g.desc ? `<span class="dpic">${sketch(d)}</span>` : ''}${esc(desc) || '—'}</dd>
+    <dt>First name</dt><dd>${esc(g.name) || '—'}</dd><dt>Description</dt><dd>${g.desc ? `<div class="dpic">${sketch(d)}</div><p class="dtxt">${esc(desc)}</p>` : '—'}</dd>
     <dt>Severity</dt><dd>${e.severity ?? '—'}</dd><dt>Outcome</dt><dd><span class="pill o-${e.outcome}">${esc(OUT[e.outcome])}</span></dd>
     <dt>Notes</dt><dd>${esc(e.notes) || '—'}</dd>
     <dt>Voice note</dt><dd>${e.has_audio ? (S.audioUrl ? `<audio controls src="${S.audioUrl}" style="width:100%"></audio>` : '<button class="btn sm" data-act="playAudio">Load voice note</button>') : '—'}</dd>

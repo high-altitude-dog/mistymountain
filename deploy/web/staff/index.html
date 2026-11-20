@@ -74,8 +74,8 @@ textarea{min-height:140px;resize:vertical}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
 .seg .tile{min-height:60px;justify-content:center;text-align:center;font-size:19px;padding:8px 4px}
 .ages .tile{min-height:64px;font-size:17px;flex-direction:column;gap:0;justify-content:center}
-.sw{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
-.sw button{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.sw{display:grid;grid-template-columns:repeat(6,44px);gap:6px 5px;padding:4px 0 6px}
+.sw button{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
 .sw button.on{outline:4px solid var(--go);outline-offset:2px}
 .part{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:center;min-width:0}.part .picon{display:block}.pbody{display:flex;flex-direction:column;gap:2px;min-width:0}.part span{font:600 16px 'Barlow Condensed',sans-serif}
 .ev .gt{grid-row:1/3;align-self:center;display:block}
@@ -84,6 +84,7 @@ textarea{min-height:140px;resize:vertical}
 .figure{position:sticky;top:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .figure svg{width:100%;height:auto;display:block}
 .figure small{font:600 14px 'Barlow Condensed',sans-serif;color:#5b6068}
+.descgrid{grid-template-columns:minmax(0,1fr)}.descgrid .figure{order:-1;position:static;justify-self:center;width:130px}
 .seg.two{grid-template-columns:1fr 1fr}
 .sumpic{align-self:center;width:min(28vw,118px);background:#fff;border-radius:12px;padding:6px 4px;margin-bottom:2px}
 .sum.pic strong{font-size:24px}
@@ -1196,7 +1197,7 @@ saved: () => `<section class="pad" style="justify-content:center;text-align:cent
   <button class="btn go" data-act="goto" data-v="home">Done</button></section>`,
 
 confirm: () => `<section class="confirm"><button class="btn back" data-act="cback">↑ Back</button>
-  <div class="sum${S.conf.pic ? ' pic' : ''}">${S.conf.pic ? `<div class="sumpic">${S.conf.pic}</div>` : ''}<small>${esc(S.conf.label)}</small>${S.conf.map ? '<div class="cmapbox" role="img" aria-label="Map with the pin where it was observed"><div id="cmap"></div><span class="zcopy">© ULLR</span></div>' : ''}${S.conf.map ? `<strong class="coords">${esc(S.conf.value)}</strong>` : Array.isArray(S.conf.value) ? `<ul class="obsl${S.conf.value.length > 1 ? ' many' : ''}">${S.conf.value.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : `<strong>${esc(S.conf.value)}</strong>`}${S.conf.more ? `<button class="link" data-act="cmore">${esc(S.conf.more[0])}</button>` : ''}</div>
+  <div class="sum${S.conf.pic ? ' pic' : ''}">${S.conf.pic ? `<div class="sumpic">${S.conf.pic}</div>` : ''}<small>${esc(S.conf.label)}</small>${S.conf.map ? '<div class="cmapbox" role="img" aria-label="Map of where it was observed"><div id="cmap"></div><span class="zcopy">© ULLR</span></div>' : ''}${S.conf.map && !S.conf.map.poly ? `<strong class="coords">${esc(S.conf.value)}</strong>` : Array.isArray(S.conf.value) ? `<ul class="obsl${S.conf.value.length > 1 ? ' many' : ''}">${S.conf.value.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : `<strong>${esc(S.conf.value)}</strong>`}${S.conf.more ? `<button class="link" data-act="cmore">${esc(S.conf.more[0])}</button>` : ''}</div>
   <button class="btn go" data-act="cnext">Continue ↓</button></section>`
 };
 
@@ -1397,6 +1398,7 @@ function initCmap(p) {
   const el = document.getElementById('cmap'); if (!el || !window.L) return;
   cmap = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.5, minZoom: 13, maxZoom: 19 });
   packLayer({ minZoom: 13 }).addTo(cmap);
+  if (p.poly) { L.polygon(p.poly, ZONE_STYLE).addTo(cmap); cmap.fitBounds(L.latLngBounds(p.poly), { maxZoom: 17, padding: [24, 24], animate: false }); return; }
   cmap.setView([p.lat, p.lng], PIN_ZOOM, { animate: false });
   L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: '<div class="pinmark"></div>', iconSize: [0, 0] }), interactive: false }).addTo(cmap);
 }
@@ -1566,7 +1568,8 @@ const ACT = {
   obsDone: () => confirmStep(S.ev.obs.length > 1 ? S.ev.obs.length + ' observations' : 'Observation', S.ev.obs.slice(), 'obs', 'loc'),
   // Tapping a zone selects it (tap again to deselect); the map tile shows its geofence as the confirmation.
   zone: el => { const z = ZONES[el.dataset.i]; if (!z) return; S.ev.zsel = S.ev.zsel === z.name ? null : z.name; refreshLoc(); },
-  zoneGo: () => { if (!S.ev.zsel) return; S.ev.observed = {zone: S.ev.zsel}; const n = S.ret || 'guest'; if (n === 'review') S.ret = null; go(n); },
+  zoneGo: () => { if (!S.ev.zsel) return; S.ev.observed = {zone: S.ev.zsel}; const z = zoneBy(S.ev.zsel);
+    S.conf = {label: 'Observed at', value: S.ev.zsel, map: z && z.polygon ? {poly: z.polygon} : null, back: 'loc', next: S.ret || 'guest'}; go('confirm'); },
   toPin: () => go('pin'),
   pinDone: () => { const o = S.ev.observed = {lat: S.ev.pin.lat, lng: S.ev.pin.lng};
     S.conf = {label: 'Observed at', value: o.lat.toFixed(5) + ', ' + o.lng.toFixed(5), map: o, back: 'pin', next: S.ret || 'guest'}; go('confirm'); },
