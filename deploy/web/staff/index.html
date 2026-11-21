@@ -135,6 +135,12 @@ dl{margin:0;display:grid;gap:2px}
 .vf video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px}
 .vf span{position:relative;z-index:1;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:8px}
 .alert{border-left:6px solid var(--amber);background:var(--card);padding:12px 14px;border-radius:10px;font-size:16px}
+.mapbox{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:12px;background:var(--card);border-left:6px solid #1f5fbf}.mapbox.warn{border-left-color:var(--amber)}
+.mapbox b{font:700 20px 'Barlow Condensed',sans-serif}.mapbox small{color:var(--mute);font-size:14px}
+.mbar{display:block;height:10px;border-radius:5px;background:#d9dbde;overflow:hidden}.mbar i{display:block;height:100%;background:#1f5fbf;transition:width .2s}
+.mapok{display:flex;flex-direction:column;gap:0;font:600 16px 'Barlow Condensed',sans-serif;color:#1f7a3e}.mapok small{font:500 14px Barlow,sans-serif;color:var(--mute)}.mapok .link{min-height:32px;padding:0;text-decoration:underline}
+.btn.locked{opacity:.4}
+.nomap{position:absolute;left:8px;bottom:8px;z-index:500;padding:4px 8px;border-radius:6px;background:rgba(13,15,18,.85);color:#fff;font:600 15px 'Barlow Condensed',sans-serif}
 .rec{display:flex;flex-direction:column;gap:10px}.rec audio{width:100%}
 .recdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--red);animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
 @media (prefers-reduced-motion:no-preference){main>*{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(10px)}}}
@@ -971,22 +977,125 @@ async function fetchZones() {
   try { const r = await api('/zones'); const wv = typeof r.wetWeather === 'boolean' ? r.wetWeather : r.tapTips; if (typeof wv === 'boolean') { WET_ADMIN = wv; save('misty.wetWeather', wv); if (S.screen === 'home') render(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
 }
 fetchZones();
-async function mapCheck() {
-  if (!HOSTED || !window.caches) return;
-  try { const c = await caches.open('misty-map'); const got = await Promise.all(PACKS.map(p => c.match('tiles/' + p + '.jpg'))); S.mapState = got.every(Boolean) ? 'ready' : 'missing'; } catch (e) { S.mapState = ''; }
-  if (S.screen === 'home') render();
+// ---------- 1.11 Map data on this phone ----------
+// Packs, tile index and elevation grid live in a versioned cache 'misty-map-<version>' that app and service-worker
+// updates never clear. The start-up check uses only the cache and the stored sizes/hashes (no network); when online,
+// the server manifest says whether anything changed, and only changed or missing files are downloaded, with resume.
+// Workflows stay locked until the map is verified, unless the staff member chooses 'Continue without the map'.
+const MAP = {state: 'checking', meta: load('misty.mapMeta', null), prog: null, err: '', busy: false, skip: false, persisted: load('misty.persisted', null), needMB: 0, man: null};
+const mapCacheName = v => 'misty-map-' + v;
+const absUrl = f => new URL(f, location.href).href;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
+const mapReady = () => !HOSTED || MAP.state === 'ready';
+const workLocked = () => HOSTED && !mapReady() && !MAP.skip;
+const MB = n => Math.round(n / 1048576);
+const sha256hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+let mapRenderT = 0;
+const mapRender = () => { if (S.screen !== 'home') return; const now = Date.now(); if (now - mapRenderT < 250 && MAP.state === 'downloading') return; mapRenderT = now; render(); };
+async function mapVerifyLocal() {
+  const m = MAP.meta; if (!m || !window.caches) return false;
+  const c = await caches.open(mapCacheName(m.version));
+  for (const it of m.items) { const r = await c.match(absUrl(it.file)); if (!r || r.headers.get('x-misty-sha256') !== it.sha256 || +r.headers.get('x-misty-size') !== it.size) return false; }
+  return true;
 }
-async function mapDownload() {
+async function persistAsk() {
+  try { if (navigator.storage && navigator.storage.persist) { MAP.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); save('misty.persisted', MAP.persisted); } } catch (e) {}
+}
+async function mapStart() {
+  if (!HOSTED) { MAP.state = 'ready'; return; }
+  if (!window.caches || !window.crypto || !crypto.subtle) { MAP.state = 'failed'; MAP.err = 'unsupported'; mapRender(); return; }
+  const ok = await mapVerifyLocal().catch(() => false);
+  MAP.state = ok ? 'ready' : 'missing'; mapRender();
+  if (S.staff && S.staff.token && !S.staff.expired) persistAsk().then(mapRender);
+  if (!ok && S.staff && S.staff.token) return mapDownload();
+  if (ok && navigator.onLine) mapUpdateCheck(false);
+}
+// Online and ready: compare with the server manifest; download only what changed (the old version stays usable meanwhile).
+async function mapUpdateCheck(manual) {
   try {
-    const c = await caches.open('misty-map');
-    for (let i = 0; i < PACKS.length; i++) {
-      S.mapState = 'Downloading the map: part ' + (i + 1) + ' of ' + PACKS.length + '…'; if (S.screen === 'home') render();
-      const u = 'tiles/' + PACKS[i] + '.jpg';
-      if (!(await c.match(u))) { const r = await fetch(u, {cache: 'no-store'}); if (!r.ok) throw new Error(r.status); await c.put(u, r); }
+    const man = await fetch('/api/map/manifest', {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); });
+    if (MAP.meta && man.version === MAP.meta.version) { if (manual) { MAP.note = 'The map on this phone is up to date.'; mapRender(); } return; }
+    MAP.note = 'A map update is downloading. The current map keeps working.'; mapDownload(man);
+  } catch (e) { if (manual) { MAP.note = 'Couldn\'t check for a map update: no signal.'; mapRender(); } }
+}
+async function reuseCached(it, name) {
+  for (const k of await caches.keys()) {
+    if (!k.startsWith('misty-map') || k === name || k === 'misty-map-partial') continue;
+    const r = await (await caches.open(k)).match(absUrl(it.file)); if (!r) continue;
+    if (r.headers.get('x-misty-sha256') && r.headers.get('x-misty-sha256') !== it.sha256) continue;
+    const buf = await r.arrayBuffer();
+    if (buf.byteLength === it.size && await sha256hex(buf) === it.sha256) return buf; // also adopts packs from the old 'misty-map' cache
+  }
+  return null;
+}
+// Download one file, resuming a part saved by an earlier, interrupted attempt with a Range request.
+async function fetchResumable(it, onBytes) {
+  const pc = await caches.open('misty-map-partial'), key = absUrl(it.file) + '?partial';
+  let parts = [], have = 0;
+  const old = await pc.match(key);
+  if (old && old.headers.get('x-misty-sha256') === it.sha256) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length < it.size) { parts.push(b); have = b.length; MAP.resumed = (MAP.resumed || 0) + 1; } }
+  const keep = () => have ? pc.put(key, new Response(new Blob(parts), {headers: {'x-misty-sha256': it.sha256}})) : Promise.resolve();
+  try {
+    const r = await fetch(absUrl(it.file) + '?dl=' + it.sha256.slice(0, 12), {cache: 'no-store', headers: have ? {Range: `bytes=${have}-`} : {}});
+    if (!r.ok) throw new Error('http ' + r.status);
+    if (have && r.status !== 206) { parts = []; have = 0; }
+    const rd = r.body.getReader(); let since = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); have += value.length; since += value.length; onBytes(have);
+      if (since > 8 << 20) { since = 0; await keep(); } }
+  } catch (e) { await keep().catch(() => {}); throw e; }
+  const buf = await new Blob(parts).arrayBuffer();
+  if (buf.byteLength !== it.size || await sha256hex(buf) !== it.sha256) { await pc.delete(key); throw new Error('verify'); }
+  await pc.delete(key);
+  return buf;
+}
+async function mapDownload(manIn) {
+  if (MAP.busy || !HOSTED) return;
+  const updating = MAP.state === 'ready';
+  MAP.busy = true; MAP.err = ''; if (!updating) MAP.state = 'downloading'; MAP.prog = {i: 0, n: 0, bytes: 0, total: (MAP.meta && MAP.meta.total) || 0}; mapRender();
+  try {
+    await persistAsk();
+    const man = manIn || await fetch('/api/map/manifest', {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); });
+    const name = mapCacheName(man.version), c = await caches.open(name);
+    const todo = [];
+    for (const it of man.items) { const h = await c.match(absUrl(it.file)); if (!(h && h.headers.get('x-misty-sha256') === it.sha256)) todo.push(it); }
+    const need = todo.reduce((a, it) => a + it.size, 0);
+    if (need && navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota && e.quota - (e.usage || 0) < need * 1.1) { MAP.needMB = Math.ceil(need * 1.1 / 1048576); throw new Error('quota'); } }
+    let done = man.total - need;
+    MAP.prog = {i: 0, n: man.items.length, bytes: done, total: man.total};
+    for (const it of man.items) {
+      MAP.prog.i = man.items.indexOf(it) + 1;
+      if (!todo.includes(it)) continue;
+      mapRender();
+      const buf = (await reuseCached(it, name)) || await fetchResumable(it, b => { MAP.prog.bytes = done + b; mapRender(); });
+      const type = it.file.endsWith('.jpg') ? 'image/jpeg' : it.file.endsWith('.json') ? 'application/json' : 'application/octet-stream';
+      await c.put(absUrl(it.file), new Response(buf, {headers: {'content-type': type, 'x-misty-size': String(it.size), 'x-misty-sha256': it.sha256}}));
+      done += it.size; MAP.prog.bytes = done;
     }
-    S.mapState = 'ready';
-  } catch (e) { S.mapState = 'failed'; }
-  if (S.screen === 'home') render();
+    MAP.meta = {version: man.version, date: man.date, total: man.total, items: man.items.map(({file, size, sha256}) => ({file, size, sha256}))};
+    save('misty.mapMeta', MAP.meta);
+    for (const k of await caches.keys()) if (k.startsWith('misty-map') && k !== name && k !== 'misty-map-partial') await caches.delete(k); // old version only after the new one is verified
+    MAP.state = 'ready'; MAP.skip = false; if (updating) MAP.note = 'Map updated.';
+    for (const k in packCache) delete packCache[k];
+  } catch (e) {
+    if (updating) MAP.note = 'The map update stopped. The current map keeps working.';
+    else { MAP.state = 'failed'; MAP.err = e.message === 'quota' ? 'quota' : !navigator.onLine ? 'offline' : 'error'; }
+  }
+  MAP.busy = false; render();
+}
+function mapPanel() {
+  if (!HOSTED) return '';
+  const tip = (MAP.persisted === false || (IOS && !STANDALONE)) ? '<p class="note">To keep the map on this phone, add Misty to your home screen.</p>' : '';
+  if (MAP.state === 'ready') return `<div class="mapok"><span>Map ready · saved on this phone</span><small>Version ${esc((MAP.meta && MAP.meta.date) || '')} · about ${MB((MAP.meta && MAP.meta.total) || 0)} MB · <button class="link" data-act="mapUpdate">Check for map update</button></small>${MAP.note ? `<small>${esc(MAP.note)}</small>` : ''}</div>${tip}`;
+  if (MAP.state === 'checking') return '<div class="mapbox"><b>Checking the map on this phone…</b></div>';
+  if (MAP.state === 'failed') {
+    const why = MAP.err === 'quota' ? `The map couldn't download: this phone needs about ${MAP.needMB} MB free.` : MAP.err === 'offline' ? "The map couldn't download: no signal." : MAP.err === 'unsupported' ? "This browser can't save the map. Use Chrome or Safari." : "The map couldn't download. Try again on Wi-Fi.";
+    return `<div class="mapbox warn" role="alert"><b>${esc(why)}</b>${MAP.prog && MAP.prog.bytes ? `<small>${MB(MAP.prog.bytes)} of ${MB(MAP.prog.total)} MB saved so far; Try again carries on from there.</small>` : ''}
+      <button class="btn small go" data-act="mapDl">Try again</button>${MAP.skip ? '<p class="note">Continuing without the map: pick zones; pins and the uphill view are off.</p>' : '<button class="btn small" data-act="mapSkip">Continue without the map (zones only)</button>'}</div>${tip}`;
+  }
+  const pr = MAP.prog || {i: 0, n: 0, bytes: 0, total: 0}, pct = pr.total ? Math.min(100, pr.bytes / pr.total * 100) : 0;
+  return `<div class="mapbox" role="status"><b>Getting the map ready</b><span class="mbar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>
+    <small>${pr.total ? `${MB(pr.bytes)} of ${MB(pr.total)} MB` : 'Starting…'}${pr.n ? ` · part ${pr.i} of ${pr.n}` : ''}</small><small>Download on Wi-Fi if you can. You can start logging when it's done.</small></div>${tip}`;
 }
 
 // Every screen in an event has a Back button: S.nav remembers where the user came from.
@@ -1032,16 +1141,16 @@ login: () => `<section class="pad"><h1>Misty Mountain Safety Log</h1><p class="n
 home: () => {
   const mine = S.events.slice().reverse().slice(0, 8);
   const st = e => e.sample ? ' · sample record' : !HOSTED ? ' · queued to sync' : e.synced ? ' · synced' : e.syncError ? ' · not accepted: ' + esc(e.syncError) : ' · queued to sync';
-  const map = !HOSTED || !S.mapState ? '' : S.mapState === 'ready' ? '<p class="note">Map saved for offline use.</p>'
-    : S.mapState === 'missing' || S.mapState === 'failed' ? `<div class="alert">${S.mapState === 'failed' ? 'The map download stopped. ' : ''}The map is not saved on this phone yet. Download it on Wi-Fi (about 100 MB) so pins work without signal.<button class="btn small" data-act="mapDl" style="margin-top:8px">Download the map</button></div>`
-    : `<p class="note">${esc(S.mapState)}</p>`;
+  const lock = workLocked(), dis = lock ? ' disabled aria-describedby="lockWhy"' : '';
   return `<section class="pad">${S.syncMsg ? `<div class="alert">${esc(S.syncMsg)}${S.staff && S.staff.expired ? '<button class="btn small" data-act="relogin" style="margin-top:8px">Sign in again</button>' : ''}</div>` : ''}
-  <button class="btn go" style="min-height:38vh;font-size:40px" data-act="new">New event</button>
-  <button class="btn small" data-act="newLater">Log an event from notes</button>
+  ${mapPanel()}
+  <button class="btn go${lock ? ' locked' : ''}" style="min-height:38vh;font-size:40px" data-act="new"${dis}>New event</button>
+  <button class="btn small${lock ? ' locked' : ''}" data-act="newLater"${dis}>Log an event from notes</button>
+  ${lock ? '<p class="note" id="lockWhy">Available when the map is on this phone.</p>' : ''}
   ${wet() ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
-    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${map}</section>`;
+    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div></section>`;
 },
 
 taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
@@ -1068,13 +1177,13 @@ loc: () => {
   if (S.ev.zsel === undefined) S.ev.zsel = (S.ev.observed && S.ev.observed.zone) || null;
   return `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Observed at</h2>
   <div class="tiles two" id="zoneBtns">${ZONES.map((z, i) => { const on = S.ev.zsel === z.name; return `<button class="tile ${on ? 'zon' : ''}" data-act="zone" data-i="${i}" aria-pressed="${on}">${esc(z.name)}${on ? '<span class="tick">✓</span>' : ''}</button>`; }).join('')}</div>
-  <button type="button" class="ztile" data-act="toPin" aria-label="Map of the zone. Tap to drop a pin on the map instead."><div id="mmap" aria-hidden="true"></div><span class="zcopy">© ULLR</span><span id="zlbl"></span><span class="zstrips"><span class="zstrip warn" id="znopic" hidden>No picture for this zone yet. An admin can set its area in Settings.</span><span class="zstrip">Tap the map to drop a pin instead</span></span></button>
+  <button type="button" class="ztile" data-act="toPin" aria-label="Map of the zone. Tap to drop a pin on the map instead."><div id="mmap" aria-hidden="true"></div><span class="zcopy">© ULLR</span><span id="zlbl"></span><span class="zstrips"><span class="zstrip warn" id="znopic" hidden>No picture for this zone yet. An admin can set its area in Settings.</span>${mapReady() ? '' : '<span class="zstrip warn">Map not on this phone</span>'}<span class="zstrip">Tap the map to drop a pin instead</span></span></button>
   <div id="zgo">${zoneGoBtn()}</div>
   <p class="note">The guest is often stopped somewhere else; the logged location comes from GPS at the end.</p></section>`;
 },
 
 pin: () => `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Tap where it happened</h2>
-  <div class="mapwrap"><div id="lmap" role="application" aria-label="Map of the Blackcomb base area. Tap to drop a pin."></div><button type="button" class="locate" data-act="locate">Show me</button></div>
+  <div class="mapwrap"><div id="lmap" role="application" aria-label="Map of the Blackcomb base area. Tap to drop a pin."></div><button type="button" class="locate" data-act="locate">Show me</button>${mapReady() ? '' : '<span class="nomap">Map not on this phone</span>'}</div>
   <p class="note" id="uphillNote" hidden>Map opens on you and the slope above you. Tap + to read run names.</p>
   <button class="btn go" data-act="pinDone" ${S.ev.pin ? '' : 'disabled'}>Use this pin</button>
   <p class="note" id="pinNote">${S.ev.pin ? 'Pin at ' + S.ev.pin.lat.toFixed(5) + ', ' + S.ev.pin.lng.toFixed(5) + '. Tap again to move it.' : 'Tap the map to drop a pin. Pinch to zoom. The blue dot is you; the circle is the GPS accuracy.'}</p>
@@ -1548,7 +1657,7 @@ const ACT = {
     msg.textContent = 'Signing in…';
     try { const r = await api('/auth/login', {method: 'POST', body: {code: c, pin}});
       S.staff = {code: r.staff.code, name: r.staff.name, role: r.staff.role, token: r.token}; save('misty.staff', S.staff); S.syncMsg = '';
-      await fetchZones(); go(afterLogin()); sync(); mapCheck(); }
+      await fetchZones(); go(afterLogin()); sync(); mapStart(); }
     catch (e) { msg.textContent = e.offline ? 'No connection. Signing in needs a connection.' : e.message; } },
   relogin: () => go('login'),
   tapTry: () => { S.tries = (S.tries || 0) + 1; render(); },
@@ -1557,6 +1666,8 @@ const ACT = {
     if (n && !S.logoutArmed) { S.logoutArmed = true; S.syncMsg = n + ' event(s) have not synced yet. They stay on this phone and are sent when ' + S.staff.code + ' signs in again. Tap Sign out again to continue.'; render(); setTimeout(() => S.logoutArmed = false, 8000); return; }
     S.logoutArmed = false; S.syncMsg = ''; save('misty.wetMine', null); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
   mapDl: () => mapDownload(),
+  mapSkip: () => { MAP.skip = true; render(); },
+  mapUpdate: () => { MAP.note = 'Checking…'; render(); mapUpdateCheck(true); },
   nfcStart: () => nfcStart(),
   recStart: () => startRec(), recStop: () => stopRec(),
   recDel: () => { keepNotes(); idbDel(S.ev.ref).catch(() => {}); S.ev.audio = null; S.ev.audioUrl = null; render(); },
@@ -1597,7 +1708,7 @@ const ACT = {
   notesDone: () => { if (REC.mr) { stopRec(); return; } S.ev.notes = document.getElementById('notesIn').value.trim(); go('review'); },
   gpsRestart: () => { startGps(); render(); },
   locate: () => { if (GPS.fix) showMe(true); },
-  saveEv: () => { stopGps(); const e = Object.assign({}, S.ev, {staff: S.staff.code, mountain: S.mountain, start: S.ev.start.toISOString ? S.ev.start.toISOString() : S.ev.start});
+  saveEv: () => { stopGps(); const e = Object.assign({}, S.ev, {staff: S.staff.code, mountain: S.mountain, start: S.ev.start.toISOString ? S.ev.start.toISOString() : S.ev.start}, HOSTED && !mapReady() ? {map: false} : {});
     delete e.pin; delete e.audioUrl; S.events.push(e); save('misty.events', S.events); S.last = e; S.ev = null; go('saved');
     if (HOSTED) sync().then(() => { if (S.screen === 'saved') render(); }); },
   cback: () => { if (S.nav && S.nav[S.nav.length - 1] === S.conf.back) S.nav.pop(); go(S.conf.back, true); },
@@ -1626,7 +1737,7 @@ if (HOSTED) {
   document.querySelector('.foot').textContent = 'Misty Mountain Safety Log · proof of concept';
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (S.staff && S.staff.expired) S.screen = 'login';
-  sync(); mapCheck();
+  sync(); mapStart();
 }
 render();
 }

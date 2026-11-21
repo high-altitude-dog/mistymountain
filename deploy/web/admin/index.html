@@ -163,7 +163,7 @@ const LOADERS = {
   sandbag: async () => { if (S.sbTab === 'comments') S.data.com = await api('/admin/comments'); else S.data.sb = await api('/admin/sandbag?state=' + S.sbTab); },
   list: async () => { [S.data.list, S.data.liftSt] = await Promise.all([api('/admin/sandbag?state=open'), api('/admin/lift/status')]); },
   questions: async () => { S.data.qs = await api('/admin/questions'); },
-  settings: async () => { let z; [S.data.set, S.data.audit, z, S.data.pending] = await Promise.all([api('/admin/settings'), api('/admin/audit'), api('/admin/zones'), api('/admin/pending')]); S.data.zones = z.zones; }
+  settings: async () => { let z; [S.data.set, S.data.audit, z, S.data.pending, S.data.mapMan] = await Promise.all([api('/admin/settings'), api('/admin/audit'), api('/admin/zones'), api('/admin/pending'), api('/map/manifest').catch(() => null)]); S.data.zones = z.zones; }
 };
 
 const P = {};
@@ -355,7 +355,9 @@ P.settings = () => {
     staff: () => `<section class="card"><h2 class="h">Wet weather mode</h2>
       <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="wetWeather" ${s.wetWeather ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Wet weather mode: ${s.wetWeather ? 'on' : 'off'}</b></label>
       <p class="sub"><b>Off:</b> taps on staff phones register straight away. <b>On:</b> the weatherproof tap handling ignores brief accidental touches from rain, snow and gloves (a press must last a moment); staff see the tapping tips once after signing in, and a Tapping tips button on the home screen.</p>
-      <p class="sub">This sets the default for every phone. Staff can switch it on or off for their own phone with the Wet weather chip in the top bar, until they sign out. Phones pick up a change when they next go online.</p></section>`,
+      <p class="sub">This sets the default for every phone. Staff can switch it on or off for their own phone with the Wet weather chip in the top bar, until they sign out. Phones pick up a change when they next go online.</p></section>
+    <section class="card"><h2 class="h">Offline map</h2><p>${S.data.mapMan ? `Map data: version ${esc(S.data.mapMan.date)}, about ${Math.round(S.data.mapMan.total / 1048576)} MB (${S.data.mapMan.items.filter(i => i.kind === 'pack').length} map packs, the tile index and the elevation grid).` : 'Map data: not installed on the server.'}</p>
+      <p class="sub">Each phone downloads the map once after signing in, before staff can start logging, and keeps it through app updates. When the map data here changes, phones download only the parts that changed. Staff can continue without the map (zones only) if the download fails; those events are marked in the export.</p></section>`,
     events: () => `<section class="card"><h2 class="h">Categories</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Step 1 of a new event in the staff app. Staff can also tap <b>Other</b> and type their own category; it's saved as "Other: …".</p></section>
       <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span></td></tr>`).join('')}</tbody></table></div></section>`,
     pending: () => { const ps = S.data.pending || [], open = ps.filter(p => !p.closed_at), done = ps.filter(p => p.closed_at);

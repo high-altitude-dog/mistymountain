@@ -3,7 +3,7 @@ import Fastify, { FastifyReply, FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import pg from 'pg';
 import { createHmac, createHash, createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { readFileSync, existsSync, mkdirSync, createReadStream } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, createReadStream, statSync, readdirSync } from 'node:fs';
 import { writeFile, open as fopen, unlink, stat, rename } from 'node:fs/promises';
 import { probeMedia, MEDIA_LIMITS } from './media.js';
 import path from 'node:path';
@@ -252,7 +252,7 @@ function cleanDesc(v: any, depth = 0): any {
   for (const [k, x] of Object.entries(v).slice(0, 30)) { if (!DESC_WORD.test(k)) continue; const c = cleanDesc(x, depth + 1); if (c !== undefined) out[k] = c; }
   return out;
 }
-type InEvent = { ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; notes?: string };
+type InEvent = { map?: boolean; ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; notes?: string };
 async function saveEvent(e: InEvent, staff: string) {
   if (!/^[A-Z]{4}-[BW]-\d{8}-\d{6}-[0-9A-Z]{8}$/.test(e.ref || '')) throw new Error('Bad reference');
   if (!OUTCOMES.includes(e.out)) throw new Error('Bad outcome');
@@ -274,6 +274,7 @@ async function saveEvent(e: InEvent, staff: string) {
       if (!held.rowCount) await client.query(`INSERT INTO sandbag_pending(pass_number,first_ref,event_at,hold_from,added_by) VALUES($1,$2,$3,${HOLD_FROM_SQL('$3::timestamptz')},$4)
         ON CONFLICT (pass_number) WHERE closed_at IS NULL DO NOTHING`, [cred, e.ref, new Date(e.start), staff]);
     }
+    if (r.rowCount && e.map === false) await client.query('UPDATE events SET map_missing=true WHERE ref=$1', [e.ref]);
     await client.query('COMMIT');
     if (r.rowCount && e.out === 'qs') promotePending().catch(err => app.log.error(err)); // an event entered late may already be due
     return r.rowCount ? 'saved' : 'already saved';
@@ -450,7 +451,7 @@ app.get('/api/admin/export/:what', async (req, reply) => {
   const w = need(req, 'admin');
   const what = (req.params as any).what;
   let rows: any[];
-  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
+  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, map_missing, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
   else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, hold_from, cleared_at, cleared_how, cleared_by, demo FROM sandbag ORDER BY listed_at')).rows;
   else if (what === 'pending.csv') rows = (await q('SELECT pass_number, first_ref, event_at, hold_from, added_at, added_by, closed_at, closed_how, closed_by, demo FROM sandbag_pending ORDER BY added_at')).rows;
   else if (what === 'attempts.csv') rows = (await q("SELECT pass_number, started_at, finished_at, language, score, total, passed, CASE WHEN held IS NULL THEN '' WHEN held THEN 'while held' ELSE 'before the hold' END hold, demo FROM attempts ORDER BY finished_at")).rows;
@@ -863,6 +864,34 @@ app.delete('/api/admin/questions/:id/media', async (req) => {
   await dropMedia(cur.media);
   await audit(w.c, 'question media removed', { id, kind: cur.media.kind });
   return { ok: true };
+});
+// ---------- 1.11 map data manifest: what a phone must hold before any workflow ----------
+// Every pack named in tiles/index.json, the index itself and the elevation grid, with size and sha256, so phones can
+// verify their cached copy without the network and re-download only what changed. Rebuilt only when a file changes.
+let mapManifest: { key: string; body: any } | null = null;
+function buildMapManifest() {
+  const staff = path.join(WEB, 'staff');
+  const idxPath = path.join(staff, 'tiles', 'index.json');
+  if (!existsSync(idxPath)) return null;
+  const idx = JSON.parse(readFileSync(idxPath, 'utf8'));
+  const packs = [...new Set(Object.values(idx.tiles || {}).map((t: any) => t[0]))].sort();
+  const files = ['tiles/index.json', ...packs.map(p => `tiles/${p}.jpg`), 'dem/blackcomb-dem.json', 'dem/blackcomb-dem.bin'].filter(f => existsSync(path.join(staff, f)));
+  const st = files.map(f => statSync(path.join(staff, f)));
+  const key = files.map((f, i) => f + ':' + st[i].size + ':' + st[i].mtimeMs).join('|');
+  if (mapManifest && mapManifest.key === key) return mapManifest.body;
+  const items = files.map((f, i) => ({ file: f, size: st[i].size, sha256: createHash('sha256').update(readFileSync(path.join(staff, f))).digest('hex'),
+    kind: f.startsWith('tiles/p') ? 'pack' : f.startsWith('dem/') ? 'dem' : 'index' }));
+  const newest = new Date(Math.max(...st.map(x => x.mtimeMs)));
+  const version = newest.toISOString().slice(0, 10) + '-' + createHash('sha256').update(items.map(x => x.sha256).join('')).digest('hex').slice(0, 8);
+  const body = { version, date: newest.toISOString().slice(0, 10), total: items.reduce((a, x) => a + x.size, 0), items };
+  mapManifest = { key, body };
+  return body;
+}
+app.get('/api/map/manifest', async (_req, reply) => {
+  reply.header('cache-control', 'no-store');
+  const m = buildMapManifest();
+  if (!m) throw new HttpError(404, 'Map data is not installed on the server');
+  return m;
 });
 app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found' }));
 

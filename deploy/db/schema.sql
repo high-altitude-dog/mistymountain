@@ -127,3 +127,5 @@ UPDATE sandbag SET hold_from = listed_at WHERE hold_from IS NULL;   -- existing 
 ALTER TABLE sandbag ALTER COLUMN hold_from SET DEFAULT now();
 ALTER TABLE attempts ADD COLUMN IF NOT EXISTS pending_id bigint REFERENCES sandbag_pending(id) ON DELETE SET NULL;
 ALTER TABLE attempts ADD COLUMN IF NOT EXISTS held boolean;     -- was the hold already in force when this attempt was sent
+-- 1.11: the staff member continued without the offline map (zones only).
+ALTER TABLE events ADD COLUMN IF NOT EXISTS map_missing boolean NOT NULL DEFAULT false;
