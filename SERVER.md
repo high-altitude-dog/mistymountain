@@ -19,6 +19,10 @@ Misty runs at https://35.203.11.80 (Safety Refresher at `/`, staff app at `/staf
 
 Never touch Apache, the certificate, `.env`, the Docker volumes or the WordPress files. Never run `docker system prune`. If something fails, stop and report.
 
+## Time zone
+
+Holds start at 00:00 America/Vancouver, computed in Postgres. BC has been on UTC-7 all year since 1 Nov 2026 (tzdata 2026f); the live `misty-db` image has tzdata-2026f-r0 (checked 21 Nov). If the database image is ever rebuilt, check `select '2026-12-01 00:00 America/Vancouver'::timestamptz` still gives 07:00 UTC.
+
 ## Hand-made state that isn't in this repo
 
 As reported by Canvas on 2026-11-19:
@@ -48,5 +52,6 @@ As reported by Canvas on 2026-11-19:
 | 2026-11-20 06:22 UTC | 66d1f6b (zone map tile on confirmation, 2x6 swatches, larger admin sketches) | Image `misty-app:prev-20261120-0621` |
 | 2026-11-21 22:25 UTC | 2a8a4ef (4.2 picture or video per question; files in misty-audio volume under media/) | Image `misty-app:prev-20261121-2224`, code `~/misty/backup-code-20261121-2224.tgz` |
 | 2026-11-21 22:56 UTC | 47e2b33 (1.9 part 1: Category, guest sketch v3, Wet weather mode, exit routes; 10-minute videos; staff SW v4) | Image `misty-app:prev-20261121-2255`, code `~/misty/backup-code-20261121-2255.tgz` |
+| 2026-11-21 23:31 UTC | 96b8f04 (1.10 next-day Quick Sandbag hold, sandbag_pending table) | Image `misty-app:prev-20261121-2330`, code `~/misty/backup-code-20261121-2330.tgz`, sandbag+attempts dump `~/misty/backup-sandbag-20261121-2330.sql.gz` |
 
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
