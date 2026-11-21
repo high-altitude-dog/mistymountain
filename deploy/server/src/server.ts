@@ -882,8 +882,10 @@ function buildMapManifest() {
   const items = files.map((f, i) => ({ file: f, size: st[i].size, sha256: createHash('sha256').update(readFileSync(path.join(staff, f))).digest('hex'),
     kind: f.startsWith('tiles/p') ? 'pack' : f.startsWith('dem/') ? 'dem' : 'index' }));
   const newest = new Date(Math.max(...st.map(x => x.mtimeMs)));
-  const version = newest.toISOString().slice(0, 10) + '-' + createHash('sha256').update(items.map(x => x.sha256).join('')).digest('hex').slice(0, 8);
-  const body = { version, date: newest.toISOString().slice(0, 10), total: items.reduce((a, x) => a + x.size, 0), items };
+  // The version depends only on the contents: deploys re-extract files with new dates but must not make phones re-check the map.
+  const version = createHash('sha256').update(items.map(x => x.file + x.sha256).join('|')).digest('hex').slice(0, 12);
+  const packDate = new Date(Math.max(...st.filter((_, i) => items[i].kind === 'pack').map(x => x.mtimeMs)));
+  const body = { version, date: (isFinite(+packDate) ? packDate : newest).toISOString().slice(0, 10), total: items.reduce((a, x) => a + x.size, 0), items };
   mapManifest = { key, body };
   return body;
 }
