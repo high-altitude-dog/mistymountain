@@ -8,6 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Misty">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -140,6 +142,9 @@ dl{margin:0;display:grid;gap:2px}
 .mbar{display:block;height:10px;border-radius:5px;background:#d9dbde;overflow:hidden}.mbar i{display:block;height:100%;background:#1f5fbf;transition:width .2s}
 .mapok{display:flex;flex-direction:column;gap:0;font:600 16px 'Barlow Condensed',sans-serif;color:#1f7a3e}.mapok small{font:500 14px Barlow,sans-serif;color:var(--mute)}.mapok .link{min-height:32px;padding:0;text-decoration:underline}
 .btn.locked{opacity:.4}
+.instchip{background:var(--go);border-color:var(--go);color:#111;font:700 15px 'Barlow Condensed',sans-serif;min-height:36px;cursor:pointer}
+.isteps{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:8px;font-size:18px}
+.itabs{grid-auto-flow:row;grid-template-columns:1fr 1fr}.itabs .tile{min-height:52px;font-size:17px}
 .nomap{position:absolute;left:8px;bottom:8px;z-index:500;padding:4px 8px;border-radius:6px;background:rgba(13,15,18,.85);color:#fff;font:600 15px 'Barlow Condensed',sans-serif}
 .rec{display:flex;flex-direction:column;gap:10px}.rec audio{width:100%}
 .recdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--red);animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
@@ -856,6 +861,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <script src="misty-uphill.js"></script>
 <script src="../shared/guest-sketch.js"></script>
+<script src="../shared/install-help.js"></script>
 <script>
 {
 const app = document.getElementById('app'), bar = document.getElementById('bar');
@@ -988,6 +994,9 @@ const absUrl = f => new URL(f, location.href).href;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
 const mapReady = () => !HOSTED || MAP.state === 'ready';
+// 1.12: installed as an app (home screen / standalone)?
+const INSTALLED = () => mistyInstall.installedNow || mistyInstall.current().installed;
+const IOS_GATE = () => IOS && !STANDALONE && !load('misty.iosBrowserOk', false);
 const workLocked = () => HOSTED && !mapReady() && !MAP.skip;
 const MB = n => Math.round(n / 1048576);
 const sha256hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -1008,6 +1017,7 @@ async function mapStart() {
   const ok = await mapVerifyLocal().catch(() => false);
   MAP.state = ok ? 'ready' : 'missing'; mapRender();
   if (S.staff && S.staff.token && !S.staff.expired) persistAsk().then(mapRender);
+  if (!ok && IOS_GATE()) { MAP.state = 'iosgate'; mapRender(); return; } // iOS: download inside the installed app
   if (!ok && S.staff && S.staff.token) return mapDownload();
   if (ok && navigator.onLine) mapUpdateCheck(false);
 }
@@ -1088,6 +1098,7 @@ function mapPanel() {
   const tip = (MAP.persisted === false || (IOS && !STANDALONE)) ? '<p class="note">To keep the map on this phone, add Misty to your home screen.</p>' : '';
   if (MAP.state === 'ready') return `<div class="mapok"><span>Map ready · saved on this phone</span><small>Version ${esc((MAP.meta && MAP.meta.date) || '')} · about ${MB((MAP.meta && MAP.meta.total) || 0)} MB · <button class="link" data-act="mapUpdate">Check for map update</button></small>${MAP.note ? `<small>${esc(MAP.note)}</small>` : ''}</div>${tip}`;
   if (MAP.state === 'checking') return '<div class="mapbox"><b>Checking the map on this phone…</b></div>';
+  if (MAP.state === 'iosgate') return `<div class="mapbox"><b>Download the map in the Misty app</b><small>On iPhone and iPad the home-screen app keeps its own data, so a map downloaded here in the browser isn't available there. Add Misty to your home screen, open it from there, sign in and the map downloads.</small><button class="btn small go" data-act="instOpen">Show me how</button><button class="btn small" data-act="iosBrowser">Continue in the browser</button></div>`;
   if (MAP.state === 'failed') {
     const why = MAP.err === 'quota' ? `The map couldn't download: this phone needs about ${MAP.needMB} MB free.` : MAP.err === 'offline' ? "The map couldn't download: no signal." : MAP.err === 'unsupported' ? "This browser can't save the map. Use Chrome or Safari." : "The map couldn't download. Try again on Wi-Fi.";
     return `<div class="mapbox warn" role="alert"><b>${esc(why)}</b>${MAP.prog && MAP.prog.bytes ? `<small>${MB(MAP.prog.bytes)} of ${MB(MAP.prog.total)} MB saved so far; Try again carries on from there.</small>` : ''}
@@ -1138,6 +1149,21 @@ login: () => `<section class="pad"><h1>Misty Mountain Safety Log</h1><p class="n
   <button class="btn go" data-act="login">Sign in</button>
   <p class="note" id="loginMsg" role="alert">${HOSTED ? (S.staff && S.staff.expired ? 'Sign in again to send ' + unsynced().length + ' queued event(s).' : 'Ask an administrator for a staff code and PIN.') : 'Prototype: any four-letter code and any PIN will work.'}</p></section>`,
 
+install: () => {
+  const d = mistyInstall.current(), tab = S.instTab, other = tab && mistyInstall.OTHER[tab];
+  const steps = (st, notes) => `<ol class="isteps">${st.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${(notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}`;
+  const tabs = `<div class="seg itabs">${['This device', ...Object.keys(mistyInstall.OTHER)].map(k => `<button class="tile ${(tab || 'This device') === k ? 'on' : ''}" data-act="instTab" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>`;
+  const help = S.instHelp;
+  return `<section class="pad"><h1>Add Misty to your home screen</h1>
+  <p>${help ? 'As an app, Misty keeps the map on this phone and opens straight to logging.' : 'Do this first. As an app, Misty keeps the 100 MB map on this phone and opens straight to logging.'}${IOS ? ' On iPhone and iPad, sign in and download the map after you open Misty from the home screen: the browser and the app keep separate data.' : help ? '' : ' Then sign in and download the map.'}</p>
+  <p class="note">${esc(d.label)}${S.instOther ? '' : ' · <button class="link" data-act="instOther">Not right? Show other devices</button>'}</p>
+  ${S.instOther ? tabs : ''}${other ? steps(other.steps, other.notes) : steps(d.steps, d.notes)}
+  ${!other && d.canPrompt ? '<button class="btn go" data-act="instPrompt">Install Misty</button>' : ''}
+  ${!other && d.openIn ? `<button class="btn small" data-act="instCopy">Copy the link</button><p class="note" id="instMsg" role="status"></p>` : ''}
+  ${help ? '<button class="btn small" data-act="instBack">Back</button>' : `<button class="btn ${d.canPrompt ? 'small' : 'go'}" data-act="instDone">Done, I've added it</button>
+  <button class="btn small" data-act="instLater">Remind me later</button><button class="btn small" data-act="instNever">Don't ask again</button>`}</section>`;
+},
+
 home: () => {
   const mine = S.events.slice().reverse().slice(0, 8);
   const st = e => e.sample ? ' · sample record' : !HOSTED ? ' · queued to sync' : e.synced ? ' · synced' : e.syncError ? ' · not accepted: ' + esc(e.syncError) : ' · queued to sync';
@@ -1150,7 +1176,7 @@ home: () => {
   ${wet() ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
-    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div></section>`;
+    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${HOSTED && !INSTALLED() ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}</section>`;
 },
 
 taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
@@ -1319,6 +1345,7 @@ confirm: () => `<section class="confirm"><button class="btn back" data-act="cbac
 function render() {
   const signed = S.staff && S.screen !== 'login';
   bar.innerHTML = `<b>Misty</b>${signed ? `<span class="chip">${esc(S.staff.code)}</span><span class="chip" title="${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}">${S.mountain === 'B' ? 'BC' : 'WH'}</span>` : ''}<span class="sp"></span>
+   ${HOSTED && !INSTALLED() && !mistyInstall.state('misty.install.staff').never && !mistyInstall.state('misty.install.staff').done ? '<button class="chip instchip" data-act="instOpen">Install</button>' : ''}
    ${signed ? `<button class="chip wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet weather mode: ${wet() ? 'on' : 'off'} on this phone"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z" fill="currentColor"/></svg>Wet weather</button>` : ''}
    ${S.ev && S.screen !== 'saved' ? gpsChip() : ''}
    ${signed && !(S.ev && S.screen !== 'saved') ? `<span class="chip q">${HOSTED ? (unsynced().length ? unsynced().length + ' queued' : 'synced') : S.events.filter(e => !e.sample).length + ' queued'}</span>` : ''}
@@ -1667,6 +1694,17 @@ const ACT = {
     S.logoutArmed = false; S.syncMsg = ''; save('misty.wetMine', null); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
   mapDl: () => mapDownload(),
   mapSkip: () => { MAP.skip = true; render(); },
+  iosBrowser: () => { save('misty.iosBrowserOk', true); mapDownload(); },
+  instOpen: () => { S.instHelp = true; S.instFrom = S.screen; S.instOther = false; S.instTab = null; go('install'); },
+  instBack: () => { S.instHelp = false; go(S.instFrom || (S.staff && S.staff.token ? 'home' : 'login')); },
+  instOther: () => { S.instOther = true; S.instTab = 'This device'; render(); },
+  instTab: el => { S.instTab = el.dataset.v === 'This device' ? 'This device' : el.dataset.v; render(); },
+  instPrompt: async () => { const e = mistyInstall.bip; if (!e) return; e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === 'accepted') mistyInstall.set('misty.install.staff', {done: true}); } catch (x) {} mistyInstall.bip = null; ACT.instAfter(); },
+  instCopy: async () => { const m = document.getElementById('instMsg'); try { await navigator.clipboard.writeText(location.origin + '/staff/'); if (m) m.textContent = 'Link copied. Paste it into ' + (mistyInstall.current().openIn || 'your browser') + '.'; } catch (x) { if (m) m.textContent = location.origin + '/staff/'; } },
+  instDone: () => { mistyInstall.set('misty.install.staff', {done: true}); ACT.instAfter(); },
+  instLater: () => { mistyInstall.snooze('misty.install.staff', 3); ACT.instAfter(); },
+  instNever: () => { mistyInstall.set('misty.install.staff', {never: true}); ACT.instAfter(); },
+  instAfter: () => { S.instHelp = false; go(S.instFrom && S.instFrom !== 'install' ? S.instFrom : S.staff && S.staff.token && !S.staff.expired ? 'home' : 'login'); },
   mapUpdate: () => { MAP.note = 'Checking…'; render(); mapUpdateCheck(true); },
   nfcStart: () => nfcStart(),
   recStart: () => startRec(), recStop: () => stopRec(),
@@ -1737,6 +1775,8 @@ if (HOSTED) {
   document.querySelector('.foot').textContent = 'Misty Mountain Safety Log · proof of concept';
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (S.staff && S.staff.expired) S.screen = 'login';
+  if (S.screen === 'login' && !INSTALLED() && mistyInstall.due('misty.install.staff')) { S.instFrom = 'login'; S.screen = 'install'; } // 1.12: before sign-in
+  mistyInstall.onchange = () => { if (mistyInstall.installedNow) mistyInstall.set('misty.install.staff', {done: true}); render(); };
   sync(); mapStart();
 }
 render();
