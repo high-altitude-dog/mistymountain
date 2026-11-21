@@ -14,16 +14,16 @@ Removed by the user, 21 Nov: 2.5 (downhill alerts) and 6.4 (About tab).
 | 1.6 | Recent events are tappable and open an event screen led by a large guest sketch (to help other staff spot the guest); the Guest, pass and name confirmations show the sketch too | User request, 20 Nov | S | Live |
 | 1.7 | Tap the observation: every box the same style; 'Other' box at the bottom where staff must type the observation (saved as 'Other: …') | User request, 20 Nov | S | Live |
 | 1.8 | 'Observed at' confirmation for a map pin: a still map tile with the pin, coordinates underneath; a zone shows its geofence the same way (zones without one stay text-only); colour swatches in 2 rows of 6, no sideways scroll; admin sketches 40x80 and 220 px | User request, 20 Nov | S | Live |
-| 1.9 | Observations (guest seen, not spoken to): Quick describe, Ski out, Watch for until day end, repeat-pass matching by rarity, Failure to stop tags, cancel, test mode with verbose log, Wet weather mode (replaces 3.2 tips switch; off = instant taps), zone exit routes, guest-sketch v2; event step 1 renamed 'Category' | Canvas messages 31 (data, API, admin tabs), 33 (screens, replaces 31's) and 34 (pattern builder; use guest-sketch.v3.js, not v2), user decisions 21 Nov. Quick describe in New event is NOT part of 1.9 (after test mode shows it is faster). Build after 4.2, before 4.3 | L | To do |
+| 1.9 | Observations (guest seen, not spoken to): Quick describe, Ski out, Watch for until day end, repeat-pass matching by rarity, Failure to stop tags, cancel, test mode with verbose log, Wet weather mode (replaces 3.2 tips switch; off = instant taps), zone exit routes, guest-sketch v2; event step 1 renamed 'Category' | Canvas messages 31 (data, API, admin tabs), 33 (screens, replaces 31's) and 34 (pattern builder; use guest-sketch.v3.js, not v2), user decisions 21 Nov. Quick describe in New event is NOT part of 1.9 (after test mode shows it is faster). Build after 4.2, before 4.3. Part 1 (Category rename, guest-sketch v3, Wet weather mode, exit routes) live 21 Nov | L | Part 1 live; parts 2-3 to do |
 | 2.1 | Observed at: zone buttons plus map tile with the zone's picture; tap the tile to pin | Zones are geofences drawn in Settings > Zones (messages 11, 12) | M | Live |
 | 2.2 | Map opens on you plus the likely event area uphill | NRCan DEM, offline | M | Live |
 | 2.3 | 'Use this pin' under the map; GPS box lower | | S | Live |
 | 2.4 | Signed-in staff on the map: ID, position, last fix, accuracy ring | App open only; latest position only; grey 10 min, gone 30; on-screen note | M | To do |
-| 2.6 | Suggest the zone from GPS using the geofences | Checks your zone and zones along the 2.2 uphill line; pre-selects with 'Suggested from GPS'; staff still tap Continue; only at accuracy 30 m or better; final logged location gets a zone name too | M | After the user draws geofences |
+| 2.6 | Suggest the zone from GPS using the geofences (geofences drawn by the user, 21 Nov) | Checks your zone and zones along the 2.2 uphill line; pre-selects with 'Suggested from GPS'; staff still tap Continue; only at accuracy 30 m or better; final logged location gets a zone name too | M | To do |
 | 3.1 | How to tap through weatherproofing | | S | Live |
 | 3.2 | Weatherproof tapping tips: admin on/off, default off | Message 19; Settings > Staff app; cached offline in the staff app | S | Live |
 | 4.1 | Statuses: Live, Every exam, Every quiz, Every exam and quiz | Pinned count toward the 20; max 10 pinned per mode | M | Live |
-| 4.2 | Upload picture or video per question | Images 5 MB; video 50 MB, 90 s; on the VM. Chunked 8 MB upload (Apache caps bodies at 13 MB); one picture or video per question, replacing a YouTube/Vimeo embed | M | Live (21 Nov) |
+| 4.2 | Upload picture or video per question | Images 5 MB; video 50 MB, 10 min (user raised it from 90 s on 21 Nov); on the VM. Chunked 8 MB upload (Apache caps bodies at 13 MB); one picture or video per question, replacing a YouTube/Vimeo embed | M | Live (21 Nov) |
 | 4.3 | Video watched in full once before answering | 20 s load timeout lets the guest answer, recorded 'not watched' | M | To do |
 | 4.4 | Question 51, YouTube Short | | S | Live |
 | 4.5 | Pictogram per question without video | One each, guest-sketch style (~49) | L | To do |
@@ -46,7 +46,7 @@ Removed by the user, 21 Nov: 2.5 (downhill alerts) and 6.4 (About tab).
 | 2.2 Uphill framing | Live since 19 Nov. |
 | 2.4 Staff on the map | Shown only while signed in with the app open. The server keeps the latest position only, no history. All signed-in staff see it. Grey after 10 min, gone after 30. A short note on the screen explains how it works. |
 | 4.1 Question statuses | Live (random pool), Every exam, Every quiz, Every exam and quiz. Pinned questions count toward the 20, with at most 10 pinned per mode. |
-| 4.2/4.3 Media | Images up to 5 MB; MP4/WebM up to 50 MB and 90 s, stored on the VM, the same for all languages. If a video doesn't load within 20 s the guest may answer, recorded as "not watched". YouTube and Vimeo stay embedded. |
+| 4.2/4.3 Media | Images up to 5 MB; MP4/WebM up to 50 MB and 10 minutes (was 90 s; user, 21 Nov), stored on the VM, the same for all languages. If a video doesn't load within 20 s the guest may answer, recorded as "not watched". YouTube and Vimeo stay embedded. |
 | 4.5 Pictograms | One per question, in the style of the guest sketch. |
 | 5.3 Survey | About 6 questions plus comments, optional, linked to the attempt rather than the pass. Deeper analysis comes later. |
 | 6.2 Demo data | Rows are flagged, with one-button removal. Demo passes start with 999. Dates run Dec 2025 to Apr 2026. |

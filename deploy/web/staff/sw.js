@@ -1,5 +1,5 @@
 // Misty staff app service worker: app shell works offline; map packs are kept once downloaded.
-const SHELL = 'misty-shell-v3', MAP = 'misty-map';
+const SHELL = 'misty-shell-v4', MAP = 'misty-map';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'tiles/index.json', 'misty-uphill.js', '../shared/guest-sketch.js', 'dem/blackcomb-dem.json', 'dem/blackcomb-dem.bin'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

@@ -29,6 +29,8 @@ body{color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip
 .bar b{font-weight:700;font-size:22px;letter-spacing:.01em}.bar .sp{flex:1}
 .chip{flex:none;padding:2px 8px;border:1.5px solid var(--ink);border-radius:6px;font-size:15px;white-space:nowrap}
 .chip.q{border-color:var(--go);color:var(--go)}
+.wetchip{display:inline-flex;align-items:center;gap:4px;min-height:36px;background:#fff;color:var(--mute);border-color:var(--mute);font:600 15px 'Barlow Condensed',sans-serif;cursor:pointer}
+.wetchip.on{background:#1f5fbf;border-color:#1f5fbf;color:#fff}
 .link{background:none;border:0;color:var(--mute);font:500 15px Barlow,sans-serif;padding:10px 4px;cursor:pointer;min-height:44px}
 main{flex:1;display:flex;flex-direction:column}
 .pad{padding:18px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
@@ -958,12 +960,15 @@ async function sync() {
   } finally { syncing = false; if (!S.ev && S.screen !== 'login') render(); }
 }
 if (HOSTED) { window.addEventListener('online', sync); setInterval(sync, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); }
-// 3.2: the admin switch for the tapping tips, cached like the zones (default off, also in the prototype).
-let TAPTIPS = (() => { try { return JSON.parse(localStorage.getItem('misty.tapTips')) === true; } catch (e) { return false; } })();
-const afterLogin = () => TAPTIPS && !load('misty.tapsSeen', false) ? 'taps' : 'home';
+// 1.9 Wet weather mode (replaces 3.2's tips switch). The admin sets the default (cached like the zones, default off);
+// staff can override it on this phone with the top-bar chip until they sign out.
+// On: weatherproof tap filter (50 ms hold), tapping tips once after sign-in and a Tapping tips button. Off: instant taps.
+let WET_ADMIN = (() => { try { const v = JSON.parse(localStorage.getItem('misty.wetWeather') ?? localStorage.getItem('misty.tapTips')); return v === true; } catch (e) { return false; } })();
+const wet = () => { const m = load('misty.wetMine', null); return typeof m === 'boolean' ? m : WET_ADMIN; };
+const afterLogin = () => wet() && !load('misty.tapsSeen', false) ? 'taps' : 'home';
 async function fetchZones() {
   if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
-  try { const r = await api('/zones'); if (typeof r.tapTips === 'boolean') { TAPTIPS = r.tapTips; save('misty.tapTips', TAPTIPS); if (S.screen === 'home') render(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
+  try { const r = await api('/zones'); const wv = typeof r.wetWeather === 'boolean' ? r.wetWeather : r.tapTips; if (typeof wv === 'boolean') { WET_ADMIN = wv; save('misty.wetWeather', wv); if (S.screen === 'home') render(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
 }
 fetchZones();
 async function mapCheck() {
@@ -1033,7 +1038,7 @@ home: () => {
   return `<section class="pad">${S.syncMsg ? `<div class="alert">${esc(S.syncMsg)}${S.staff && S.staff.expired ? '<button class="btn small" data-act="relogin" style="margin-top:8px">Sign in again</button>' : ''}</div>` : ''}
   <button class="btn go" style="min-height:38vh;font-size:40px" data-act="new">New event</button>
   <button class="btn small" data-act="newLater">Log an event from notes</button>
-  ${TAPTIPS ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
+  ${wet() ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
     <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${map}</section>`;
@@ -1051,13 +1056,13 @@ taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
   <button class="btn tryit" data-act="tapTry">${S.tries ? `✓ ${S.tries} tap${S.tries > 1 ? 's' : ''} registered. Try a few more.` : 'Practise here: tap this box'}</button>
   <button class="btn go" data-act="tapsDone">Got it</button></section>`,
 
-obs: () => `<section class="pad">${stepHead(1, 'What did you observe?')}<h2>Tap the observation</h2>
+obs: () => `<section class="pad">${stepHead(1, 'Category')}<h2>Tap the category</h2>
   <div class="tiles">${OBS.map((o, i) => `<button class="tile ${S.ev.obs.includes(o) ? 'on' : ''}" data-act="obs" data-i="${i}">${esc(o)}${S.ev.obs.includes(o) ? '<span class="tick">✓</span>' : ''}</button>`).join('')}
   ${S.ev.obs.filter(o => !OBS.includes(o)).map(o => `<button class="tile on" data-act="obsRm" data-v="${esc(o)}">${esc(o)}<span class="tick">✓</span></button>`).join('')}
   <button class="tile ${S.otherOpen ? 'zon' : ''}" data-act="obsOther" aria-expanded="${!!S.otherOpen}">Other (type it in)</button></div>
-  ${S.otherOpen ? `<div class="otherbox"><label for="otherIn">Describe what you observed</label><textarea id="otherIn" rows="3" maxlength="180" placeholder="For example: skiing inside a closed run"></textarea>
-    <p class="note" id="otherMsg" role="alert"></p><button class="btn go" data-act="obsOtherAdd">Add this observation</button></div>` : ''}
-  ${S.ev.obs.length ? `<button class="btn go" data-act="obsDone">Continue with ${S.ev.obs.length} observation${S.ev.obs.length > 1 ? 's' : ''}</button><p class="note">Tap a ticked observation to remove it.</p>` : ''}</section>`,
+  ${S.otherOpen ? `<div class="otherbox"><label for="otherIn">Type the category</label><textarea id="otherIn" rows="3" maxlength="180" placeholder="For example: skiing inside a closed run"></textarea>
+    <p class="note" id="otherMsg" role="alert"></p><button class="btn go" data-act="obsOtherAdd">Add this category</button></div>` : ''}
+  ${S.ev.obs.length ? `<button class="btn go" data-act="obsDone">Continue with ${S.ev.obs.length} ${S.ev.obs.length > 1 ? 'categories' : 'category'}</button><p class="note">Tap a ticked category to remove it.</p>` : ''}</section>`,
 
 loc: () => {
   if (S.ev.zsel === undefined) S.ev.zsel = (S.ev.observed && S.ev.observed.zone) || null;
@@ -1169,7 +1174,7 @@ review: () => {
   const local = (() => { const p = tparts(e.start); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`; })();
   return `<section class="pad">${stepHead(6, 'Review and save')}<h2>Check and save</h2>
   <div class="code">${group(e.short)}</div><p class="ref">${esc(e.ref)}</p>
-  <dl>${row(e.obs.length > 1 ? e.obs.length + ' observations' : 'Observed', e.obs.map(esc).join('<br>'), 'obs')}${row('Observed at', esc(where(e.observed)), 'loc')}${row('Guest', (e.guest && e.guest.desc ? `<span class="revpic">${sketch(e.guest.desc)}</span>` : '') + esc(describe(e.guest)), 'guest')}
+  <dl>${row(e.obs.length > 1 ? e.obs.length + ' categories' : 'Category', e.obs.map(esc).join('<br>'), 'obs')}${row('Observed at', esc(where(e.observed)), 'loc')}${row('Guest', (e.guest && e.guest.desc ? `<span class="revpic">${sketch(e.guest.desc)}</span>` : '') + esc(describe(e.guest)), 'guest')}
   ${row('Severity and outcome', `${e.sev} · ${esc(outName(e.out))}`, 'sev')}${row('Notes', esc(e.notes) || '—', 'notes')}${e.audio === 'local' ? row('Voice note', 'Recorded' + (e.audioSecs ? ' (' + e.audioSecs + ' s)' : '') + ' · sent after the event syncs', 'notes') : ''}
   ${row('When', when(e.start) + (e.later ? ' · entered later' : ''), '')}
   ${row('Logged at (GPS)', L ? `${L.lat}, ${L.lng} · ±${L.acc} m at ${hms(L.ts)}${L.sats ? ' · ' + L.sats.used + ' satellites' : ''}${L.acc > 20 ? ' · low accuracy' : ''}` : 'No fix yet', '')}</dl>
@@ -1187,7 +1192,7 @@ evd: () => {
   return `<section class="pad evd"><button class="btn backbtn" data-act="goto" data-v="home">↑ Back</button>
   <div class="code">${e.short ? group(e.short) : 'Sample'}</div>
   ${d ? `<div class="bigpic">${guestThumb(d, 300, 600).replace(/ width="300" height="600"/, '')}</div><p class="who">${esc(guestText(d) || d.type || 'Guest')}</p>` : `<p class="who">${esc(describe(e.guest))}</p>`}
-  <dl>${row(e.obs && e.obs.length > 1 ? e.obs.length + ' observations' : 'Observed', (e.obs || []).map(esc).join('<br>'))}${row('Observed at', esc(where(e.observed)))}${row('When', when(e.start) + (e.later ? ' · entered later' : ''))}
+  <dl>${row(e.obs && e.obs.length > 1 ? e.obs.length + ' categories' : 'Category', (e.obs || []).map(esc).join('<br>'))}${row('Observed at', esc(where(e.observed)))}${row('When', when(e.start) + (e.later ? ' · entered later' : ''))}
   ${d && !(e.guest.cred || e.guest.name) ? '' : row('Guest', esc(describe(e.guest)))}${row('Severity and outcome', `${e.sev ?? '—'} · ${esc(outName(e.out))}`)}${row('Notes', esc(e.notes) || '—')}${row('Logged by', esc(e.ref.slice(0, 4)))}</dl>
   <p class="ref">${esc(e.ref)}</p></section>`;
 },
@@ -1204,6 +1209,7 @@ confirm: () => `<section class="confirm"><button class="btn back" data-act="cbac
 function render() {
   const signed = S.staff && S.screen !== 'login';
   bar.innerHTML = `<b>Misty</b>${signed ? `<span class="chip">${esc(S.staff.code)}</span><span class="chip" title="${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}">${S.mountain === 'B' ? 'BC' : 'WH'}</span>` : ''}<span class="sp"></span>
+   ${signed ? `<button class="chip wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet weather mode: ${wet() ? 'on' : 'off'} on this phone"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z" fill="currentColor"/></svg>Wet weather</button>` : ''}
    ${S.ev && S.screen !== 'saved' ? gpsChip() : ''}
    ${signed && !(S.ev && S.screen !== 'saved') ? `<span class="chip q">${HOSTED ? (unsynced().length ? unsynced().length + ' queued' : 'synced') : S.events.filter(e => !e.sample).length + ' queued'}</span>` : ''}
    ${S.ev && S.screen !== 'saved' ? '<button class="link" data-act="cancel">Cancel</button>' : signed ? '<button class="link" data-act="logout">Sign out</button>' : ''}`;
@@ -1546,7 +1552,7 @@ const ACT = {
   tapsDone: () => { save('misty.tapsSeen', true); S.tries = 0; go('home'); },
   logout: () => { const n = HOSTED ? unsynced().length : 0;
     if (n && !S.logoutArmed) { S.logoutArmed = true; S.syncMsg = n + ' event(s) have not synced yet. They stay on this phone and are sent when ' + S.staff.code + ' signs in again. Tap Sign out again to continue.'; render(); setTimeout(() => S.logoutArmed = false, 8000); return; }
-    S.logoutArmed = false; S.syncMsg = ''; S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
+    S.logoutArmed = false; S.syncMsg = ''; save('misty.wetMine', null); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
   mapDl: () => mapDownload(),
   nfcStart: () => nfcStart(),
   recStart: () => startRec(), recStop: () => stopRec(),
@@ -1558,14 +1564,14 @@ const ACT = {
   edit: el => { S.ret = 'review'; go(el.dataset.v); },
   obs: el => { const o = OBS[el.dataset.i], a = S.ev.obs;
     if (a.includes(o)) { a.splice(a.indexOf(o), 1); render(); return; }
-    a.push(o); confirmStep(a.length > 1 ? a.length + ' observations' : 'Observation', a.slice(), 'obs', 'loc', ['Add another observation', 'obs']); },
+    a.push(o); confirmStep(a.length > 1 ? a.length + ' categories' : 'Category', a.slice(), 'obs', 'loc', ['Add another category', 'obs']); },
   obsRm: el => { const a = S.ev.obs; a.splice(a.indexOf(el.dataset.v), 1); render(); },
   obsOther: () => { S.otherOpen = !S.otherOpen; render(); if (S.otherOpen) { const t = document.getElementById('otherIn'); t.focus(); t.scrollIntoView({block: 'center'}); } },
   obsOtherAdd: () => { const v = document.getElementById('otherIn').value.replace(/\s+/g, ' ').trim(), m = document.getElementById('otherMsg');
-    if (v.length < 3) { m.textContent = 'Type the observation first.'; document.getElementById('otherIn').focus(); return; }
+    if (v.length < 3) { m.textContent = 'Type the category first.'; document.getElementById('otherIn').focus(); return; }
     const o = 'Other: ' + v, a = S.ev.obs; S.otherOpen = false; if (!a.includes(o)) a.push(o);
-    confirmStep(a.length > 1 ? a.length + ' observations' : 'Observation', a.slice(), 'obs', 'loc', ['Add another observation', 'obs']); },
-  obsDone: () => confirmStep(S.ev.obs.length > 1 ? S.ev.obs.length + ' observations' : 'Observation', S.ev.obs.slice(), 'obs', 'loc'),
+    confirmStep(a.length > 1 ? a.length + ' categories' : 'Category', a.slice(), 'obs', 'loc', ['Add another category', 'obs']); },
+  obsDone: () => confirmStep(S.ev.obs.length > 1 ? S.ev.obs.length + ' categories' : 'Category', S.ev.obs.slice(), 'obs', 'loc'),
   // Tapping a zone selects it (tap again to deselect); the map tile shows its geofence as the confirmation.
   zone: el => { const z = ZONES[el.dataset.i]; if (!z) return; S.ev.zsel = S.ev.zsel === z.name ? null : z.name; refreshLoc(); },
   zoneGo: () => { if (!S.ev.zsel) return; S.ev.observed = {zone: S.ev.zsel}; const z = zoneBy(S.ev.zsel);
@@ -1593,11 +1599,12 @@ const ACT = {
     if (HOSTED) sync().then(() => { if (S.screen === 'saved') render(); }); },
   cback: () => { if (S.nav && S.nav[S.nav.length - 1] === S.conf.back) S.nav.pop(); go(S.conf.back, true); },
   back: () => goBack(),
+  wetToggle: () => { save('misty.wetMine', !wet()); render(); },
   cnext: () => { const n = S.conf.next; if (n === 'review') S.ret = null; go(n); },
   cmore: () => go(S.conf.more[1])
 };
 
-// Wet-weather tap filter: act on release inside the same control, ignore multi-touch and contacts under 50 ms.
+// Tap filter: act on release inside the same control, ignore multi-touch and slides; in wet weather also ignore contacts under 50 ms.
 let down = null; const live = new Set();
 const unpress = () => document.querySelectorAll('[data-act].down').forEach(b => b.classList.remove('down'));
 document.addEventListener('pointerdown', e => { live.add(e.pointerId); unpress(); const el = e.target.closest('[data-act]'); down = el && live.size === 1 ? {el, t: performance.now(), x: e.clientX, y: e.clientY} : null; if (down && !el.disabled) el.classList.add('down'); });
@@ -1606,7 +1613,7 @@ document.addEventListener('pointerup', e => {
   live.delete(e.pointerId); unpress();
   const el = e.target.closest('[data-act]'); const d = down; down = null;
   if (!d || el !== d.el || el.disabled) return;
-  if (performance.now() - d.t < 50 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 24) return;
+  if ((wet() && performance.now() - d.t < 50) || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 24) return; // the 50 ms hold only in wet weather
   e.preventDefault(); run(el);
 });
 document.addEventListener('click', e => { if (e.detail !== 0) return; const el = e.target.closest('[data-act]'); if (el && !el.disabled) run(el); }); // keyboard

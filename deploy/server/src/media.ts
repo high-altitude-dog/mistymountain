@@ -2,7 +2,8 @@
 // No ffmpeg or sharp on the VM, so this parses the containers directly: MP4 (moov/mvhd) and WebM (EBML Segment/Info/Duration).
 import { open } from 'node:fs/promises';
 
-export const MEDIA_LIMITS = { image: { bytes: 5 * 1024 * 1024 }, video: { bytes: 50 * 1024 * 1024, seconds: 90 } } as const;
+// Video length: 10 minutes (user, 21 Nov; was 90 s).
+export const MEDIA_LIMITS = { image: { bytes: 5 * 1024 * 1024 }, video: { bytes: 50 * 1024 * 1024, seconds: 600 } } as const;
 export type Probe = { kind: 'image' | 'video'; type: string; ext: string; duration?: number };
 
 async function readAt(fh: any, pos: number, len: number): Promise<Buffer> {

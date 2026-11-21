@@ -75,7 +75,17 @@ const limit = (req: FastifyRequest, max = 30, ms = 60_000) => {
 
 // ---------- zones (2.1): staff pick a zone; admins draw each zone's geofence on the map ----------
 type LL = [number, number];
-type Zone = { id: string; name: string; mountain: 'B' | 'W'; polygon: LL[] | null; hidden: boolean };
+type Zone = { id: string; name: string; mountain: 'B' | 'W'; polygon: LL[] | null; hidden: boolean; exits?: string[] };
+// 1.9 Wet weather mode replaces 3.2's tapping-tips switch; until it is first set, it follows the old switch.
+const wetWeather = async () => { const v = await getSetting('wet_weather'); return typeof v === 'boolean' ? v : (await getSetting('tap_tips')) === true; };
+// 1.9: 0 to 4 exit routes per zone, in order, each a short name.
+const checkExits = (x: any, zone: string): string[] => {
+  if (x == null) return [];
+  if (!Array.isArray(x) || x.length > 4) throw new HttpError(400, `${zone}: up to 4 exit routes`);
+  const out = x.map((e: any) => str(e, 40).trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (new Set(out.map(e => e.toLowerCase())).size !== out.length) throw new HttpError(400, `${zone}: two exit routes have the same name`);
+  return out;
+};
 const MAP_BOUNDS: [LL, LL] = [[50.09327, -122.95624], [50.12234, -122.89581]]; // same as the staff app
 const ZB = (() => { const [[s, w], [n, e]] = MAP_BOUNDS, dl = (n - s) * 0.05, dg = (e - w) * 0.05; return { s: s - dl, n: n + dl, w: w - dg, e: e + dg }; })();
 // A rectangle of w x h metres centred on lat,lng (corners clockwise from north-west).
@@ -203,11 +213,25 @@ app.post('/api/auth/login', async (req) => {
 app.get('/api/me', async (req) => { const w = need(req); return { code: w.c, name: w.n, role: w.r }; });
 
 // ---------- staff app ----------
+// 1.9: a guest description is plain words (colour, pattern, wear, age, sex). Keep only short word-like keys and values,
+// so nothing that looks like markup is ever stored; the shared sketch also checks every value against its own lists.
+const DESC_WORD = /^[A-Za-z0-9 \-–\/]{1,40}$/;
+function cleanDesc(v: any, depth = 0): any {
+  if (typeof v === 'string') return DESC_WORD.test(v) ? v : undefined;
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  if (depth >= 4 || v == null) return undefined; // desc > pat > part > cols
+  if (Array.isArray(v)) return v.slice(0, 6).map(x => cleanDesc(x, depth + 1) ?? null);
+  if (typeof v !== 'object') return undefined;
+  const out: any = {};
+  for (const [k, x] of Object.entries(v).slice(0, 30)) { if (!DESC_WORD.test(k)) continue; const c = cleanDesc(x, depth + 1); if (c !== undefined) out[k] = c; }
+  return out;
+}
 type InEvent = { ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; notes?: string };
 async function saveEvent(e: InEvent, staff: string) {
   if (!/^[A-Z]{4}-[BW]-\d{8}-\d{6}-[0-9A-Z]{8}$/.test(e.ref || '')) throw new Error('Bad reference');
   if (!OUTCOMES.includes(e.out)) throw new Error('Bad outcome');
   if (e.ref.slice(0, 4) !== staff) throw new Error('Reference belongs to another staff code');
+  if (e.guest && e.guest.desc) e.guest.desc = cleanDesc(e.guest.desc);
   const cred = e.guest && e.guest.cred ? digits(e.guest.cred).slice(0, 32) : null;
   if (e.out === 'qs' && !cred) throw new Error('Quick Sandbag needs a pass number');
   const client = await pool.connect();
@@ -386,7 +410,7 @@ app.get('/api/admin/export/:what', async (req, reply) => {
   const w = need(req, 'admin');
   const what = (req.params as any).what;
   let rows: any[];
-  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') observations, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
+  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
   else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, cleared_at, cleared_how, cleared_by, demo FROM sandbag ORDER BY listed_at')).rows;
   else if (what === 'attempts.csv') rows = (await q('SELECT pass_number, started_at, finished_at, language, score, total, passed, demo FROM attempts ORDER BY finished_at')).rows;
   else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
@@ -570,16 +594,16 @@ app.get('/api/admin/settings', async (req) => {
   const { rows: [{ n, oldest }] } = await q(`SELECT (SELECT count(*)::int FROM events) n, LEAST((SELECT min(started_at) FROM events), (SELECT min(finished_at) FROM attempts),
     (SELECT min(cleared_at) FROM sandbag), (SELECT min(at) FROM audit)) + interval '${RETENTION}' oldest`);
   return { retention: RETENTION, passMark: PASS_MARK, testLength: TEST_LEN, events: n, nextDelete: oldest,
-    tapTips: (await getSetting('tap_tips')) === true, lastRead: await getSetting('lift_last_read') || null };
+    wetWeather: await wetWeather(), lastRead: await getSetting('lift_last_read') || null };
 });
-// 3.2 Staff app options (admin switch); staff get them with the zones.
+// Staff app options (admin switch); staff get them with the zones. 1.9: Wet weather mode (was 3.2's tapping tips).
 app.put('/api/admin/staffapp', async (req) => {
   const w = need(req, 'admin');
-  const v = (req.body as any)?.tapTips;
-  if (typeof v !== 'boolean') throw new HttpError(400, 'tapTips must be true or false');
-  await setSetting('tap_tips', v);
-  await audit(w.c, 'Weatherproof tapping tips turned ' + (v ? 'on' : 'off'));
-  return { ok: true, tapTips: v };
+  const b = (req.body as any) || {}, v = b.wetWeather ?? b.tapTips;
+  if (typeof v !== 'boolean') throw new HttpError(400, 'wetWeather must be true or false');
+  await setSetting('wet_weather', v);
+  await audit(w.c, 'Wet weather mode turned ' + (v ? 'on' : 'off'));
+  return { ok: true, wetWeather: v };
 });
 app.get('/api/admin/lift', async (req) => {
   const w = need(req, 'admin');
@@ -607,7 +631,9 @@ app.put('/api/admin/lift', async (req) => {
 const zonesNow = async (): Promise<Zone[]> => (await getSetting('zones')) || ZONE_SEED;
 app.get('/api/zones', async (req) => {
   need(req);
-  return { zones: (await zonesNow()).filter(z => !z.hidden).map(({ id, name, mountain, polygon }) => ({ id, name, mountain, polygon })), tapTips: (await getSetting('tap_tips')) === true };
+  const wv = await wetWeather();
+  // tapTips stays for phones still running the previous app version.
+  return { zones: (await zonesNow()).filter(z => !z.hidden).map(({ id, name, mountain, polygon, exits }) => ({ id, name, mountain, polygon, exits: exits || [] })), wetWeather: wv, tapTips: wv };
 });
 app.get('/api/admin/zones', async (req) => {
   need(req, 'admin');
@@ -630,7 +656,7 @@ app.put('/api/admin/zones', async (req) => {
     if (!/^[a-z0-9-]{1,60}$/.test(id) || ids.has(id)) id = (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'zone') + '-' + genSecret(4).toLowerCase();
     ids.add(id);
     const mountain = z?.mountain === 'W' ? 'W' : 'B';
-    return { id, name, mountain, polygon: checkPolygon(z?.polygon, name), hidden: !!z?.hidden };
+    return { id, name, mountain, polygon: checkPolygon(z?.polygon, name), hidden: !!z?.hidden, exits: checkExits(z?.exits, name) };
   });
   // Audit what changed, zone by zone.
   const changes: string[] = [];
@@ -641,6 +667,7 @@ app.put('/api/admin/zones', async (req) => {
     if (o.mountain !== z.mountain) changes.push(`${z.name}: mountain ${z.mountain}`);
     if (JSON.stringify(o.polygon) !== JSON.stringify(z.polygon)) changes.push(z.polygon ? `${z.name}: geofence ${o.polygon ? 'changed' : 'drawn'} (${z.polygon.length} corners)` : `${z.name}: geofence cleared`);
     if (o.hidden !== z.hidden) changes.push(`${z.name}: ${z.hidden ? 'hidden' : 'shown'}`);
+    if (JSON.stringify(o.exits || []) !== JSON.stringify(z.exits || [])) changes.push(`${z.name}: exit routes ${(z.exits || []).length ? (z.exits || []).join(', ') : 'cleared'}`);
   }
   for (const o of old) if (!ids.has(o.id)) changes.push(`removed ${o.name}`);
   if (old.map(z => z.id).filter(i => ids.has(i)).join() !== next.map(z => z.id).filter(i => byId.has(i)).join()) changes.push('reordered');
@@ -731,7 +758,8 @@ app.post('/api/admin/media-upload/:token/finish', async (req) => {
   if (u.kind === 'video') {
     if (dur == null && p.type === 'video/webm' && u.dur) dur = u.dur; // MediaRecorder WebM often has no duration header; fall back to the browser's reading
     if (dur == null) return fail("Couldn't read the video's length. Export it again as MP4 (H.264) and retry.");
-    if (dur > MEDIA_LIMITS.video.seconds + 0.5) return fail(`Videos can be up to ${MEDIA_LIMITS.video.seconds} seconds; this one is ${Math.round(dur)} s.`);
+    const mmss = (t: number) => `${Math.floor(t / 60)} min ${Math.round(t % 60)} s`;
+    if (dur > MEDIA_LIMITS.video.seconds + 0.5) return fail(`Videos can be up to ${MEDIA_LIMITS.video.seconds / 60} minutes; this one is ${mmss(dur)}.`);
   }
   const file = `q${u.qid}-${randomBytes(6).toString('hex')}.${p.ext}`;
   await rename(u.tmp, path.join(MEDIA, file));

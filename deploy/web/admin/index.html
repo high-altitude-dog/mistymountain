@@ -86,6 +86,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}
 .term{background:var(--ink);color:#e8e8e6;border-radius:10px;padding:14px 16px;font:500 13px/1.6 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
 .cred{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;margin:0;font-size:15px;align-items:start}.cred dt{color:var(--mute)}.cred dd{margin:0}
 .mprev img,.mprev video{display:block;max-width:100%;max-height:260px;border-radius:8px;background:#000;margin:0 auto}
+.exit{display:inline-block;white-space:nowrap;margin-right:6px}
 .soft{padding:14px;border-radius:10px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
 tr.confirm td{background:#fdf1f1}
 </style>
@@ -184,7 +185,7 @@ P.dashboard = () => {
 };
 function evTable(rows, compact) {
   if (!rows.length) return '<p class="empty">No events match.</p>';
-  return `<div class="tablewrap"><table><thead><tr><th>Code</th><th>When</th><th>Staff</th><th>Observed at</th><th>Observation</th>${compact ? '' : '<th>Guest</th><th>Pass / name</th><th class="num">Severity</th>'}<th>Outcome</th>${compact ? '' : '<th>Voice</th>'}</tr></thead>
+  return `<div class="tablewrap"><table><thead><tr><th>Code</th><th>When</th><th>Staff</th><th>Observed at</th><th>Category</th>${compact ? '' : '<th>Guest</th><th>Pass / name</th><th class="num">Severity</th>'}<th>Outcome</th>${compact ? '' : '<th>Voice</th>'}</tr></thead>
   <tbody>${rows.map(e => `<tr class="click" data-act="openEv" data-ref="${esc(e.ref)}" tabindex="0"><td class="code">${esc(group(e.short || e.short_code))}</td><td>${when(e.start || e.started_at)}</td><td>${esc(e.staff || e.staff_code)} · ${e.mountain === 'W' ? 'WH' : 'BC'}</td>
     <td>${esc(where(e.observed))}</td><td>${esc((e.obs || e.observations || []).join('; '))}</td>
     ${compact ? '' : `<td class="gthumb">${e.guest && e.guest.desc ? guestThumb(e.guest.desc, 40, 80) : ''}</td><td>${e.guest && e.guest.cred ? mask(e.guest.cred) : e.guest && (e.guest.name || e.guest.desc) ? 'Description' : '—'}</td><td class="num">${e.severity ?? '—'}</td>`}
@@ -221,7 +222,7 @@ P.sandbag = () => {
     <div class="row"><a class="btn" href="/api/admin/export/attempts.csv?t=${encodeURIComponent(S.me.token)}" download>Export attempts CSV</a><a class="btn" href="#list">Quick Sandbag List</a></div></header>
   <div class="tabs" role="tablist"><button role="tab" aria-selected="${open}" data-act="sbTab" data-v="open">Taking the test</button><button role="tab" aria-selected="${S.sbTab === 'cleared'}" data-act="sbTab" data-v="cleared">Off the list (history)</button><button role="tab" aria-selected="${S.sbTab === 'comments'}" data-act="sbTab" data-v="comments">Guest comments</button></div>
   ${S.sbTab === 'comments' ? `<section class="card">${!S.data.com ? '<p class="empty">Loading…</p>' : !S.data.com.length ? '<p class="empty">No comments yet.</p>' : `<div class="tablewrap"><table><thead><tr><th>When</th><th>Language</th><th>From</th><th>Comment</th></tr></thead><tbody>${S.data.com.map(c => `<tr><td style="white-space:nowrap">${when(c.at)}</td><td>${esc(c.language.toUpperCase())}</td><td>${c.mode === 'test' ? 'Exam' + (c.score != null ? ' · ' + c.score + '/20' : '') : 'Quiz'}</td><td>${esc(c.text)}</td></tr>`).join('')}</tbody></table></div>`}<a class="btn sm" style="align-self:flex-start" download href="/api/admin/export/comments.csv?t=${encodeURIComponent(S.me.token)}">Export comments CSV</a></section>` : ''}
-  ${S.sbTab === 'comments' ? '' : `<section class="card">${!rows ? '<p class="empty">Loading…</p>' : !rows.length ? `<p class="empty">${open ? 'No passes on the list.' : 'No passes cleared yet.'}</p>` : `<div class="tablewrap"><table><thead><tr><th>Pass</th><th>Listed</th><th>By</th><th>Observation</th><th class="num">Events</th><th class="num">Attempts</th><th class="num">Best</th>${open ? '' : '<th>Cleared</th><th>How</th>'}</tr></thead><tbody>
+  ${S.sbTab === 'comments' ? '' : `<section class="card">${!rows ? '<p class="empty">Loading…</p>' : !rows.length ? `<p class="empty">${open ? 'No passes on the list.' : 'No passes cleared yet.'}</p>` : `<div class="tablewrap"><table><thead><tr><th>Pass</th><th>Listed</th><th>By</th><th>Category</th><th class="num">Events</th><th class="num">Attempts</th><th class="num">Best</th>${open ? '' : '<th>Cleared</th><th>How</th>'}</tr></thead><tbody>
   ${rows.map(r => `<tr><td class="code"><button class="btn sm" data-act="reveal" data-id="${r.id}" title="Show the full number">${S.reveal[r.id] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button></td><td>${when(r.listed_at)}</td>
     <td>${r.staff_code ? esc(r.staff_code) + ' · ' + (r.mountain === 'W' ? 'WH' : 'BC') : 'Admin'}</td><td>${esc((r.observations || []).join('; ')) || '—'}</td><td class="num">${r.events}</td><td class="num">${r.attempts}</td><td class="num">${r.best == null ? '—' : r.best + '/20'}</td>
     ${open ? '' : `<td>${when(r.cleared_at)}</td><td>${r.cleared_how === 'passed' ? 'Passed the refresher' : esc(r.cleared_how)}${r.cleared_by ? ' · ' + esc(r.cleared_by) : ''}</td>`}</tr>`).join('')}</tbody></table></div>`}</section>`}`;
@@ -302,13 +303,13 @@ const MB = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
 function mediaBlock(q) {
   const m = q.media, v = q.video;
   const cur = m ? `<div class="mprev">${m.kind === 'image' ? `<img src="/media/${esc(m.file)}" alt="${esc(m.alt || '')}">` : `<video src="/media/${esc(m.file)}" controls preload="metadata" playsinline></video>`}</div>
-      <div class="row" style="justify-content:space-between"><span class="sub">${m.kind === 'image' ? 'Picture' : 'Video · ' + Math.round(m.duration || 0) + ' s'} · ${MB(m.size)}${m.alt ? ' · “' + esc(m.alt) + '”' : ''}</span><button class="btn sm danger" type="button" data-act="delMedia" data-id="${q.id}">Remove</button></div>`
+      <div class="row" style="justify-content:space-between"><span class="sub">${m.kind === 'image' ? 'Picture' : 'Video · ' + (m.duration >= 60 ? Math.floor(m.duration / 60) + ' min ' : '') + Math.round((m.duration || 0) % 60) + ' s'} · ${MB(m.size)}${m.alt ? ' · “' + esc(m.alt) + '”' : ''}</span><button class="btn sm danger" type="button" data-act="delMedia" data-id="${q.id}">Remove</button></div>`
     : v ? `<p class="sub">${v.yt ? 'YouTube' : 'Vimeo'} video: <b>${esc(v.title || '')}</b>. Uploading a picture or video replaces it.</p>` : '<p class="sub">No picture or video yet.</p>';
   return `<div id="qmedia" class="soft" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><h3 class="h" style="font-size:20px">Picture or video</h3>${cur}
     <label class="f">${m ? 'Replace with' : 'Add'} a picture or video<input type="file" id="mediaFile" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
     <label class="f">Description for screen readers (pictures, optional)<input id="mediaAlt" maxlength="200" value=""></label>
     <div class="row"><button class="btn sm go" type="button" data-act="upMedia" data-id="${q.id}">Upload</button></div>
-    <p class="sub" id="mediaMsg" role="status">Pictures: JPEG, PNG or WebP up to 5 MB. Videos: MP4 or WebM up to 50 MB and 90 seconds. Stored on the Misty server and shown in every language.</p></div>`;
+    <p class="sub" id="mediaMsg" role="status">Pictures: JPEG, PNG or WebP up to 5 MB. Videos: MP4 or WebM up to 50 MB and 10 minutes. Stored on the Misty server and shown in every language.</p></div>`;
 }
 // Read a file's size on screen (and a video's length) in the browser before uploading.
 function measureMedia(file, kind) {
@@ -324,14 +325,14 @@ function measureMedia(file, kind) {
 // Settings is split into sub-sections (#settings/<id>); #settings alone is the overview of cards.
 const OBS_TYPES = ['Not controlling speed adequately – Slow Zone', 'Not controlling speed adequately', 'Insufficient separation with other skiers/riders', 'Jumping/hitting signs', 'Failure to stop when requested']; // as in the staff app
 const BANDS = [['fb', 0, 25], ['inc', 26, 50], ['qs', 51, 75], ['san', 76, 100]];
-const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as each zone's picture."], ['staff', 'Staff app', 'Options for the staff phones, such as the weatherproof tapping tips.'],
-  ['events', 'Events', 'Observation types and the outcome bands on the severity slider.'], ['lift', 'Lift Access', 'How Lift Access reads the Quick Sandbag List, and its API user and password.'],
+const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as each zone's picture."], ['staff', 'Staff app', 'Options for the staff phones, such as Wet weather mode.'],
+  ['events', 'Events', 'Categories and the outcome bands on the severity slider.'], ['lift', 'Lift Access', 'How Lift Access reads the Quick Sandbag List, and its API user and password.'],
   ['data', 'Data', 'How long data is kept, exports, and demo data.'], ['audit', 'Audit log', 'Every change, export and removal, with who made it.']];
 function setStatus(id) {
   const s = S.data.set, zs = S.data.zones || [];
   if (id === 'zones') { const d = zs.filter(z => z.polygon).length; return [d === zs.length ? 'ok' : 'warn', `${d} of ${zs.length} geofences drawn`]; }
-  if (id === 'staff') return [s.tapTips ? 'ok' : 'off', 'Tapping tips: ' + (s.tapTips ? 'on' : 'off')];
-  if (id === 'events') return ['ok', `${OBS_TYPES.length} observation types · ${BANDS.length} outcome bands`];
+  if (id === 'staff') return [s.wetWeather ? 'ok' : 'off', 'Wet weather mode: ' + (s.wetWeather ? 'on' : 'off')];
+  if (id === 'events') return ['ok', `${OBS_TYPES.length} categories · ${BANDS.length} outcome bands`];
   if (id === 'lift') { const fresh = s.lastRead && Date.now() - new Date(s.lastRead) < 300000; return [fresh ? 'ok' : 'bad', 'Last read ' + (s.lastRead ? ago(s.lastRead) : 'never')]; }
   if (id === 'data') return ['off', (s.nextDelete ? 'Next deletion ' + new Date(s.nextDelete).toLocaleDateString('en-CA', {dateStyle: 'medium'}) : 'Nothing due for deletion') + (S.demo && S.demo.events ? ' · demo data present' : '')];
   const a = (S.data.audit || [])[0]; return ['off', a ? 'Last entry ' + when(a.at) : 'No entries yet'];
@@ -344,10 +345,11 @@ P.settings = () => {
       return `<a class="card setcard" href="#settings/${id}"><span class="row" style="gap:10px"><b class="badge">${i + 1}</b><h2 class="h" style="margin:0">${t}</h2></span><span class="sub">${esc(d)}</span><span class="stat"><i class="dot d-${c}" aria-hidden="true"></i>${esc(txt)}</span></a>`; }).join('')}</div>`;
   const body = {
     zones: () => zonesCard(),
-    staff: () => `<section class="card"><h2 class="h">Weatherproof tapping tips</h2>
-      <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="tapTips" ${s.tapTips ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Weatherproof tapping tips: ${s.tapTips ? 'on' : 'off'}</b></label>
-      <p class="sub">When on, staff see the tapping tips once after signing in, and a Tapping tips button on the home screen.</p></section>`,
-    events: () => `<section class="card"><h2 class="h">Observation types</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Set in the staff app. Staff can also tap <b>Other</b> and type an observation; it's saved as "Other: …".</p></section>
+    staff: () => `<section class="card"><h2 class="h">Wet weather mode</h2>
+      <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="wetWeather" ${s.wetWeather ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Wet weather mode: ${s.wetWeather ? 'on' : 'off'}</b></label>
+      <p class="sub"><b>Off:</b> taps on staff phones register straight away. <b>On:</b> the weatherproof tap handling ignores brief accidental touches from rain, snow and gloves (a press must last a moment); staff see the tapping tips once after signing in, and a Tapping tips button on the home screen.</p>
+      <p class="sub">This sets the default for every phone. Staff can switch it on or off for their own phone with the Wet weather chip in the top bar, until they sign out. Phones pick up a change when they next go online.</p></section>`,
+    events: () => `<section class="card"><h2 class="h">Categories</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Step 1 of a new event in the staff app. Staff can also tap <b>Other</b> and type their own category; it's saved as "Other: …".</p></section>
       <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span></td></tr>`).join('')}</tbody></table></div></section>`,
     lift: () => `<section class="card"><h2 class="h">Lift Access connection</h2>${liftConn()}</section>
   <section class="card"><h2 class="h">How Lift Access reads the Quick Sandbag List</h2>
@@ -383,15 +385,16 @@ const MAP_BOUNDS = [[50.09327, -122.95624], [50.12234, -122.89581]]; // same as 
 function zonesCard() {
   const zs = S.data.zones || [], ed = S.zedit, ez = ed && zs.find(z => z.id === ed.id);
   return `<section class="card" id="zones" aria-labelledby="zones-h"><div class="row" style="justify-content:space-between"><h2 class="h" id="zones-h">Zones</h2><button class="btn sm" data-act="zAdd">Add zone</button></div>
-    <p class="sub">The zones staff pick from on "Observed at", in this order. A zone's geofence is the picture staff see when they pick it. Hidden zones stay on past events but aren't offered to staff.</p>
-    <div class="tablewrap"><table><thead><tr><th>Zone</th><th>Mountain</th><th>Geofence</th><th class="num">Events (30 days)</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th></tr></thead><tbody>
+    <p class="sub">The zones staff pick from on "Observed at", in this order. A zone's geofence is the picture staff see when they pick it. Exit routes are the ways out of a zone, in order (up to 4); staff are asked which one a guest took only when a zone has 2 or more. Hidden zones stay on past events but aren't offered to staff.</p>
+    <div class="tablewrap"><table><thead><tr><th>Zone</th><th>Mountain</th><th>Geofence</th><th>Exit routes</th><th class="num">Events (30 days)</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th></tr></thead><tbody>
     ${zs.map((z, i) => `<tr class="${z.hidden ? 'zhid' : ''}"><td><b>${esc(z.name)}</b>${z.hidden ? ' <span class="sub">· hidden</span>' : ''}</td>
       <td><select data-chg="zMtn" data-i="${i}" aria-label="Mountain for ${esc(z.name)}"><option value="B" ${z.mountain === 'B' ? 'selected' : ''}>Blackcomb</option><option value="W" ${z.mountain === 'W' ? 'selected' : ''}>Whistler</option></select></td>
       <td>${z.polygon ? '<span class="gf-on">Drawn</span>' : '<span class="gf-off">Not drawn: staff see no picture</span>'}</td>
+      <td>${(z.exits || []).length ? (z.exits || []).map((x, k) => `<span class="exit">${k + 1}. ${esc(x)}</span>`).join(' ') : '<span class="sub">None</span>'}</td>
       <td class="num">${z.events30}</td>
       <td><div class="row" style="justify-content:flex-end"><button class="btn sm ${z.polygon ? '' : 'go'}" data-act="zDraw" data-i="${i}">${z.polygon ? 'Edit geofence' : 'Draw geofence'}</button>
-        <button class="btn sm" data-act="zRen" data-i="${i}">Rename</button><button class="btn sm" data-act="zHide" data-i="${i}">${z.hidden ? 'Show' : 'Hide'}</button>
-        <button class="btn sm" data-act="zMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(z.name)} up">↑</button><button class="btn sm" data-act="zMove" data-i="${i}" data-d="1" ${i < zs.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(z.name)} down">↓</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Loading…</td></tr>'}
+        <button class="btn sm" data-act="zRen" data-i="${i}">Rename</button><button class="btn sm" data-act="zExits" data-i="${i}">Exit routes</button><button class="btn sm" data-act="zHide" data-i="${i}">${z.hidden ? 'Show' : 'Hide'}</button>
+        <button class="btn sm" data-act="zMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(z.name)} up">↑</button><button class="btn sm" data-act="zMove" data-i="${i}" data-d="1" ${i < zs.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(z.name)} down">↓</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Loading…</td></tr>'}
     </tbody></table></div>
     ${ez ? `<div id="zed" style="display:flex;flex-direction:column;gap:10px"><h3 class="h" style="font-size:20px">Geofence for ${esc(ez.name)}</h3>
       <p class="sub">To draw a zone's geofence, tap its corners on this map one by one (at least 3), then Save. Drag a corner to move it; Undo removes the last one. Staff see this area as the zone's picture.</p>
@@ -449,7 +452,7 @@ function zButtons() {
 }
 // Every change sends the whole list; the server validates geofences and audits what changed.
 async function zPut(zones, ok) {
-  try { const r = await api('/admin/zones', {method: 'PUT', body: {zones: zones.map(({id, name, mountain, polygon, hidden}) => ({id, name, mountain, polygon, hidden}))}});
+  try { const r = await api('/admin/zones', {method: 'PUT', body: {zones: zones.map(({id, name, mountain, polygon, hidden, exits}) => ({id, name, mountain, polygon, hidden, exits: exits || []}))}});
     const old = Object.fromEntries((S.data.zones || []).map(z => [z.id, z.events30]));
     S.data.zones = r.zones.map(z => Object.assign(z, {events30: old[z.id] || 0})); if (ok) flash(ok); else render(); return true; }
   catch (e) { flash(e.message, true); return false; }
@@ -466,7 +469,7 @@ function drawer() {
     <p class="mono">${esc(e.ref)}</p>
     <dl><dt>When</dt><dd>${when(e.started_at)}${e.entered_later ? ' · entered later' : ''}</dd>
     <dt>Staff</dt><dd>${esc(e.staff_code)} · ${e.mountain === 'W' ? 'Whistler' : 'Blackcomb'}</dd>
-    <dt>Observed</dt><dd>${esc(e.observations.join('; '))}</dd>
+    <dt>Category</dt><dd>${esc(e.observations.join('; '))}</dd>
     <dt>Observed at</dt><dd>${esc(where(e.observed))}${pin ? ` · <a href="https://www.openstreetmap.org/?mlat=${pin.lat}&mlon=${pin.lng}#map=18/${pin.lat}/${pin.lng}" target="_blank" rel="noopener">map</a>` : ''}</dd>
     <dt>Logged at (GPS)</dt><dd>${L ? `${L.lat}, ${L.lng} · ±${L.acc} m${L.sats ? ' · ' + L.sats.used + ' satellites' : ''}${L.acc > 20 ? ' · low accuracy' : ''}` : 'No fix'}</dd>
     <dt>Pass</dt><dd>${g.cred ? fmtPass(g.cred) + ' (' + esc(g.by) + ')' : '—'}</dd>
@@ -544,7 +547,7 @@ const A = {
     el.disabled = true; msg('Checking the file…');
     const m = await measureMedia(f, kind);
     if (m.bad) { el.disabled = false; return msg("This browser can't open that file. Try another format."); }
-    if (kind === 'video' && m.duration > 90.5) { el.disabled = false; return msg('Videos can be up to 90 seconds; this one is ' + Math.round(m.duration) + ' s.'); }
+    if (kind === 'video' && m.duration > 600.5) { el.disabled = false; return msg('Videos can be up to 10 minutes; this one is ' + Math.floor(m.duration / 60) + ' min ' + Math.round(m.duration % 60) + ' s.'); }
     try {
       const id = +el.dataset.id, alt = kind === 'image' ? document.getElementById('mediaAlt').value.trim() : '';
       const st = await api('/admin/questions/' + id + '/media', {method: 'POST', body: {kind, size: f.size, duration: m.duration, w: m.w, h: m.h, alt}});
@@ -581,6 +584,11 @@ const A = {
     try { const n = await api('/admin/demo', {method: 'DELETE'}); S.demo = {events: 0, sandbag: 0, attempts: 0}; flash(`Removed ${n.events} demo events`); show(S.page); } catch (e) { flash(e.message, true); } },
   zAdd: async () => { const v = await ask({title: 'Add a zone', body: 'It goes at the end of the list. Draw its geofence after adding it.', fields: [{name: 'name', label: 'Zone name', required: true}], ok: 'Add zone'}); if (!v) return;
     const zs = zCopy(); zs.push({name: v.name, mountain: S.mtn === 'W' ? 'W' : 'B', polygon: null, hidden: false}); zPut(zs, v.name.trim() + ' added. Staff see it after their app next connects.'); },
+  zExits: async el => { const z = S.data.zones[el.dataset.i], ex = z.exits || [];
+    const v = await ask({title: 'Exit routes for ' + z.name, body: 'In order, up to 4. Leave a box empty to remove it. Staff are asked which exit a guest took only when a zone has 2 or more.',
+      fields: [0, 1, 2, 3].map(k => ({name: 'e' + k, label: 'Exit ' + (k + 1), value: ex[k] || ''})), ok: 'Save exit routes'}); if (!v) return;
+    const zs = zCopy(); zs[el.dataset.i].exits = [0, 1, 2, 3].map(k => (v['e' + k] || '').trim()).filter(Boolean);
+    await zPut(zs, 'Exit routes for ' + z.name + ' saved'); },
   zRen: async el => { const z = S.data.zones[el.dataset.i]; const v = await ask({title: 'Rename ' + z.name, body: 'Past events keep the name they were logged with.', fields: [{name: 'name', label: 'New name', value: z.name, required: true}], ok: 'Rename'}); if (!v) return;
     const zs = zCopy(); zs[el.dataset.i].name = v.name; zPut(zs, 'Renamed to ' + v.name.trim()); },
   zHide: el => { const zs = zCopy(), z = zs[el.dataset.i]; z.hidden = !z.hidden; zPut(zs, z.name + (z.hidden ? ' hidden from staff' : ' shown to staff')); },
@@ -594,7 +602,7 @@ const A = {
     const name = z.name, keep = S.zedit; S.zedit = null; if (!(await zPut(zs, 'Geofence for ' + name + ' saved. Staff see it after their app next connects.'))) { S.zedit = keep; render(); } }
 };
 const CHG = {
-  tapTips: async el => { try { const r = await api('/admin/staffapp', {method: 'PUT', body: {tapTips: el.checked}}); S.data.set.tapTips = r.tapTips; flash('Weatherproof tapping tips are ' + (r.tapTips ? 'on' : 'off')); } catch (e) { flash(e.message, true); } show('settings'); },
+  wetWeather: async el => { try { const r = await api('/admin/staffapp', {method: 'PUT', body: {wetWeather: el.checked}}); S.data.set.wetWeather = r.wetWeather; flash('Wet weather mode is ' + (r.wetWeather ? 'on' : 'off') + ' for staff phones'); } catch (e) { flash(e.message, true); } show('settings'); },
   mtn: el => { S.mtn = el.value; save('misty.admin.mtn', S.mtn); show(S.page); },
   zMtn: el => { const zs = zCopy(); zs[el.dataset.i].mountain = el.value; zPut(zs, zs[el.dataset.i].name + ' is on ' + (el.value === 'W' ? 'Whistler' : 'Blackcomb')); },
   qStatus: async el => { try { await api('/admin/questions/' + el.dataset.id, {method: 'PATCH', body: {status: el.value}}); flash('Question ' + el.dataset.id + ': ' + QSTAT[el.value]); show('questions'); } catch (e) { flash(e.message, true); show('questions'); } }
