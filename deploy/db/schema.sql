@@ -102,3 +102,5 @@ ALTER TABLE attempts ADD COLUMN IF NOT EXISTS demo boolean NOT NULL DEFAULT fals
 -- 4.1 pinned statuses: exam / quiz / both are live and always drawn in that mode.
 ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_status_check;
 ALTER TABLE questions ADD CONSTRAINT questions_status_check CHECK (status IN ('live','exam','quiz','both','paused','draft'));
+-- 4.2 an uploaded picture or video per question (file on the misty-audio volume under media/).
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS media jsonb;

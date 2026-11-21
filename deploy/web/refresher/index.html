@@ -61,6 +61,8 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 details{border-top:1px solid var(--line);padding:12px 18px 18px;font-size:14px;color:var(--mute)}
 details summary{cursor:pointer;min-height:32px}
 details .btn{min-height:44px;font-size:18px;margin-top:8px}
+.qpic{margin:0 0 12px}.qpic img{display:block;width:100%;height:auto;max-height:50vh;object-fit:contain;border-radius:12px;background:#f2f2f0}
+.qvid{border-radius:12px;overflow:hidden;background:#000;margin:0 0 12px;aspect-ratio:16/9}.qvid.tall{width:min(100%,34vh);margin:0 auto 12px}.qvid video{display:block;width:100%;height:100%}
 .vid{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}.vid.tall{aspect-ratio:9/16;width:min(100%,34vh);margin:0 auto}
 .en{display:block;font-size:.8em;font-weight:400;color:var(--mute,#5b6068);margin-top:3px;line-height:1.3}
 .opt .en{font-size:.82em}
@@ -217,7 +219,7 @@ async function loadBank() {
   BANK.length = 0; for (const l in I18N) I18N[l].length = 0;
   rows.forEach((r, k) => {
     const en = r.content.en;
-    BANK.push([r.src, en.q, en.a, en.e, r.video || undefined, !!r.fixed]); TOPIC_OF[k] = r.topic; IDS[k] = r.id; STATUS_OF[k] = r.status || 'live';
+    BANK.push([r.src, en.q, en.a, en.e, r.media ? Object.assign({up: true}, r.media) : r.video || undefined, !!r.fixed]); TOPIC_OF[k] = r.topic; IDS[k] = r.id; STATUS_OF[k] = r.status || 'live';
     for (const l in I18N) { const x = r.content[l]; I18N[l][k] = x && x.q ? [x.q, x.a, x.e, x.vt] : undefined; }
   });
 }
@@ -265,6 +267,12 @@ const go = s => { S.screen = s; render(); window.scrollTo(0, 0); };
 const when = iso => new Date(iso).toLocaleString(L === 'en' ? 'en-CA' : L, {dateStyle: 'medium', timeStyle: 'short', hour12: false, timeZone: 'America/Vancouver'});
 const video = (v, k) => {
   if (!v) return '';
+  // 4.2: a picture or video uploaded in the question bank (same file for every language).
+  if (v.up) {
+    const src = '/media/' + encodeURIComponent(v.file), ar = v.w && v.h ? ` style="aspect-ratio:${v.w}/${v.h}"` : '';
+    return v.kind === 'image' ? `<figure class="qpic"><img src="${src}" alt="${esc(v.alt || '')}"${v.w && v.h ? ` width="${v.w}" height="${v.h}"` : ''}></figure>`
+      : `<div class="qvid${v.h > v.w ? ' tall' : ''}"${ar}><video src="${src}" controls playsinline preload="metadata"></video></div>`;
+  }
   v = Object.assign({}, v, {title: (k != null && loc(k).vt) || v.title});
   const yt = !!v.yt, host = yt ? 'YouTube' : 'Vimeo';
   const embed = yt ? `https://www.youtube-nocookie.com/embed/${v.yt}` : `https://player.vimeo.com/video/${v.vimeo}?dnt=1`;

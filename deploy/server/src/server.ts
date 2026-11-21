@@ -4,7 +4,8 @@ import fastifyStatic from '@fastify/static';
 import pg from 'pg';
 import { createHmac, createHash, createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { readFileSync, existsSync, mkdirSync, createReadStream } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { writeFile, open as fopen, unlink, stat, rename } from 'node:fs/promises';
+import { probeMedia, MEDIA_LIMITS } from './media.js';
 import path from 'node:path';
 import { addDemo } from './demo.js';
 
@@ -23,6 +24,8 @@ const OUTCOMES = ['fb', 'inc', 'qs', 'san'];
 const LIVEISH = ['live', 'exam', 'quiz', 'both'], MAX_PINS = 10; // 4.1: pinned questions are live too
 const LANGS = ['en', 'fr', 'es', 'ja', 'pt', 'ru'];
 mkdirSync(AUDIO, { recursive: true });
+const MEDIA = path.join(AUDIO, 'media'); // inside the misty-audio volume so uploads survive rebuilds
+mkdirSync(path.join(MEDIA, 'tmp'), { recursive: true });
 
 const pool = new pg.Pool({ connectionString: env('DATABASE_URL'), max: 10 });
 const q = (text: string, params: unknown[] = []) => pool.query(text, params);
@@ -163,6 +166,7 @@ app.setErrorHandler((err: any, _req, reply) => {
   if (code >= 500) app.log.error(err);
   reply.code(code).send({ error: code >= 500 ? 'Server error' : err.message });
 });
+app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: 9 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 app.addContentTypeParser(/^audio\//, { parseAs: 'buffer', bodyLimit: 12 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 
 // ---------- health and auth ----------
@@ -288,7 +292,7 @@ app.post('/api/refresher/check', async (req) => {
 });
 app.get('/api/refresher/questions', async (_req, reply) => {
   reply.header('cache-control', 'no-store');
-  const { rows } = await q("SELECT id, status, topic, src, video, content, fixed_order fixed FROM questions WHERE status = ANY($1) ORDER BY id", [LIVEISH]);
+  const { rows } = await q("SELECT id, status, topic, src, video, media, content, fixed_order fixed FROM questions WHERE status = ANY($1) ORDER BY id", [LIVEISH]);
   return rows;
 });
 app.post('/api/refresher/attempt', async (req) => {
@@ -493,7 +497,7 @@ function checkContent(c: any) {
 const TOPICS = ['code', 'slow', 'slope', 'park', 'lift', 'bounds', 'prep', 'sis'];
 app.get('/api/admin/questions', async (req) => {
   need(req);
-  const { rows } = await q(`SELECT id, status, topic, src, video, content, author, created_at, updated_at, updated_by, fixed_order,
+  const { rows } = await q(`SELECT id, status, topic, src, video, media, content, author, created_at, updated_at, updated_by, fixed_order,
     (SELECT count(*)::int FROM attempts a, jsonb_array_elements(a.answers) x WHERE (x->>'id')::int = questions.id) asked,
     (SELECT count(*)::int FROM attempts a, jsonb_array_elements(a.answers) x WHERE (x->>'id')::int = questions.id AND (x->>'ok')::boolean) right_n
     FROM questions ORDER BY id`);
@@ -555,7 +559,8 @@ app.delete('/api/admin/questions/:id', async (req) => {
     const { rows: [{ n }] } = await q("SELECT count(*)::int n FROM questions WHERE status = ANY($1)", [LIVEISH]);
     if (n <= TEST_LEN) throw new HttpError(400, `At least ${TEST_LEN} questions must stay live`);
   }
-  await q('DELETE FROM questions WHERE id=$1', [id]);
+  const { rows: [m] } = await q('DELETE FROM questions WHERE id=$1 RETURNING media', [id]);
+  await dropMedia(m && m.media);
   await audit(w.c, 'question deleted', { id });
   return { ok: true };
 });
@@ -677,6 +682,79 @@ app.get('/api/admin/audit', async (req) => {
   return (await q('SELECT * FROM audit ORDER BY at DESC LIMIT 200')).rows;
 });
 
+// ---------- 4.2 question media: chunked upload (Apache caps bodies at 13 MB), header checks, public serving ----------
+type Upload = { qid: number; kind: 'image' | 'video'; size: number; got: number; tmp: string; by: string; at: number; dur?: number; w?: number; h?: number; alt: string };
+const uploads = new Map<string, Upload>();
+const CHUNK = 8 * 1024 * 1024;
+const dropMedia = async (m: any) => { if (m && m.file) await unlink(path.join(MEDIA, path.basename(m.file))).catch(() => {}); };
+setInterval(() => { for (const [k, u] of uploads) if (Date.now() - u.at > 3600e3) { uploads.delete(k); unlink(u.tmp).catch(() => {}); } }, 600e3).unref();
+app.post('/api/admin/questions/:id/media', async (req) => {
+  const w = need(req, 'admin');
+  const id = +(req.params as any).id, b = (req.body as any) || {};
+  const { rows: [cur] } = await q('SELECT id FROM questions WHERE id=$1', [id]);
+  if (!cur) throw new HttpError(404, 'No such question');
+  const kind = b.kind === 'video' ? 'video' : b.kind === 'image' ? 'image' : null;
+  if (!kind) throw new HttpError(400, 'Choose a picture or a video');
+  const size = Math.floor(+b.size);
+  if (!(size > 0) || size > MEDIA_LIMITS[kind].bytes) throw new HttpError(400, kind === 'image' ? 'Pictures can be up to 5 MB.' : 'Videos can be up to 50 MB.');
+  if (uploads.size > 20) throw new HttpError(429, 'Too many uploads in progress. Try again in a minute.');
+  const token = randomBytes(16).toString('hex');
+  const num = (x: unknown, max: number) => { const n = Math.round(+(x as any)); return n > 0 && n <= max ? n : undefined; };
+  uploads.set(token, { qid: id, kind, size, got: 0, tmp: path.join(MEDIA, 'tmp', token), by: w.c, at: Date.now(),
+    dur: +b.duration > 0 ? +b.duration : undefined, w: num(b.w, 20000), h: num(b.h, 20000), alt: str(b.alt, 200) });
+  await writeFile(path.join(MEDIA, 'tmp', token), Buffer.alloc(0));
+  return { token, chunk: CHUNK };
+});
+app.put('/api/admin/media-upload/:token', async (req) => {
+  const w = need(req, 'admin');
+  const u = uploads.get((req.params as any).token);
+  if (!u || u.by !== w.c) throw new HttpError(404, 'Upload not found. Start again.');
+  const off = +((req.query as any).offset ?? -1), buf = req.body as Buffer;
+  if (!Buffer.isBuffer(buf) || !buf.length || buf.length > CHUNK) throw new HttpError(400, 'Bad chunk');
+  if (off !== u.got) throw new HttpError(409, `Expected offset ${u.got}`);
+  if (u.got + buf.length > u.size) throw new HttpError(400, 'The file is larger than announced');
+  const fh = await fopen(u.tmp, 'a'); try { await fh.write(buf); } finally { await fh.close(); }
+  u.got += buf.length; u.at = Date.now();
+  return { got: u.got };
+});
+app.post('/api/admin/media-upload/:token/finish', async (req) => {
+  const w = need(req, 'admin');
+  const token = (req.params as any).token, u = uploads.get(token);
+  if (!u || u.by !== w.c) throw new HttpError(404, 'Upload not found. Start again.');
+  uploads.delete(token);
+  const fail = async (msg: string) => { await unlink(u.tmp).catch(() => {}); throw new HttpError(400, msg); };
+  if (u.got !== u.size || (await stat(u.tmp)).size !== u.size) return fail('The upload was incomplete. Try again.');
+  const p = await probeMedia(u.tmp);
+  if (!p) return fail('That file is not a JPEG, PNG, WebP, MP4 or WebM.');
+  if (p.kind !== u.kind) return fail(u.kind === 'image' ? 'That file is a video, not a picture.' : 'That file is a picture, not a video.');
+  let dur = p.duration;
+  if (u.kind === 'video') {
+    if (dur == null && p.type === 'video/webm' && u.dur) dur = u.dur; // MediaRecorder WebM often has no duration header; fall back to the browser's reading
+    if (dur == null) return fail("Couldn't read the video's length. Export it again as MP4 (H.264) and retry.");
+    if (dur > MEDIA_LIMITS.video.seconds + 0.5) return fail(`Videos can be up to ${MEDIA_LIMITS.video.seconds} seconds; this one is ${Math.round(dur)} s.`);
+  }
+  const file = `q${u.qid}-${randomBytes(6).toString('hex')}.${p.ext}`;
+  await rename(u.tmp, path.join(MEDIA, file));
+  const media = { kind: u.kind, file, type: p.type, size: u.size, ...(dur != null ? { duration: Math.round(dur * 10) / 10 } : {}), ...(u.w && u.h ? { w: u.w, h: u.h } : {}), ...(u.alt ? { alt: u.alt } : {}) };
+  const { rows: [old] } = await q('SELECT media, video FROM questions WHERE id=$1', [u.qid]);
+  if (!old) { await unlink(path.join(MEDIA, file)).catch(() => {}); throw new HttpError(404, 'No such question'); }
+  // One picture or video per question: an upload replaces an earlier upload or a YouTube/Vimeo embed.
+  await q('UPDATE questions SET media=$2, video=NULL, updated_at=now(), updated_by=$3 WHERE id=$1', [u.qid, JSON.stringify(media), w.c]);
+  await dropMedia(old.media);
+  await audit(w.c, 'question media added', { id: u.qid, kind: u.kind, size: u.size, replaced: old.media ? 'upload' : old.video ? 'embed' : null });
+  return media;
+});
+app.delete('/api/admin/questions/:id/media', async (req) => {
+  const w = need(req, 'admin');
+  const id = +(req.params as any).id;
+  const { rows: [cur] } = await q('SELECT media FROM questions WHERE id=$1', [id]);
+  if (!cur) throw new HttpError(404, 'No such question');
+  if (!cur.media) return { ok: true };
+  await q('UPDATE questions SET media=NULL, updated_at=now(), updated_by=$2 WHERE id=$1', [id, w.c]);
+  await dropMedia(cur.media);
+  await audit(w.c, 'question media removed', { id, kind: cur.media.kind });
+  return { ok: true };
+});
 app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found' }));
 
 // ---------- static apps ----------
@@ -689,6 +767,9 @@ app.register(fastifyStatic, { root: path.join(WEB, 'refresher'), prefix: '/', se
 app.register(fastifyStatic, { root: path.join(WEB, 'staff'), prefix: '/staff/', decorateReply: false, setHeaders });
 app.register(fastifyStatic, { root: path.join(WEB, 'admin'), prefix: '/admin/', decorateReply: false, setHeaders });
 app.register(fastifyStatic, { root: path.join(WEB, 'shared'), prefix: '/shared/', decorateReply: false, setHeaders });
+// Uploaded question media: file names are random and never reused, so they can be cached for good. tmp/ is never served.
+app.register(fastifyStatic, { root: MEDIA, prefix: '/media/', decorateReply: false, index: false, allowedPath: (p: string) => !/(^|\/)tmp(\/|$)/.test(p),
+  maxAge: '365d', immutable: true, setHeaders: (res: any) => res.setHeader('x-content-type-options', 'nosniff') });
 app.get('/staff', async (_r, reply: FastifyReply) => reply.redirect('/staff/'));
 app.get('/admin', async (_r, reply: FastifyReply) => reply.redirect('/admin/'));
 

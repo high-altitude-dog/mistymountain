@@ -85,6 +85,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}
 .reveal b{font:700 20px 'Barlow Condensed',sans-serif}
 .term{background:var(--ink);color:#e8e8e6;border-radius:10px;padding:14px 16px;font:500 13px/1.6 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
 .cred{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;margin:0;font-size:15px;align-items:start}.cred dt{color:var(--mute)}.cred dd{margin:0}
+.mprev img,.mprev video{display:block;max-width:100%;max-height:260px;border-radius:8px;background:#000;margin:0 auto}
 .soft{padding:14px;border-radius:10px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
 tr.confirm td{background:#fdf1f1}
 </style>
@@ -116,8 +117,9 @@ async function api(path, o = {}) {
   const h = {};
   if (S.me) h.authorization = 'Bearer ' + S.me.token;
   if (o.body) h['content-type'] = 'application/json';
+  if (o.raw) h['content-type'] = 'application/octet-stream';
   let r;
-  try { r = await fetch('/api' + path, {method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined}); }
+  try { r = await fetch('/api' + path, {method: o.method || 'GET', headers: h, body: o.raw || (o.body ? JSON.stringify(o.body) : undefined)}); }
   catch (e) { throw new Error('No connection to the server'); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && S.me) { S.me = null; save('misty.admin', null); render(); }
@@ -277,7 +279,7 @@ P.questions = () => {
   <div class="two">
   <section class="card"><div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Question</th><th>Topic</th><th>Languages</th><th>Status</th><th>Actions</th></tr></thead><tbody>
   ${rows.map(q => { const en = q.content.en, mine = q.author === S.me.code, canEdit = admin || (mine && q.status === 'draft');
-    return `<tr><td class="num">${q.id}</td><td><div class="qtext"><span>${esc(en.q)}</span><small>✓ ${esc(en.a[0])}${q.asked ? ` · asked ${q.asked}×, ${Math.round(q.right_n / q.asked * 100)}% right` : ''} · by ${esc(q.author)}</small></div></td>
+    return `<tr><td class="num">${q.id}</td><td><div class="qtext"><span>${esc(en.q)}</span><small>${q.media ? (q.media.kind === 'image' ? '▣ Picture · ' : '▶ Video · ') : q.video ? '▶ ' + (q.video.yt ? 'YouTube' : 'Vimeo') + ' · ' : ''}✓ ${esc(en.a[0])}${q.asked ? ` · asked ${q.asked}×, ${Math.round(q.right_n / q.asked * 100)}% right` : ''} · by ${esc(q.author)}</small></div></td>
     <td>${esc(TOPICS[q.topic] || q.topic)}</td><td><span class="langs">${LANGS.filter(l => q.content[l]).map(l => `<span>${l.toUpperCase()}</span>`).join('')}</span></td>
     <td>${admin && q.status !== 'live' && q.status !== 'paused' && q.status !== 'draft' ? `<span class="pill s-${q.status}" style="margin-right:6px">${QSTAT[q.status]}</span>` : ''}${admin ? `<select aria-label="Status of question ${q.id}" data-chg="qStatus" data-id="${q.id}" style="min-height:36px;width:auto">${Object.entries(QSTAT).map(([s, l]) => `<option value="${s}" ${q.status === s ? 'selected' : ''}>${l}</option>`).join('')}</select>` : `<span class="pill s-${q.status}">${QSTAT[q.status] || q.status}</span>`}</td>
     <td><div class="row">${canEdit ? `<button class="btn sm" data-act="editQ" data-id="${q.id}">Edit</button>` : ''}${admin ? `<button class="btn sm danger" data-act="delQ" data-id="${q.id}">Delete</button>` : ''}</div></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">None.</td></tr>'}
@@ -293,8 +295,32 @@ P.questions = () => {
       <div class="filters"><label class="f">Topic<select name="topic">${Object.entries(TOPICS).map(([k, v]) => `<option value="${k}" ${form.topic === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="f">Source<select name="src">${Object.entries(SRCS).map(([k, v]) => `<option value="${k}" ${form.src === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <div class="row"><button class="btn go">${ed ? 'Save changes' : 'Save draft'}</button>${ed ? '<button class="btn" type="button" data-act="cancelEdit">Cancel</button>' : ''}</div>
-    </form></section></div>`;
+    </form>${ed && admin ? mediaBlock(ed) : ''}</section></div>`;
 };
+// 4.2: one picture or video per question, uploaded in 8 MB pieces and shown to guests in every language.
+const MB = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+function mediaBlock(q) {
+  const m = q.media, v = q.video;
+  const cur = m ? `<div class="mprev">${m.kind === 'image' ? `<img src="/media/${esc(m.file)}" alt="${esc(m.alt || '')}">` : `<video src="/media/${esc(m.file)}" controls preload="metadata" playsinline></video>`}</div>
+      <div class="row" style="justify-content:space-between"><span class="sub">${m.kind === 'image' ? 'Picture' : 'Video · ' + Math.round(m.duration || 0) + ' s'} · ${MB(m.size)}${m.alt ? ' · “' + esc(m.alt) + '”' : ''}</span><button class="btn sm danger" type="button" data-act="delMedia" data-id="${q.id}">Remove</button></div>`
+    : v ? `<p class="sub">${v.yt ? 'YouTube' : 'Vimeo'} video: <b>${esc(v.title || '')}</b>. Uploading a picture or video replaces it.</p>` : '<p class="sub">No picture or video yet.</p>';
+  return `<div id="qmedia" class="soft" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><h3 class="h" style="font-size:20px">Picture or video</h3>${cur}
+    <label class="f">${m ? 'Replace with' : 'Add'} a picture or video<input type="file" id="mediaFile" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
+    <label class="f">Description for screen readers (pictures, optional)<input id="mediaAlt" maxlength="200" value=""></label>
+    <div class="row"><button class="btn sm go" type="button" data-act="upMedia" data-id="${q.id}">Upload</button></div>
+    <p class="sub" id="mediaMsg" role="status">Pictures: JPEG, PNG or WebP up to 5 MB. Videos: MP4 or WebM up to 50 MB and 90 seconds. Stored on the Misty server and shown in every language.</p></div>`;
+}
+// Read a file's size on screen (and a video's length) in the browser before uploading.
+function measureMedia(file, kind) {
+  return new Promise(res => {
+    const url = URL.createObjectURL(file), el = document.createElement(kind === 'image' ? 'img' : 'video');
+    const done = r => { clearTimeout(t); URL.revokeObjectURL(url); res(r); };
+    const t = setTimeout(() => done({}), 15000);
+    if (kind === 'image') { el.onload = () => done({w: el.naturalWidth, h: el.naturalHeight}); el.onerror = () => done({bad: true}); }
+    else { el.preload = 'metadata'; el.onloadedmetadata = () => done({w: el.videoWidth, h: el.videoHeight, duration: isFinite(el.duration) ? el.duration : 0}); el.onerror = () => done({bad: true}); }
+    el.src = url;
+  });
+}
 // Settings is split into sub-sections (#settings/<id>); #settings alone is the overview of cards.
 const OBS_TYPES = ['Not controlling speed adequately – Slow Zone', 'Not controlling speed adequately', 'Insufficient separation with other skiers/riders', 'Jumping/hitting signs', 'Failure to stop when requested']; // as in the staff app
 const BANDS = [['fb', 0, 25], ['inc', 26, 50], ['qs', 51, 75], ['san', 76, 100]];
@@ -509,6 +535,34 @@ const A = {
   newDraft: () => { S.edit = null; render(); setTimeout(() => { document.getElementById('draft').scrollIntoView({block: 'start'}); document.querySelector('#qf textarea').focus(); }, 0); },
   editQ: el => { S.edit = JSON.parse(JSON.stringify(S.data.qs.find(q => q.id === +el.dataset.id))); render(); document.getElementById('draft').scrollIntoView({block: 'start'}); },
   cancelEdit: () => { S.edit = null; render(); },
+  upMedia: async el => {
+    const f = document.getElementById('mediaFile').files[0], msg = t => { const p = document.getElementById('mediaMsg'); if (p) p.textContent = t; };
+    if (!f) return msg('Choose a file first.');
+    const kind = /^image\/(jpeg|png|webp)$/.test(f.type) ? 'image' : /^video\/(mp4|webm)$/.test(f.type) ? 'video' : null;
+    if (!kind) return msg('Use a JPEG, PNG or WebP picture, or an MP4 or WebM video.');
+    if (f.size > (kind === 'image' ? 5 : 50) * 1048576) return msg(kind === 'image' ? 'Pictures can be up to 5 MB; this one is ' + MB(f.size) + '.' : 'Videos can be up to 50 MB; this one is ' + MB(f.size) + '.');
+    el.disabled = true; msg('Checking the file…');
+    const m = await measureMedia(f, kind);
+    if (m.bad) { el.disabled = false; return msg("This browser can't open that file. Try another format."); }
+    if (kind === 'video' && m.duration > 90.5) { el.disabled = false; return msg('Videos can be up to 90 seconds; this one is ' + Math.round(m.duration) + ' s.'); }
+    try {
+      const id = +el.dataset.id, alt = kind === 'image' ? document.getElementById('mediaAlt').value.trim() : '';
+      const st = await api('/admin/questions/' + id + '/media', {method: 'POST', body: {kind, size: f.size, duration: m.duration, w: m.w, h: m.h, alt}});
+      for (let off = 0; off < f.size; off += st.chunk) {
+        msg('Uploading ' + MB(Math.min(off + st.chunk, f.size)) + ' of ' + MB(f.size) + '…');
+        await api('/admin/media-upload/' + st.token + '?offset=' + off, {method: 'PUT', raw: f.slice(off, off + st.chunk)});
+      }
+      msg('Checking on the server…');
+      await api('/admin/media-upload/' + st.token + '/finish', {method: 'POST', body: {}});
+      await reloadEditQ(id, (kind === 'image' ? 'Picture' : 'Video') + ' added. Guests see it from their next question.');
+    } catch (err) { el.disabled = false; msg(err.message); }
+  },
+  delMedia: async el => {
+    const id = +el.dataset.id;
+    if (!confirm('Remove the picture or video from question ' + id + '? The file is deleted.')) return;
+    try { await api('/admin/questions/' + id + '/media', {method: 'DELETE'}); await reloadEditQ(id, 'Picture or video removed.'); }
+    catch (err) { flash(err.message, true); }
+  },
   delQ: async el => { const q = S.data.qs.find(x => x.id === +el.dataset.id);
     if (!(await ask({title: 'Delete question ' + q.id + '?', body: '“' + esc(q.content.en.q) + '” and its translations will be removed from the bank. Past attempts keep their scores. This can’t be undone; pausing hides a question without deleting it.', ok: 'Delete question', danger: true}))) return;
     try { await api('/admin/questions/' + q.id, {method: 'DELETE'}); flash('Question ' + q.id + ' deleted'); show('questions'); } catch (e) { flash(e.message, true); } },
@@ -576,6 +630,15 @@ document.addEventListener('submit', async e => {
     } catch (err) { flash(err.message, true); }
   }
 });
+// After a media change, refresh the bank but redraw only the media block, so unsaved typing in the form is untouched.
+async function reloadEditQ(id, note) {
+  S.data.qs = await api('/admin/questions');
+  const q = S.data.qs.find(x => x.id === id), b = document.getElementById('qmedia');
+  if (!q || !S.edit || S.edit.id !== id || !b) return render();
+  S.edit.media = q.media; S.edit.video = q.video;
+  b.outerHTML = mediaBlock(q);
+  const m = document.getElementById('mediaMsg'); if (m && note) m.textContent = note;
+}
 if (S.me) api('/me').then(m => { Object.assign(S.me, m); save('misty.admin', S.me); route(); }).catch(() => {});
 route();
 }
