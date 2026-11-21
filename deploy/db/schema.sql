@@ -104,3 +104,26 @@ ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_status_check;
 ALTER TABLE questions ADD CONSTRAINT questions_status_check CHECK (status IN ('live','exam','quiz','both','paused','draft'));
 -- 4.2 an uploaded picture or video per question (file on the misty-audio volume under media/).
 ALTER TABLE questions ADD COLUMN IF NOT EXISTS media jsonb;
+-- 1.10 Next-day hold. A Quick Sandbag pass waits here until its hold starts (00:00 America/Vancouver on the day after
+-- the event), then moves to sandbag, which is all Lift Access ever reads. Passing the refresher first closes it here.
+CREATE TABLE IF NOT EXISTS sandbag_pending (
+  id           bigserial PRIMARY KEY,
+  pass_number  text NOT NULL,
+  first_ref    text REFERENCES events(ref) ON DELETE SET NULL,
+  event_at     timestamptz NOT NULL,
+  hold_from    timestamptz NOT NULL,
+  added_at     timestamptz NOT NULL DEFAULT now(),
+  added_by     text,                 -- staff code (from an event) or admin code (manual add)
+  demo         boolean NOT NULL DEFAULT false,
+  closed_at    timestamptz,
+  closed_how   text,                 -- 'moved to list', 'already on list', 'passed', 'admin: <reason>'
+  closed_by    text,
+  sandbag_id   bigint REFERENCES sandbag(id) ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sandbag_pending_open ON sandbag_pending(pass_number) WHERE closed_at IS NULL;
+CREATE INDEX IF NOT EXISTS sandbag_pending_due ON sandbag_pending(hold_from) WHERE closed_at IS NULL;
+ALTER TABLE sandbag ADD COLUMN IF NOT EXISTS hold_from timestamptz;
+UPDATE sandbag SET hold_from = listed_at WHERE hold_from IS NULL;   -- existing holds stay held
+ALTER TABLE sandbag ALTER COLUMN hold_from SET DEFAULT now();
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS pending_id bigint REFERENCES sandbag_pending(id) ON DELETE SET NULL;
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS held boolean;     -- was the hold already in force when this attempt was sent

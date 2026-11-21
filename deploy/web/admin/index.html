@@ -87,6 +87,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}
 .cred{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;margin:0;font-size:15px;align-items:start}.cred dt{color:var(--mute)}.cred dd{margin:0}
 .mprev img,.mprev video{display:block;max-width:100%;max-height:260px;border-radius:8px;background:#000;margin:0 auto}
 .exit{display:inline-block;white-space:nowrap;margin-right:6px}
+.hold-soon{background:#fff1cc;color:#6b4400}.hold-on{background:#ffd9c2;color:#8a3000}
 .soft{padding:14px;border-radius:10px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
 tr.confirm td{background:#fdf1f1}
 </style>
@@ -107,6 +108,10 @@ const fmtPass = p => p ? String(p).replace(/(\d{4})(?=\d)/g, '$1 ') : '—';
 const mask = p => p ? '•••• ' + String(p).slice(-4) : '—';
 const group = c => c ? c.match(/.{1,2}/g).join('-') : '';
 const TZ = 'America/Vancouver';
+// 1.10: 'Sun 22 Nov' in Pacific time, and the Hold pill for a Quick Sandbag row (held, or waiting for 00:00).
+const holdDay = d => new Date(d).toLocaleDateString('en-GB', {timeZone: 'America/Vancouver', weekday: 'short', day: 'numeric', month: 'short'}).replace(',', '');
+const holdPill = r => r.kind === 'pending' ? `<span class="pill hold-soon">Starts 00:00 ${esc(holdDay(r.hold_from))}</span>` : '<span class="pill hold-on">On hold</span>';
+const rowKey = r => (r.kind === 'pending' ? 'p' : 'h') + r.id;
 const when = d => d ? new Date(d).toLocaleString('en-CA', {timeZone: TZ, dateStyle: 'medium', timeStyle: 'short', hour12: false}) : '—';
 const where = o => !o ? '—' : o.zone ? o.zone : o.lat != null ? `Pin ${(+o.lat).toFixed(5)}, ${(+o.lng).toFixed(5)}` : '—';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -158,7 +163,7 @@ const LOADERS = {
   sandbag: async () => { if (S.sbTab === 'comments') S.data.com = await api('/admin/comments'); else S.data.sb = await api('/admin/sandbag?state=' + S.sbTab); },
   list: async () => { [S.data.list, S.data.liftSt] = await Promise.all([api('/admin/sandbag?state=open'), api('/admin/lift/status')]); },
   questions: async () => { S.data.qs = await api('/admin/questions'); },
-  settings: async () => { let z; [S.data.set, S.data.audit, z] = await Promise.all([api('/admin/settings'), api('/admin/audit'), api('/admin/zones')]); S.data.zones = z.zones; }
+  settings: async () => { let z; [S.data.set, S.data.audit, z, S.data.pending] = await Promise.all([api('/admin/settings'), api('/admin/audit'), api('/admin/zones'), api('/admin/pending')]); S.data.zones = z.zones; }
 };
 
 const P = {};
@@ -171,7 +176,7 @@ P.dashboard = () => {
   <div class="grid">
     <div class="card stat"><span class="sub">Events today</span><span class="n">${d.today}</span></div>
     <div class="card stat"><span class="sub">Events, last 7 days</span><span class="n">${d.week}</span><span class="sub">${d.activeStaff7} staff logging</span></div>
-    <div class="card stat"><span class="sub">On the Quick Sandbag list</span><span class="n">${d.onList}</span><span class="sub">Both mountains</span></div>
+    <div class="card stat"><span class="sub">On the Quick Sandbag list</span><span class="n">${d.onList}</span><span class="sub">Both mountains${d.startTomorrow ? ` · ${d.startTomorrow} start tomorrow` : ''}</span></div>
     <div class="card stat"><span class="sub">Refresher passes, last 30 days</span><span class="n">${d.tests30.passed}</span><span class="sub">${d.tests30.attempts} attempt${d.tests30.attempts === 1 ? '' : 's'}</span></div>
   </div>
   <div class="two">
@@ -223,9 +228,9 @@ P.sandbag = () => {
   <div class="tabs" role="tablist"><button role="tab" aria-selected="${open}" data-act="sbTab" data-v="open">Taking the test</button><button role="tab" aria-selected="${S.sbTab === 'cleared'}" data-act="sbTab" data-v="cleared">Off the list (history)</button><button role="tab" aria-selected="${S.sbTab === 'comments'}" data-act="sbTab" data-v="comments">Guest comments</button></div>
   ${S.sbTab === 'comments' ? `<section class="card">${!S.data.com ? '<p class="empty">Loading…</p>' : !S.data.com.length ? '<p class="empty">No comments yet.</p>' : `<div class="tablewrap"><table><thead><tr><th>When</th><th>Language</th><th>From</th><th>Comment</th></tr></thead><tbody>${S.data.com.map(c => `<tr><td style="white-space:nowrap">${when(c.at)}</td><td>${esc(c.language.toUpperCase())}</td><td>${c.mode === 'test' ? 'Exam' + (c.score != null ? ' · ' + c.score + '/20' : '') : 'Quiz'}</td><td>${esc(c.text)}</td></tr>`).join('')}</tbody></table></div>`}<a class="btn sm" style="align-self:flex-start" download href="/api/admin/export/comments.csv?t=${encodeURIComponent(S.me.token)}">Export comments CSV</a></section>` : ''}
   ${S.sbTab === 'comments' ? '' : `<section class="card">${!rows ? '<p class="empty">Loading…</p>' : !rows.length ? `<p class="empty">${open ? 'No passes on the list.' : 'No passes cleared yet.'}</p>` : `<div class="tablewrap"><table><thead><tr><th>Pass</th><th>Listed</th><th>By</th><th>Category</th><th class="num">Events</th><th class="num">Attempts</th><th class="num">Best</th>${open ? '' : '<th>Cleared</th><th>How</th>'}</tr></thead><tbody>
-  ${rows.map(r => `<tr><td class="code"><button class="btn sm" data-act="reveal" data-id="${r.id}" title="Show the full number">${S.reveal[r.id] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button></td><td>${when(r.listed_at)}</td>
+  ${rows.map(r => `<tr><td class="code"><button class="btn sm" data-act="reveal" data-id="${rowKey(r)}" title="Show the full number">${S.reveal[rowKey(r)] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button></td><td>${when(r.listed_at)}${open ? '<br>' + holdPill(r) : ''}</td>
     <td>${r.staff_code ? esc(r.staff_code) + ' · ' + (r.mountain === 'W' ? 'WH' : 'BC') : 'Admin'}</td><td>${esc((r.observations || []).join('; ')) || '—'}</td><td class="num">${r.events}</td><td class="num">${r.attempts}</td><td class="num">${r.best == null ? '—' : r.best + '/20'}</td>
-    ${open ? '' : `<td>${when(r.cleared_at)}</td><td>${r.cleared_how === 'passed' ? 'Passed the refresher' : esc(r.cleared_how)}${r.cleared_by ? ' · ' + esc(r.cleared_by) : ''}</td>`}</tr>`).join('')}</tbody></table></div>`}</section>`}`;
+    ${open ? '' : `<td>${when(r.cleared_at)}</td><td>${r.cleared_how === 'passed' ? (r.kind === 'pending' ? 'Passed before the hold' : 'Passed while held') : esc(r.cleared_how)}${r.cleared_by ? ' · ' + esc(r.cleared_by) : ''}</td>`}</tr>`).join('')}</tbody></table></div>`}</section>`}`;
 };
 function liftConn() {
   const L = S.lift, ep = location.origin + '/api/lift/sandbag';
@@ -244,25 +249,25 @@ P.list = () => {
   const rows = S.data.list, admin = isAdmin(), st = S.data.liftSt;
   const fresh = st && st.lastRead && Date.now() - new Date(st.lastRead) < 5 * 60e3;
   const step = (n, title, text) => `<li style="display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start"><span style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--ink);color:#fff;font:700 18px 'Barlow Condensed',sans-serif">${n}</span><span><b style="font:700 19px 'Barlow Condensed',sans-serif">${title}</b><br>${text}</span></li>`;
-  return `<header class="top"><div><h1>Quick Sandbag List</h1><p class="sub">Pass numbers that can't load a lift until the guest passes the Safety Refresher · pass numbers only, no names or contact details</p></div>
+  return `<header class="top"><div><h1>Quick Sandbag List</h1><p class="sub">Pass numbers that can't load a lift from the day after the event until the guest passes the Safety Refresher · pass numbers only, no names or contact details</p></div>
     ${admin ? `<div class="row"><a class="btn" href="/api/admin/export/sandbag.csv?t=${encodeURIComponent(S.me.token)}" download>Export CSV</a><button class="btn" data-act="addSb">Add a pass</button></div>` : ''}</header>
   <section class="card"><h2 class="h">How the list works</h2>
     <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px">
-      ${step(1, 'A staff member logs an Exam with Sandbag', "The guest's pass number goes on this list straight away, as soon as the phone has signal.")}
-      ${step(2, 'The lifts check the list', "Lift Access looks at the list every minute. A pass on it won't open the lift gates, and the guest is sent to take the Safety Refresher.")}
+      ${step(1, 'A staff member logs an Exam with Sandbag', "The guest's pass number goes on this list as soon as the phone has signal. The hold starts at 00:00 the next day (Pacific time), so the guest can finish their day and meet their group. They can take the Safety Refresher straight away.")}
+      ${step(2, 'The lifts check the list', "Lift Access looks at the list every minute and only sees passes whose hold has started. Those won't open the lift gates, and the guest is sent to take the Safety Refresher. A guest who passes before the hold starts is never held.")}
       ${step(3, 'The guest takes the Safety Refresher', 'On their phone, at the address on the leaflet. They need 18 of 20 to pass, and can retake it as often as they like.')}
       ${step(4, 'Passing takes them off the list', 'Within about a minute the pass works on the lifts again. Nobody has to do anything.')}
       ${step(5, 'Admins can remove a pass by hand', "For example if the wrong pass was read. Use “Remove from list” and give a reason; it's recorded.")}
     </ol>
     ${admin ? `<p style="margin:16px 0 0;padding:10px 14px;background:#fff7e0;border-left:6px solid #c98a00;border-radius:6px;color:#3d2a00"><b>Note for after testing:</b> the list is currently served from the same server address as the guest exam and quiz. Before going live, we may move it to a separate address that only Lift Access can reach, so nobody else can try to read it.</p>` : ''}
     <p class="sub">Lift Access last read the list: <b style="color:${fresh ? 'var(--ok)' : 'var(--ink)'}">${st ? esc(ago(st.lastRead)) : '…'}</b>${admin ? ' · Connection details are in <a href="#settings/lift">Settings</a>.' : ''}</p></section>
-  <section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:18px 18px 6px"><h2 class="h">On the list now · ${rows ? rows.length : '…'}</h2><span class="sub">Newest first · times in Pacific time</span></div>
-  ${!rows ? '<p class="empty" style="padding:14px 18px">Loading…</p>' : !rows.length ? '<p class="empty" style="padding:14px 18px">No passes on the list.</p>' : `<div class="tablewrap"><table><thead><tr><th style="padding-left:18px">Pass</th><th>Added</th><th>From event</th><th>Staff</th><th>Mountain</th><th class="num">Test attempts</th>${admin ? '<th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th>' : ''}</tr></thead><tbody>
-  ${rows.map(r => `<tr><td class="code" style="padding-left:18px">${admin ? `<button class="btn sm" data-act="reveal" data-id="${r.id}" title="Show the full number">${S.reveal[r.id] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button>` : esc(r.pass_number)}</td><td>${when(r.listed_at)}</td>
+  <section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:18px 18px 6px"><h2 class="h">On the list now · ${rows ? rows.filter(r => r.kind !== 'pending').length + ' on hold' + (rows.some(r => r.kind === 'pending') ? ' · ' + rows.filter(r => r.kind === 'pending').length + ' start at 00:00' : '') : '…'}</h2><span class="sub">Newest first · times in Pacific time</span></div>
+  ${!rows ? '<p class="empty" style="padding:14px 18px">Loading…</p>' : !rows.length ? '<p class="empty" style="padding:14px 18px">No passes on the list.</p>' : `<div class="tablewrap"><table><thead><tr><th style="padding-left:18px">Pass</th><th>Hold</th><th>Added</th><th>From event</th><th>Staff</th><th>Mountain</th><th class="num">Test attempts</th>${admin ? '<th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th>' : ''}</tr></thead><tbody>
+  ${rows.map(r => `<tr><td class="code" style="padding-left:18px">${admin ? `<button class="btn sm" data-act="reveal" data-id="${rowKey(r)}" title="Show the full number">${S.reveal[rowKey(r)] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button>` : esc(r.pass_number)}</td><td>${holdPill(r)}</td><td>${when(r.listed_at)}</td>
     <td>${r.short_code && admin ? `<a href="#list" class="code" data-act="openEv" data-ref="${esc(r.first_ref)}">${esc(group(r.short_code))}</a>` : r.short_code ? esc(group(r.short_code)) : 'Added by an admin'}</td><td>${esc(r.staff_code || '—')}</td><td>${r.mountain === 'W' ? 'Whistler' : r.mountain === 'B' ? 'Blackcomb' : '—'}</td><td class="num">${r.attempts}</td>
-    ${admin ? `<td style="text-align:right;padding-right:18px"><button class="btn sm danger" data-act="askRm" data-id="${r.id}" aria-label="Remove pass ${esc(mask(r.pass_number))} from the list">Remove from list</button></td>` : ''}</tr>
-    ${admin && S.rm === String(r.id) ? `<tr class="confirm"><td colspan="7" style="padding:14px 18px"><form id="rmF" class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 280px">Reason for removing ${esc(mask(r.pass_number))} (kept in the audit log)<input name="reason" required minlength="3" placeholder="e.g. Wrong pass read at the scene"></label>
-      <button class="btn danger">Remove</button><button class="btn" type="button" data-act="cancelRm">Keep on the list</button></form><p class="sub" style="margin-top:8px">The guest will be able to load lifts without passing the Safety Refresher.</p></td></tr>` : ''}`).join('')}</tbody></table></div>`}
+    ${admin ? `<td style="text-align:right;padding-right:18px"><button class="btn sm danger" data-act="askRm" data-id="${rowKey(r)}" aria-label="Remove pass ${esc(mask(r.pass_number))} from the list">Remove from list</button></td>` : ''}</tr>
+    ${admin && S.rm === rowKey(r) ? `<tr class="confirm"><td colspan="8" style="padding:14px 18px"><form id="rmF" class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 280px">Reason for removing ${esc(mask(r.pass_number))} (kept in the audit log)<input name="reason" required minlength="3" placeholder="e.g. Wrong pass read at the scene"></label>
+      <button class="btn danger">Remove</button><button class="btn" type="button" data-act="cancelRm">Keep on the list</button></form><p class="sub" style="margin-top:8px">${r.kind === 'pending' ? 'The hold will not start, so the guest can keep loading lifts without passing the Safety Refresher.' : 'The guest will be able to load lifts without passing the Safety Refresher.'}</p></td></tr>` : ''}`).join('')}</tbody></table></div>`}
   <p class="sub" style="padding:12px 18px 16px">${admin ? 'Only admins can remove a pass by hand. ' : ''}A pass leaves the list by itself when its holder passes the Safety Refresher.</p></section>`;
 };
 P.questions = () => {
@@ -327,12 +332,14 @@ const OBS_TYPES = ['Not controlling speed adequately – Slow Zone', 'Not contro
 const BANDS = [['fb', 0, 25], ['inc', 26, 50], ['qs', 51, 75], ['san', 76, 100]];
 const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as each zone's picture."], ['staff', 'Staff app', 'Options for the staff phones, such as Wet weather mode.'],
   ['events', 'Events', 'Categories and the outcome bands on the severity slider.'], ['lift', 'Lift Access', 'How Lift Access reads the Quick Sandbag List, and its API user and password.'],
+  ['pending', 'Pending holds', 'Passes waiting for their hold to start at 00:00, and what happened to each one.'],
   ['data', 'Data', 'How long data is kept, exports, and demo data.'], ['audit', 'Audit log', 'Every change, export and removal, with who made it.']];
 function setStatus(id) {
   const s = S.data.set, zs = S.data.zones || [];
   if (id === 'zones') { const d = zs.filter(z => z.polygon).length; return [d === zs.length ? 'ok' : 'warn', `${d} of ${zs.length} geofences drawn`]; }
   if (id === 'staff') return [s.wetWeather ? 'ok' : 'off', 'Wet weather mode: ' + (s.wetWeather ? 'on' : 'off')];
   if (id === 'events') return ['ok', `${OBS_TYPES.length} categories · ${BANDS.length} outcome bands`];
+  if (id === 'pending') { const n = (S.data.pending || []).filter(p => !p.closed_at).length; return [n ? 'warn' : 'off', n ? `${n} start at 00:00` : 'None waiting']; }
   if (id === 'lift') { const fresh = s.lastRead && Date.now() - new Date(s.lastRead) < 300000; return [fresh ? 'ok' : 'bad', 'Last read ' + (s.lastRead ? ago(s.lastRead) : 'never')]; }
   if (id === 'data') return ['off', (s.nextDelete ? 'Next deletion ' + new Date(s.nextDelete).toLocaleDateString('en-CA', {dateStyle: 'medium'}) : 'Nothing due for deletion') + (S.demo && S.demo.events ? ' · demo data present' : '')];
   const a = (S.data.audit || [])[0]; return ['off', a ? 'Last entry ' + when(a.at) : 'No entries yet'];
@@ -351,28 +358,38 @@ P.settings = () => {
       <p class="sub">This sets the default for every phone. Staff can switch it on or off for their own phone with the Wet weather chip in the top bar, until they sign out. Phones pick up a change when they next go online.</p></section>`,
     events: () => `<section class="card"><h2 class="h">Categories</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Step 1 of a new event in the staff app. Staff can also tap <b>Other</b> and type their own category; it's saved as "Other: …".</p></section>
       <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span></td></tr>`).join('')}</tbody></table></div></section>`,
+    pending: () => { const ps = S.data.pending || [], open = ps.filter(p => !p.closed_at), done = ps.filter(p => p.closed_at);
+      const how = p => p.closed_how === 'moved to list' ? 'Hold started: moved to the list' : p.closed_how === 'already on list' ? 'Hold started: the pass was already on the list' : p.closed_how === 'passed' ? 'Passed the Safety Refresher before the hold' : esc(p.closed_how || '');
+      const row = p => `<tr><td class="code"><button class="btn sm" data-act="reveal" data-id="q${p.id}" title="Show the full number">${S.reveal['q' + p.id] ? fmtPass(p.pass_number) : mask(p.pass_number)}</button></td>
+        <td>${p.short_code ? `<a href="#settings/pending" class="code" data-act="openEv" data-ref="${esc(p.first_ref)}">${esc(group(p.short_code))}</a>` : 'Added by ' + esc(p.added_by || 'an admin')}</td><td>${when(p.event_at)}</td><td>${p.closed_at ? when(p.hold_from) : holdPill({kind: 'pending', hold_from: p.hold_from})}</td>
+        <td class="num">${p.attempts}</td><td>${p.closed_at ? `${how(p)}<br><span class="sub">${when(p.closed_at)}${p.closed_by && p.closed_by !== 'system' ? ' · ' + esc(p.closed_by) : ''}</span>` : `<button class="btn sm danger" data-act="rmPending" data-id="${p.id}" data-p="${esc(p.pass_number)}">Remove</button>`}</td></tr>`;
+      const head = '<thead><tr><th>Pass</th><th>From event</th><th>Event time</th><th>Hold starts</th><th class="num">Test attempts</th><th>Status</th></tr></thead>';
+      return `<section class="card"><h2 class="h">Waiting for 00:00 · ${open.length}</h2><p class="sub">A Quick Sandbag pass waits here until 00:00 Pacific time on the day after the event, then moves to the <a href="#list">Quick Sandbag List</a>, which is all Lift Access reads. A guest who passes the Safety Refresher first is never held. Times in Pacific time.</p>
+        ${open.length ? `<div class="tablewrap"><table>${head}<tbody>${open.map(row).join('')}</tbody></table></div>` : '<p class="empty">No passes waiting.</p>'}</section>
+      <section class="card"><h2 class="h">Last 30 days</h2>${done.length ? `<div class="tablewrap"><table>${head}<tbody>${done.map(row).join('')}</tbody></table></div>` : '<p class="empty">Nothing yet.</p>'}
+        <a class="btn sm" style="align-self:flex-start" download href="/api/admin/export/pending.csv?t=${encodeURIComponent(S.me.token)}">Export pending holds CSV</a></section>`; },
     lift: () => `<section class="card"><h2 class="h">Lift Access connection</h2>${liftConn()}</section>
   <section class="card"><h2 class="h">How Lift Access reads the Quick Sandbag List</h2>
     <ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px">
       <li>Lift Access sends <b>GET</b> to the endpoint over HTTPS, signing in with the API user and password (HTTP Basic authentication). Nothing else is needed.</li>
-      <li>The reply is the whole list as it stands now: every pass number currently sandbagged, with the time it was added. Add <span class="mono">?format=csv</span> for CSV instead of JSON.</li>
+      <li>The reply is every pass whose hold has started, with the time it was added (<span class="mono">listed_at</span>) and the time its hold started (<span class="mono">hold_from</span>). A hold starts at 00:00 Pacific time on the day after the event, so passes listed today only appear from midnight. Add <span class="mono">?format=csv</span> for CSV instead of JSON.</li>
       <li>Any pass in the reply must not load a lift. A pass that isn't in the reply is clear.</li>
       <li>Read every minute. If a read fails, keep using the last list that was read successfully. Reads are limited to 60 a minute per address.</li></ol>
     <div class="term">curl -u API_USER:PASSWORD ${esc(location.origin)}/api/lift/sandbag
 
 { "generated": "2026-11-18T22:41:05Z", "count": 2,
-  "passes": [ { "pass_number": "004399215507", "listed_at": "2026-11-18T21:32:10Z" },
-              { "pass_number": "120988734410", "listed_at": "2026-11-17T18:05:44Z" } ] }</div>
+  "passes": [ { "pass_number": "004399215507", "listed_at": "2026-11-17T21:32:10Z", "hold_from": "2026-11-18T08:00:00Z" },
+              { "pass_number": "120988734410", "listed_at": "2026-11-17T18:05:44Z", "hold_from": "2026-11-18T08:00:00Z" } ] }</div>
     <p class="sub">The API user can only read the list. It can't see events, names or anything else.</p></section>`,
     data: () => `<section class="card"><h2 class="h">Rules in force</h2><table><tbody>
     <tr><td>Event records</td><td>${esc(s.retention)}, then deleted automatically</td></tr>
-    <tr><td>Quick Sandbag list</td><td>Until the Safety Refresher is passed, then kept as history for ${esc(s.retention)}</td></tr>
+    <tr><td>Quick Sandbag list</td><td>Hold starts at 00:00 the day after the event and lasts until the Safety Refresher is passed, then kept as history for ${esc(s.retention)}</td></tr>
     <tr><td>Safety Refresher</td><td>${s.testLength} questions drawn from the live bank; ${s.passMark} right to pass; unlimited retakes</td></tr>
     <tr><td>Guest data</td><td>Pass number only; no contact details</td></tr></tbody></table></section>
   <section class="card"><h2 class="h">Data and export</h2>
     <div class="row"><button class="btn sm" data-act="demoAdd" ${S.demo && S.demo.events ? 'disabled' : ''}>Add demo data (210 events)</button><button class="btn sm danger" data-act="demoDel" ${S.demo && S.demo.events ? '' : 'disabled'}>Remove demo data</button></div>
     <p class="sub">${S.demo && S.demo.events ? `Demo data is in: ${S.demo.events} events, ${S.demo.sandbag} Quick Sandbag rows, ${S.demo.attempts} refresher attempts. Pass numbers start with 999; Lift Access never sees them.` : 'Demo events run Dec 2025 to Apr 2026, are flagged, and are removed in one go. Lift Access never sees them.'}</p>
-    <div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>`,
+    <div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['pending', 'Pending holds'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>`,
     audit: () => `<section class="card"><h2 class="h">Audit log</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
     ${S.data.audit.map(a => `<tr><td style="white-space:nowrap">${when(a.at)}</td><td>${esc(a.who || '')}</td><td>${esc(a.action)}${a.detail ? ` <span class="sub mono">${esc(JSON.stringify(a.detail))}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Nothing yet.</td></tr>'}</tbody></table></div></section></section>`
   }[sub[0]];
@@ -530,8 +547,11 @@ const A = {
     try { await api('/admin/staff/' + el.dataset.c, {method: 'PATCH', body: {active: on}}); show('staff'); } catch (e) { flash(e.message, true); } },
   sbTab: el => { S.sbTab = el.dataset.v; S.data.sb = null; show('sandbag'); },
   reveal: el => { S.reveal[el.dataset.id] = !S.reveal[el.dataset.id]; render(); },
-  addSb: async () => { const v = await ask({title: 'Add a pass to the Quick Sandbag list', body: 'Use this only when an event could not be logged in the app.', fields: [{name: 'pass', label: 'Pass number', inputmode: 'numeric', required: true}], ok: 'Add to the list'}); if (!v) return;
-    try { await api('/admin/sandbag', {method: 'POST', body: {pass: v.pass}}); flash('Pass added to the list'); show('list'); } catch (e) { flash(e.message, true); } },
+  addSb: async () => { const v = await ask({title: 'Add a pass to the Quick Sandbag list', body: 'Use this only when an event could not be logged in the app. The hold starts at 00:00 tomorrow (Pacific time), as for an event, unless you start it now.',
+      fields: [{name: 'pass', label: 'Pass number', inputmode: 'numeric', required: true}, {name: 'startNow', label: 'Start the hold now', type: 'checkbox'}, {name: 'reason', label: 'Reason for starting the hold now (kept in the audit log)'}], ok: 'Add to the list'}); if (!v) return;
+    const now = v.startNow === 'on';
+    if (now && (v.reason || '').trim().length < 3) { flash('Give a reason for starting the hold now', true); return; }
+    try { const r = await api('/admin/sandbag', {method: 'POST', body: {pass: v.pass, startNow: now, reason: v.reason}}); flash(r.held ? 'Pass added; its hold has started' : 'Pass added; its hold starts at 00:00 ' + holdDay(r.holdFrom)); show('list'); } catch (e) { flash(e.message, true); } },
   clearSb: async el => { const v = await ask({title: 'Remove ' + mask(el.dataset.p) + ' from the list?', body: 'The guest will be able to load lifts without passing the Safety Refresher. The reason goes in the audit log.', fields: [{name: 'reason', label: 'Reason', required: true}], ok: 'Remove from the list', danger: true}); if (!v) return;
     try { await api('/admin/sandbag/' + el.dataset.id + '/clear', {method: 'POST', body: {reason: v.reason}}); flash('Removed from the list'); show('sandbag'); } catch (e) { flash(e.message, true); } },
   qTab: el => { S.qTab = el.dataset.v; render(); },
@@ -576,6 +596,8 @@ const A = {
   genLift: () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', r = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => a[x % a.length]).join('');
     S.liftEdit = {user: 'liftaccess-' + r(4).toLowerCase(), password: r(24)}; render(); },
   cancelLift: () => { S.liftEdit = null; render(); },
+  rmPending: async el => { const v = await ask({title: 'Remove ' + mask(el.dataset.p) + ' before its hold starts?', body: 'The hold will not start, so the guest can keep loading lifts without passing the Safety Refresher. The reason goes in the audit log.', fields: [{name: 'reason', label: 'Reason', required: true}], ok: 'Remove', danger: true}); if (!v) return;
+    try { await api('/admin/pending/' + el.dataset.id + '/clear', {method: 'POST', body: {reason: v.reason}}); flash('Removed. Its hold will not start.'); show('settings'); } catch (e) { flash(e.message, true); } },
   askRm: el => { S.rm = String(el.dataset.id); render(); const i = document.querySelector('#rmF input'); if (i) i.focus(); },
   cancelRm: () => { S.rm = null; render(); },
   demoAdd: async () => { if (!(await ask({title: 'Add demo data?', body: '210 demo events from Dec 2025 to Apr 2026, with their Quick Sandbag rows and refresher attempts. Every row is flagged as demo and can be removed in one go.', ok: 'Add demo data'}))) return;
@@ -621,7 +643,7 @@ document.addEventListener('submit', async e => {
     try { await api('/admin/lift', {method: 'PUT', body: {user: v.user, password: v.password}}); S.liftEdit = null; S.lift = await api('/admin/lift'); flash('Saved. The old API user and password no longer work.'); }
     catch (err) { flash(err.message, true); }
   } else if (f.id === 'rmF') {
-    try { await api('/admin/sandbag/' + S.rm + '/clear', {method: 'POST', body: {reason: v.reason}}); S.rm = null; flash('Removed from the list. Lift Access drops it at its next read.'); show('list'); }
+    try { const pend = S.rm[0] === 'p'; await api((pend ? '/admin/pending/' : '/admin/sandbag/') + S.rm.slice(1) + '/clear', {method: 'POST', body: {reason: v.reason}}); S.rm = null; flash(pend ? 'Removed. Its hold will not start.' : 'Removed from the list. Lift Access drops it at its next read.'); show(S.page); }
     catch (err) { flash(err.message, true); }
   } else if (f.id === 'evf') { S.f = Object.fromEntries(Object.entries(v).filter(([, x]) => x)); show('events'); }
   else if (f.id === 'qf') {

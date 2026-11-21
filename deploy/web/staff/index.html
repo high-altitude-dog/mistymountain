@@ -1152,7 +1152,8 @@ inc: () => `<section class="pad">${stepHead(5, 'Quiz with incentive')}<h2>Offer 
   <button class="btn go" data-act="goto" data-v="notes">Leaflet handed over</button></section>`,
 
 qs: () => S.ev.guest && S.ev.guest.cred ? `<section class="pad">${stepHead(5, 'Safety Refresher')}<h2>Read this to the guest</h2>
-  <p class="script">“Please take a quick Safety Refresher as soon as you can, and before you load a lift on your next ski or ride day. It takes about 15 minutes if you pass first time.”</p>
+  <p class="script">“Your lift pass keeps working for the rest of today, so you can finish your day and meet your group. From tomorrow it won't load a lift until you pass a short Safety Refresher. You can take it now or any time; it takes about 15 minutes.”</p>
+  <p class="note">The hold starts at 00:00 tomorrow (Pacific time). If the guest passes before then, it never starts.</p>
   <div class="leaflet"><div class="qr">QR code<br>on leaflet</div><div><strong>Hand over a Safety Refresher leaflet</strong><p class="note">The guest opens the link and types their own pass number. No contact details are taken.</p></div></div>
   <button class="btn go" data-act="goto" data-v="notes">Leaflet handed over</button></section>`
   : `<section class="pad">${stepHead(5, 'Safety Refresher')}<h2>An Exam with Sandbag needs a pass number</h2>

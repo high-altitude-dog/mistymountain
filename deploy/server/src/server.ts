@@ -161,10 +161,36 @@ async function migrate() {
   await q("DELETE FROM settings WHERE key='lift_key'");
   if (!(await getSetting('zones'))) { await setSetting('zones', ZONE_SEED); console.log('Seeded zones'); }
 }
+// 1.10: a Quick Sandbag hold starts at 00:00 America/Vancouver on the calendar day after the event (DST-safe in SQL).
+const HOLD_FROM_SQL = (ts: string) => `((date_trunc('day', (${ts}) AT TIME ZONE 'America/Vancouver') + interval '1 day') AT TIME ZONE 'America/Vancouver')`;
+// Move every pending pass whose hold has started onto the Quick Sandbag list (the only table Lift Access reads).
+let promoting: Promise<void> | null = null;
+async function promotePending(): Promise<void> {
+  if (promoting) return promoting;
+  promoting = (async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query('SELECT * FROM sandbag_pending WHERE closed_at IS NULL AND hold_from <= now() ORDER BY hold_from FOR UPDATE SKIP LOCKED');
+      for (const p of rows) {
+        const ins = await client.query(`INSERT INTO sandbag(pass_number,first_ref,listed_at,hold_from,demo) VALUES($1,$2,$3,$4,$5)
+          ON CONFLICT (pass_number) WHERE cleared_at IS NULL DO NOTHING RETURNING id`, [p.pass_number, p.first_ref, p.added_at, p.hold_from, p.demo]);
+        let sid = ins.rows[0]?.id, how = 'moved to list';
+        if (!sid) { sid = (await client.query('SELECT id FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [p.pass_number])).rows[0]?.id; how = 'already on list'; }
+        await client.query("UPDATE sandbag_pending SET closed_at=now(), closed_how=$2, closed_by='system', sandbag_id=$3 WHERE id=$1", [p.id, how, sid]);
+        await client.query('UPDATE attempts SET sandbag_id=$2 WHERE pending_id=$1 AND sandbag_id IS NULL', [p.id, sid]);
+      }
+      await client.query('COMMIT');
+      if (rows.length) await audit('system', 'holds started', { passes: rows.length });
+    } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); promoting = null; }
+  })();
+  return promoting;
+}
 async function retention() {
   const r1 = await q(`DELETE FROM events WHERE started_at < now() - interval '${RETENTION}'`);
   const r2 = await q(`DELETE FROM attempts WHERE finished_at < now() - interval '${RETENTION}'`);
   const r3 = await q(`DELETE FROM sandbag WHERE cleared_at IS NOT NULL AND cleared_at < now() - interval '${RETENTION}'`);
+  await q(`DELETE FROM sandbag_pending WHERE closed_at IS NOT NULL AND closed_at < now() - interval '${RETENTION}'`);
   const r4 = await q(`DELETE FROM audit WHERE at < now() - interval '${RETENTION}'`);
   const n = (r1.rowCount || 0) + (r2.rowCount || 0) + (r3.rowCount || 0) + (r4.rowCount || 0);
   if (n) await audit('system', 'retention', { events: r1.rowCount, attempts: r2.rowCount, sandbag: r3.rowCount, audit: r4.rowCount });
@@ -242,9 +268,14 @@ async function saveEvent(e: InEvent, staff: string) {
       [e.ref, str(e.short, 8), e.mountain === 'W' ? 'W' : 'B', staff, new Date(e.start), !!e.later, (e.obs || []).map(o => str(o, 200)).slice(0, 10),
        e.observed ? JSON.stringify(e.observed) : null, e.logged ? JSON.stringify(e.logged) : null, e.guest ? JSON.stringify(e.guest) : null, cred,
        e.sev == null ? null : Math.max(0, Math.min(100, Math.round(e.sev))), e.out, str(e.notes, 4000)]);
-    if (r.rowCount && e.out === 'qs' && cred)
-      await client.query('INSERT INTO sandbag(pass_number,first_ref) VALUES($1,$2) ON CONFLICT (pass_number) WHERE cleared_at IS NULL DO NOTHING', [cred, e.ref]);
+    // 1.10: the hold starts at 00:00 the day after the event. A pass already held, or already waiting, keeps its earlier start.
+    if (r.rowCount && e.out === 'qs' && cred) {
+      const held = await client.query('SELECT 1 FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [cred]);
+      if (!held.rowCount) await client.query(`INSERT INTO sandbag_pending(pass_number,first_ref,event_at,hold_from,added_by) VALUES($1,$2,$3,${HOLD_FROM_SQL('$3::timestamptz')},$4)
+        ON CONFLICT (pass_number) WHERE closed_at IS NULL DO NOTHING`, [cred, e.ref, new Date(e.start), staff]);
+    }
     await client.query('COMMIT');
+    if (r.rowCount && e.out === 'qs') promotePending().catch(err => app.log.error(err)); // an event entered late may already be due
     return r.rowCount ? 'saved' : 'already saved';
   } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
 }
@@ -280,7 +311,8 @@ app.get('/api/events/history', async (req) => {
   const { rows } = await q(`SELECT ref, short_code short, started_at start, observations obs, severity sev, outcome out, staff_code staff, observed, mountain
     FROM events WHERE pass_number=$1 ORDER BY started_at DESC LIMIT 50`, [pass]);
   const { rows: [sb] } = await q('SELECT listed_at FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [pass]);
-  return { events: rows, listedSince: sb ? sb.listed_at : null };
+  const { rows: [pd] } = sb ? { rows: [] as any[] } : await q('SELECT hold_from FROM sandbag_pending WHERE pass_number=$1 AND closed_at IS NULL', [pass]);
+  return { events: rows, listedSince: sb ? sb.listed_at : null, holdFrom: pd ? pd.hold_from : null };
 });
 
 // ---------- Lift Access (read-only, HTTP Basic authentication) ----------
@@ -297,11 +329,12 @@ app.get('/api/lift/sandbag', async (req, reply) => {
     throw new HttpError(401, 'Wrong API user or password');
   }
   if (Date.now() - lastReadWrite > 30_000) { lastReadWrite = Date.now(); await setSetting('lift_last_read', new Date()); }
-  const { rows } = await q('SELECT pass_number, listed_at FROM sandbag WHERE cleared_at IS NULL AND NOT demo AND pass_number NOT LIKE \'999%\' ORDER BY listed_at');
+  await promotePending().catch(err => app.log.error(err)); // holds that started at 00:00 appear on the first read after
+  const { rows } = await q('SELECT pass_number, listed_at, hold_from FROM sandbag WHERE cleared_at IS NULL AND NOT demo AND pass_number NOT LIKE \'999%\' AND hold_from <= now() ORDER BY listed_at');
   reply.header('cache-control', 'no-store');
   if ((req.query as any).format === 'csv') {
     reply.type('text/csv; charset=utf-8');
-    return 'pass_number,listed_at\n' + rows.map(r => `${r.pass_number},${r.listed_at.toISOString()}`).join('\n') + '\n';
+    return 'pass_number,listed_at,hold_from\n' + rows.map(r => `${r.pass_number},${r.listed_at.toISOString()},${r.hold_from.toISOString()}`).join('\n') + '\n';
   }
   return { generated: new Date().toISOString(), count: rows.length, passes: rows };
 });
@@ -311,8 +344,11 @@ app.post('/api/refresher/check', async (req) => {
   limit(req);
   const pass = digits((req.body as any)?.pass);
   if (pass.length < 6) throw new HttpError(400, 'Pass number too short');
+  await promotePending().catch(() => {});
   const { rows: [sb] } = await q('SELECT listed_at FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [pass]);
-  return { listed: !!sb };
+  if (sb) return { listed: true, held: true };
+  const { rows: [pd] } = await q('SELECT hold_from FROM sandbag_pending WHERE pass_number=$1 AND closed_at IS NULL', [pass]);
+  return pd ? { listed: true, held: false, holdFrom: pd.hold_from } : { listed: false };
 });
 app.get('/api/refresher/questions', async (_req, reply) => {
   reply.header('cache-control', 'no-store');
@@ -336,18 +372,21 @@ app.post('/api/refresher/attempt', async (req) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows: [sb] } = await client.query('SELECT * FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL FOR UPDATE', [pass]);
-    if (!sb) { await client.query('ROLLBACK'); return { recorded: false, score, total: TEST_LEN, passed, listed: false }; }
-    const { rows: [att] } = await client.query('INSERT INTO attempts(pass_number,sandbag_id,started_at,language,score,total,passed,answers) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
-      [pass, sb.id, started, lang, score, TEST_LEN, passed, JSON.stringify(marked)]);
+    // 1.10: the pass is either held (sandbag) or waiting for its hold to start (sandbag_pending); the exam works for both.
+    const { rows: [sb] } = await client.query('SELECT * FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL AND hold_from <= now() FOR UPDATE', [pass]);
+    const { rows: [pd] } = sb ? { rows: [] as any[] } : await client.query('SELECT * FROM sandbag_pending WHERE pass_number=$1 AND closed_at IS NULL FOR UPDATE', [pass]);
+    if (!sb && !pd) { await client.query('ROLLBACK'); return { recorded: false, score, total: TEST_LEN, passed, listed: false }; }
+    const { rows: [att] } = await client.query('INSERT INTO attempts(pass_number,sandbag_id,pending_id,held,started_at,language,score,total,passed,answers) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',
+      [pass, sb ? sb.id : null, pd ? pd.id : null, !!sb, started, lang, score, TEST_LEN, passed, JSON.stringify(marked)]);
     let history: any = null;
     if (passed) {
-      await client.query("UPDATE sandbag SET cleared_at=now(), cleared_how='passed' WHERE id=$1", [sb.id]);
-      const { rows: at } = await client.query('SELECT started_at, finished_at, score FROM attempts WHERE sandbag_id=$1 ORDER BY started_at', [sb.id]);
-      history = { listedAt: sb.listed_at, firstStartedAt: at[0].started_at, passedAt: new Date(), attempts: at };
+      if (sb) await client.query("UPDATE sandbag SET cleared_at=now(), cleared_how='passed' WHERE id=$1", [sb.id]);
+      else await client.query("UPDATE sandbag_pending SET closed_at=now(), closed_how='passed' WHERE id=$1", [pd.id]);
+      const { rows: at } = await client.query(sb ? 'SELECT started_at, finished_at, score FROM attempts WHERE sandbag_id=$1 ORDER BY started_at' : 'SELECT started_at, finished_at, score FROM attempts WHERE pending_id=$1 ORDER BY started_at', [sb ? sb.id : pd.id]);
+      history = { listedAt: (sb || pd).listed_at || pd.added_at, firstStartedAt: at[0].started_at, passedAt: new Date(), attempts: at };
     }
     await client.query('COMMIT');
-    return { recorded: true, attemptId: att.id, score, total: TEST_LEN, passed, listed: !passed, history };
+    return { recorded: true, attemptId: att.id, score, total: TEST_LEN, passed, listed: !passed, held: !!sb, holdFrom: pd ? pd.hold_from : null, history };
   } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
 });
 
@@ -369,6 +408,7 @@ app.get('/api/admin/summary', async (req) => {
   need(req, 'admin');
   const m = mtnWhere((req.query as any).mountain);
   const today = `started_at >= date_trunc('day', now() AT TIME ZONE 'America/Vancouver') AT TIME ZONE 'America/Vancouver'`;
+  const pend = await q('SELECT count(*)::int n FROM sandbag_pending WHERE closed_at IS NULL');
   const [t, w, out, list, tests, staff, last] = await Promise.all([
     q(`SELECT count(*)::int n FROM events WHERE ${m} AND ${today}`),
     q(`SELECT count(*)::int n FROM events WHERE ${m} AND started_at > now() - interval '7 days'`),
@@ -380,7 +420,7 @@ app.get('/api/admin/summary', async (req) => {
   ]);
   const days = await q(`SELECT to_char(d, 'YYYY-MM-DD') AS "day", (SELECT count(*)::int FROM events WHERE ${m} AND (started_at AT TIME ZONE 'America/Vancouver')::date = d) n
     FROM generate_series((now() AT TIME ZONE 'America/Vancouver')::date - 13, (now() AT TIME ZONE 'America/Vancouver')::date, interval '1 day') d`);
-  return { today: t.rows[0].n, week: w.rows[0].n, outcomes30: Object.fromEntries(out.rows.map(r => [r.outcome, r.n])), onList: list.rows[0].n,
+  return { today: t.rows[0].n, week: w.rows[0].n, outcomes30: Object.fromEntries(out.rows.map(r => [r.outcome, r.n])), onList: list.rows[0].n, startTomorrow: pend.rows[0].n,
     tests30: tests.rows[0], activeStaff7: staff.rows[0].n, recent: last.rows, days: days.rows };
 });
 
@@ -411,8 +451,9 @@ app.get('/api/admin/export/:what', async (req, reply) => {
   const what = (req.params as any).what;
   let rows: any[];
   if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
-  else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, cleared_at, cleared_how, cleared_by, demo FROM sandbag ORDER BY listed_at')).rows;
-  else if (what === 'attempts.csv') rows = (await q('SELECT pass_number, started_at, finished_at, language, score, total, passed, demo FROM attempts ORDER BY finished_at')).rows;
+  else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, hold_from, cleared_at, cleared_how, cleared_by, demo FROM sandbag ORDER BY listed_at')).rows;
+  else if (what === 'pending.csv') rows = (await q('SELECT pass_number, first_ref, event_at, hold_from, added_at, added_by, closed_at, closed_how, closed_by, demo FROM sandbag_pending ORDER BY added_at')).rows;
+  else if (what === 'attempts.csv') rows = (await q("SELECT pass_number, started_at, finished_at, language, score, total, passed, CASE WHEN held IS NULL THEN '' WHEN held THEN 'while held' ELSE 'before the hold' END hold, demo FROM attempts ORDER BY finished_at")).rows;
   else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
   else if (what === 'questions.csv') rows = (await q("SELECT id, status, topic, src, content->'en'->>'q' question, content->'en'->'a'->>0 correct, content->'en'->>'e' why, author, updated_at FROM questions ORDER BY id")).rows;
   else throw new HttpError(404, 'Unknown export');
@@ -471,12 +512,21 @@ app.get('/api/admin/sandbag', async (req) => {
   const w = need(req);
   const open = (req.query as any).state !== 'cleared';
   if (!open && w.r !== 'admin') throw new HttpError(403, 'Admins only');
-  const { rows } = await q(`SELECT s.*, (SELECT count(*)::int FROM attempts a WHERE a.sandbag_id=s.id) attempts,
-      (SELECT max(score) FROM attempts a WHERE a.sandbag_id=s.id) best,
-      (SELECT count(*)::int FROM events e WHERE e.pass_number=s.pass_number) events,
-      e.staff_code, e.mountain, e.observations, e.short_code
-    FROM sandbag s LEFT JOIN events e ON e.ref=s.first_ref
-    WHERE ${open ? 's.cleared_at IS NULL' : 's.cleared_at IS NOT NULL'} ORDER BY ${open ? 's.listed_at DESC' : 's.cleared_at DESC'} LIMIT 1000`);
+  await promotePending().catch(() => {});
+  // 1.10: held passes (sandbag) and passes whose hold starts at 00:00 (sandbag_pending, kind 'pending'). Pending rows that
+  // moved to the list are not repeated; ones closed before their hold (passed or removed) show in the history.
+  const { rows } = await q(`SELECT * FROM (
+    SELECT 'held' kind, s.id, s.pass_number, s.first_ref, s.listed_at, s.hold_from, s.cleared_at, s.cleared_how, s.cleared_by, s.demo,
+      (SELECT count(*)::int FROM attempts a WHERE a.sandbag_id=s.id) attempts, (SELECT max(score) FROM attempts a WHERE a.sandbag_id=s.id) best,
+      (SELECT count(*)::int FROM events e WHERE e.pass_number=s.pass_number) events, e.staff_code, e.mountain, e.observations, e.short_code
+    FROM sandbag s LEFT JOIN events e ON e.ref=s.first_ref WHERE ${open ? 's.cleared_at IS NULL' : 's.cleared_at IS NOT NULL'}
+    UNION ALL
+    SELECT 'pending', p.id, p.pass_number, p.first_ref, p.added_at, p.hold_from, p.closed_at, p.closed_how, p.closed_by, p.demo,
+      (SELECT count(*)::int FROM attempts a WHERE a.pending_id=p.id), (SELECT max(score) FROM attempts a WHERE a.pending_id=p.id),
+      (SELECT count(*)::int FROM events e WHERE e.pass_number=p.pass_number), e.staff_code, e.mountain, e.observations, e.short_code
+    FROM sandbag_pending p LEFT JOIN events e ON e.ref=p.first_ref
+    WHERE ${open ? 'p.closed_at IS NULL' : "p.closed_at IS NOT NULL AND p.closed_how NOT IN ('moved to list','already on list')"}
+  ) x ORDER BY ${open ? 'listed_at DESC' : 'cleared_at DESC'} LIMIT 1000`);
   if (w.r !== 'admin') rows.forEach(r => { r.pass_number = '•••• ' + String(r.pass_number).slice(-4); r.first_ref = null; });
   return rows;
 });
@@ -484,10 +534,41 @@ app.post('/api/admin/sandbag', async (req) => {
   const w = need(req, 'admin');
   const pass = digits((req.body as any)?.pass);
   if (pass.length < 6) throw new HttpError(400, 'Pass number too short');
-  const r = await q('INSERT INTO sandbag(pass_number) VALUES($1) ON CONFLICT (pass_number) WHERE cleared_at IS NULL DO NOTHING', [pass]);
-  if (!r.rowCount) throw new HttpError(409, 'That pass is already on the list');
-  await audit(w.c, 'sandbag added by admin', { pass });
+  const b = (req.body as any) || {}, now = b.startNow === true, reason = str(b.reason, 300).trim();
+  if (now && reason.length < 3) throw new HttpError(400, 'Give a reason for starting the hold now');
+  const { rows: [held] } = await q('SELECT 1 FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [pass]);
+  if (held) throw new HttpError(409, 'That pass is already on the list');
+  if (now) {
+    // Start the hold now: the pass goes straight on the list; a waiting row for it is closed.
+    await q("UPDATE sandbag_pending SET closed_at=now(), closed_how='admin: hold started now', closed_by=$2 WHERE pass_number=$1 AND closed_at IS NULL", [pass, w.c]);
+    await q('INSERT INTO sandbag(pass_number) VALUES($1)', [pass]);
+    await audit(w.c, 'sandbag added by admin, hold started now', { pass, reason });
+    return { ok: true, held: true };
+  }
+  const r = await q(`INSERT INTO sandbag_pending(pass_number,event_at,hold_from,added_by) VALUES($1,now(),${HOLD_FROM_SQL('now()')},$2)
+    ON CONFLICT (pass_number) WHERE closed_at IS NULL DO NOTHING RETURNING hold_from`, [pass, w.c]);
+  if (!r.rowCount) throw new HttpError(409, 'That pass is already waiting for its hold to start');
+  await audit(w.c, 'sandbag added by admin, hold starts tomorrow', { pass, holdFrom: r.rows[0].hold_from });
+  return { ok: true, held: false, holdFrom: r.rows[0].hold_from };
+});
+// 1.10: remove a pass before its hold starts (it never reaches Lift Access), and the Settings view of the waiting table.
+app.post('/api/admin/pending/:id/clear', async (req) => {
+  const w = need(req, 'admin');
+  const reason = str((req.body as any)?.reason, 300).trim();
+  if (reason.length < 3) throw new HttpError(400, 'Give a reason');
+  const r = await q("UPDATE sandbag_pending SET closed_at=now(), closed_how=$2, closed_by=$3 WHERE id=$1 AND closed_at IS NULL RETURNING pass_number", [+(req.params as any).id, 'admin: ' + reason, w.c]);
+  if (!r.rowCount) throw new HttpError(404, 'Not waiting');
+  await audit(w.c, 'pending hold removed by admin', { pass: r.rows[0].pass_number, reason });
   return { ok: true };
+});
+app.get('/api/admin/pending', async (req) => {
+  need(req, 'admin');
+  await promotePending().catch(() => {});
+  const { rows } = await q(`SELECT p.id, p.pass_number, p.first_ref, p.event_at, p.hold_from, p.added_at, p.added_by, p.demo, p.closed_at, p.closed_how, p.closed_by,
+      e.short_code, e.mountain, (SELECT count(*)::int FROM attempts a WHERE a.pending_id=p.id) attempts
+    FROM sandbag_pending p LEFT JOIN events e ON e.ref=p.first_ref
+    WHERE p.closed_at IS NULL OR p.closed_at > now() - interval '30 days' ORDER BY p.closed_at IS NOT NULL, p.hold_from, p.closed_at DESC LIMIT 1000`);
+  return rows;
 });
 app.post('/api/admin/sandbag/:id/clear', async (req) => {
   const w = need(req, 'admin');
@@ -697,7 +778,7 @@ app.delete('/api/admin/demo', async (req) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const a = await client.query('DELETE FROM attempts WHERE demo'), s = await client.query('DELETE FROM sandbag WHERE demo'), e = await client.query('DELETE FROM events WHERE demo');
+    const a = await client.query('DELETE FROM attempts WHERE demo'); await client.query('DELETE FROM sandbag_pending WHERE demo'); const s = await client.query('DELETE FROM sandbag WHERE demo'), e = await client.query('DELETE FROM events WHERE demo');
     await client.query('COMMIT');
     const n = { events: e.rowCount, sandbag: s.rowCount, attempts: a.rowCount };
     await audit(w.c, 'demo data removed', n);
@@ -808,6 +889,8 @@ async function start() {
   }
   await retention();
   setInterval(() => retention().catch(e => app.log.error(e)), 6 * 3600e3);
+  await promotePending().catch(e => app.log.error(e));
+  setInterval(() => promotePending().catch(e => app.log.error(e)), 30_000); // 1.10: holds start at 00:00
   await app.listen({ port: PORT, host: '0.0.0.0' });
 }
 start().catch(err => { console.error(err); process.exit(1); });
