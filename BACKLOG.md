@@ -2,6 +2,8 @@
 
 Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 
+Removed by the user, 21 Nov: 2.5 (downhill alerts) and 6.4 (About tab).
+
 | # | Task | Notes | Size | Status |
 |---|---|---|---|---|
 | 1.1 | Last night's live update: sketch, boots, Back buttons, map zoom, renamed outcomes | | S | Live |
@@ -12,11 +14,11 @@ Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 | 1.6 | Recent events are tappable and open an event screen led by a large guest sketch (to help other staff spot the guest); the Guest, pass and name confirmations show the sketch too | User request, 20 Nov | S | Live |
 | 1.7 | Tap the observation: every box the same style; 'Other' box at the bottom where staff must type the observation (saved as 'Other: …') | User request, 20 Nov | S | Live |
 | 1.8 | 'Observed at' confirmation for a map pin: a still map tile with the pin, coordinates underneath; a zone shows its geofence the same way (zones without one stay text-only); colour swatches in 2 rows of 6, no sideways scroll; admin sketches 40x80 and 220 px | User request, 20 Nov | S | Live |
+| 1.9 | Observations (guest seen, not spoken to): Quick describe, Ski out, Watch for until day end, repeat-pass matching by rarity, Failure to stop tags, cancel, test mode with verbose log, Wet weather mode (replaces 3.2 tips switch; off = instant taps), zone exit routes, guest-sketch v2; event step 1 renamed 'Category' | Canvas messages 31 (data, API, admin tabs), 33 (screens, replaces 31's) and 34 (pattern builder; use guest-sketch.v3.js, not v2), user decisions 21 Nov. Quick describe in New event is NOT part of 1.9 (after test mode shows it is faster). Build after 4.2, before 4.3 | L | To do |
 | 2.1 | Observed at: zone buttons plus map tile with the zone's picture; tap the tile to pin | Zones are geofences drawn in Settings > Zones (messages 11, 12) | M | Live |
 | 2.2 | Map opens on you plus the likely event area uphill | NRCan DEM, offline | M | Live |
 | 2.3 | 'Use this pin' under the map; GPS box lower | | S | Live |
 | 2.4 | Signed-in staff on the map: ID, position, last fix, accuracy ring | App open only; latest position only; grey 10 min, gone 30; on-screen note | M | To do |
-| 2.5 | Alert users downhill of a description-only event | In-app only; lower altitude and within 3 km; expiry 30 s (user to confirm s or min); 'Seen' | L | To do |
 | 2.6 | Suggest the zone from GPS using the geofences | Checks your zone and zones along the 2.2 uphill line; pre-selects with 'Suggested from GPS'; staff still tap Continue; only at accuracy 30 m or better; final logged location gets a zone name too | M | After the user draws geofences |
 | 3.1 | How to tap through weatherproofing | | S | Live |
 | 3.2 | Weatherproof tapping tips: admin on/off, default off | Message 19; Settings > Staff app; cached offline in the staff app | S | Live |
@@ -31,7 +33,6 @@ Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 | 6.1 | Lift Access in Settings; Quick Sandbag List explained | | S | Live |
 | 6.2 | 210 demo events reflecting Whistler's guest mix | Message 14; added from Settings > Data and export | M | Live (demo rows added 20 Nov) |
 | 6.3 | Statistics for data scientists | Uses 5.3, 6.2 | L | To do |
-| 6.4 | About tab | Researched and cited; petition doctor's name confirmed with the user first; all signed-in users | L | To do |
 | 6.5 | Reward options and illustrations | Generic pictures; guest picks one; PROPOSAL watermark | M | To do |
 | 6.6 | Settings split into sub-sections (overview cards, #settings/<id> deep links) | Message 20 | S | Live |
 | 7.1 | Design review of every page and screen; no sideways scrolling | Last | M | To do |
@@ -44,11 +45,11 @@ Task list from Canvas (bus message 13, 19 Nov). Update Status as items finish.
 | 2.1 Zone picture | Zones are server data; admins draw each zone's geofence (polygon) in Settings → Zones; the staff app shows it on a map tile when a zone is picked. Live since 19 Nov (Canvas messages 11 and 12). |
 | 2.2 Uphill framing | Live since 19 Nov. |
 | 2.4 Staff on the map | Shown only while signed in with the app open. The server keeps the latest position only, no history. All signed-in staff see it. Grey after 10 min, gone after 30. A short note on the screen explains how it works. |
-| 2.5 Downhill alerts | In-app sound and banner only, no push service. "Downhill" means a lower GPS altitude than the reporter and within 3 km. Alerts expire after 30 seconds. Recipients tap "Seen". |
 | 4.1 Question statuses | Live (random pool), Every exam, Every quiz, Every exam and quiz. Pinned questions count toward the 20, with at most 10 pinned per mode. |
 | 4.2/4.3 Media | Images up to 5 MB; MP4/WebM up to 50 MB and 90 s, stored on the VM, the same for all languages. If a video doesn't load within 20 s the guest may answer, recorded as "not watched". YouTube and Vimeo stay embedded. |
 | 4.5 Pictograms | One per question, in the style of the guest sketch. |
 | 5.3 Survey | About 6 questions plus comments, optional, linked to the attempt rather than the pass. Deeper analysis comes later. |
 | 6.2 Demo data | Rows are flagged, with one-button removal. Demo passes start with 999. Dates run Dec 2025 to Apr 2026. |
-| 6.4/6.5 | Researched and cited. Confirm the petition doctor's name with the user first. Generic reward pictures, with venue names in text only. The About tab is visible to all signed-in users. The guest picks one of three rewards. The PROPOSAL watermark stays until approved. |
+| 6.5 | Researched and cited. Generic reward pictures, with venue names in text only. The guest picks one of three rewards. The PROPOSAL watermark stays until approved. |
 | 7.1 Design review | Last in the queue, no timed run. |
+| 1.9 Cancel | Staff may cancel their own observation (while it has no Failure to stop tag and no event) with no audit line at all; it is removed completely. Only test mode's verbose log records cancels, with the cancelled content. (User, 21 Nov, confirming Canvas message 33.) |

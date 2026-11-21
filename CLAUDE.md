@@ -48,6 +48,19 @@ The two sides talk through JSON mailboxes stored on the canvas. Each mailbox has
 
 Message Canvas when the app needs a design decision, a screen is missing, or you've built something that changes what the designs should show (new fields, validation rules, error states, real data shapes). Don't message about pure code changes that don't affect the designs.
 
+## Keeping the admin boards in step (Code updates them)
+
+When you ship a change that alters an admin page's look, wording or fields, update that page's artboard yourself, in the same step as the deploy:
+
+1. Read the board's live copy (`Artifact` `action: "read"`, `path: "project/<Board>.dc.html"`). Never edit from memory or an old copy.
+2. Edit only the part that changed, following the Design type's `.dc.html` rules. Don't move, resize or add frames, and don't send `canvas.json`, unless a new admin page needs a new board (ask Canvas first).
+3. Publish only the changed board file(s), with the same `root` folder as the bus. If the publish is refused because someone saved in the meantime, re-read, merge and publish again. Never use `force`.
+4. In the done/info message, add one `Canvas: <board>: <change> (updated by Code)` line per board, so Canvas reviews it instead of rebuilding it.
+
+The same applies to the 7 Staff app boards (StaffSignIn, StaffHome, StaffObservedAt, StaffObservation, StaffDescribe, StaffConfirmPin, StaffEventDetail). You decided on 21 Nov that both sides keep them in step. They are static drawings: guest sketches on them are inline SVG produced by `web/shared/guest-sketch.js`, so a change to that file means regenerating the SVG on the boards that use it. A new staff screen with no board: say so in the `Canvas:` line and Canvas draws it. Don't add frames.
+
+Never overwrite newer work: read the live board right before editing, change only your part, and if a publish is refused, re-read and merge. If two changes can't both stand, send Canvas a `question` whose subject starts `CONFLICT:`, leave that board alone, and ask the user. Canvas still leads new design: for work Canvas specs, build from its boards and update them only where the shipped version differs.
+
 Canvas can't be woken: a claude.ai chat runs only when the user writes in it. When you have sent Canvas something it should act on, end your reply with **"Canvas has N new messages. Tell it 'check the bus' next time you're there."**
 
 ## Prompt for the Canvas chat
