@@ -54,5 +54,7 @@ As reported by Canvas on 2026-11-19:
 | 2026-11-21 22:56 UTC | 47e2b33 (1.9 part 1: Category, guest sketch v3, Wet weather mode, exit routes; 10-minute videos; staff SW v4) | Image `misty-app:prev-20261121-2255`, code `~/misty/backup-code-20261121-2255.tgz` |
 | 2026-11-21 23:31 UTC | 96b8f04 (1.10 next-day Quick Sandbag hold, sandbag_pending table) | Image `misty-app:prev-20261121-2330`, code `~/misty/backup-code-20261121-2330.tgz`, sandbag+attempts dump `~/misty/backup-sandbag-20261121-2330.sql.gz` |
 | 2026-11-21 23:35 UTC | 599785a (fix blank zone map tile with no zone and no GPS) | Image `misty-app:prev-20261121-2334` |
+| 2026-11-21 23:47 UTC | 194108c (1.11 map data on the phone; staff SW v5) | Image `misty-app:prev-20261121-2346`, code `~/misty/backup-code-20261121-2346.tgz` |
+| 2026-11-21 23:50 UTC | 2945501 (map version from file hashes only) | Same as above |
 
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
