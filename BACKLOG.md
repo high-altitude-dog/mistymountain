@@ -23,7 +23,7 @@ Removed by the user, 21 Nov: 2.5 (downhill alerts) and 6.4 (About tab).
 | 3.1 | How to tap through weatherproofing | | S | Live |
 | 3.2 | Weatherproof tapping tips: admin on/off, default off | Message 19; Settings > Staff app; cached offline in the staff app | S | Live |
 | 4.1 | Statuses: Live, Every exam, Every quiz, Every exam and quiz | Pinned count toward the 20; max 10 pinned per mode | M | Live |
-| 4.2 | Upload picture or video per question | Images 5 MB; video 50 MB, 90 s; on the VM | M | To do |
+| 4.2 | Upload picture or video per question | Images 5 MB; video 50 MB, 90 s; on the VM. Chunked 8 MB upload (Apache caps bodies at 13 MB); one picture or video per question, replacing a YouTube/Vimeo embed | M | Live (21 Nov) |
 | 4.3 | Video watched in full once before answering | 20 s load timeout lets the guest answer, recorded 'not watched' | M | To do |
 | 4.4 | Question 51, YouTube Short | | S | Live |
 | 4.5 | Pictogram per question without video | One each, guest-sketch style (~49) | L | To do |

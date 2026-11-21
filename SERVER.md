@@ -46,5 +46,6 @@ As reported by Canvas on 2026-11-19:
 | 2026-11-20 06:15 UTC | b551031 (1.7 uniform observation boxes + typed Other) | Image `misty-app:prev-20261120-0615` |
 | 2026-11-20 06:18 UTC | 31beef1 (1.8 pin map tile on Observed-at confirmation) | Image `misty-app:prev-20261120-0617` |
 | 2026-11-20 06:22 UTC | 66d1f6b (zone map tile on confirmation, 2x6 swatches, larger admin sketches) | Image `misty-app:prev-20261120-0621` |
+| 2026-11-21 22:25 UTC | 2a8a4ef (4.2 picture or video per question; files in misty-audio volume under media/) | Image `misty-app:prev-20261121-2224`, code `~/misty/backup-code-20261121-2224.tgz` |
 
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
