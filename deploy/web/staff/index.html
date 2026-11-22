@@ -127,9 +127,13 @@ textarea{min-height:140px;resize:vertical}
 .outs .tile em{font:italic 500 14px/1.25 Barlow,sans-serif;opacity:.85}
 .outs .match{outline:3px solid var(--go);outline-offset:2px}
 .mtag{position:absolute;top:4px;right:6px;font:700 11px/1.3 'Barlow Condensed',sans-serif;letter-spacing:.04em;background:var(--go);color:#111;padding:0 5px;border-radius:4px}
-.fbt{display:flex;flex-direction:column;gap:4px;min-height:0}.fbt .tile{flex:1}
 .outs .tile.bfb{border-left-width:2.5px;padding-left:22px;background-image:linear-gradient(#2e9b4f,#f2a900);background-size:10px 100%;background-repeat:no-repeat}
-.qi{display:flex;align-items:center;gap:10px;min-height:48px;border:2px solid var(--ink);border-radius:10px;padding:0 10px;font:600 17px/1.1 'Barlow Condensed',sans-serif;cursor:pointer}.qi input{width:26px;height:26px;flex:none;margin:0;accent-color:#0d0f12}.qin{font-size:13px;color:var(--mute);padding-left:4px}
+/* hotfix 22 Nov: Feedback is ONE tile (one border); its select button and the checkbox row sit inside it with no inner box */
+.outs .tile.fbt{padding:0 0 0 10px;align-items:stretch;justify-content:stretch;gap:0;cursor:default}
+.fbsel{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:10px 12px 2px;cursor:pointer;min-height:0}
+.fbsel small{display:block;font:500 15px Barlow,sans-serif;opacity:.75}
+.qi{display:flex;align-items:center;gap:10px;min-height:48px;padding:2px 12px 8px;font:600 17px/1.1 'Barlow Condensed',sans-serif;cursor:pointer}.qi input{width:28px;height:28px;flex:none;margin:0;accent-color:#0d0f12}.fbt.on .qi input{accent-color:#fff}
+.qin{display:block;font:500 13px Barlow,sans-serif;opacity:.75}
 .b2{border-left-color:#f07c1b!important}.b3{border-left-color:var(--red)!important}
 .toggle{display:flex;flex-direction:row;align-items:center;gap:10px;font:500 16px Barlow,sans-serif}.toggle input{width:26px;height:26px}
 /* watermark */
@@ -1924,8 +1928,8 @@ function outTiles() {
   const v = S.ev.sev, mk = v == null ? null : bandOf(v).k, tag = '<span class="mtag">MATCHES SEVERITY</span>';
   const cal = o => S.showCal ? `<em>${esc(o.cal)}</em>` : '';
   return OUT.map((o, i) => { const cls = `tile ${o.k === 'fb' ? 'bfb' : 'b' + (i + 1)}${S.ev.out === o.k ? ' on' : ''}${mk === o.k ? ' match' : ''}`;
-    const tile = `<button class="${cls}" data-act="out" data-i="${i}" aria-pressed="${S.ev.out === o.k}">${mk === o.k ? tag : ''}${esc(o.name)}<small>${o.lo}–${o.hi}</small>${cal(o)}</button>`;
-    return o.k !== 'fb' ? tile : `<div class="fbt">${tile}<label class="qi"><input type="checkbox" id="qiBox"${S.ev.qi ? ' checked' : ''}> with quiz / incentive</label><small class="qin">Requires leaflet</small></div>`; }).join('');
+    if (o.k === 'fb') return `<div class="${cls} fbt">${mk === o.k ? tag : ''}<button class="fbsel" data-act="out" data-i="${i}" aria-pressed="${S.ev.out === o.k}">${esc(o.name)}<small>${o.lo}–${o.hi}</small>${cal(o)}</button><label class="qi"><input type="checkbox" id="qiBox"${S.ev.qi ? ' checked' : ''}><span>with quiz / incentive<small class="qin">Requires leaflet</small></span></label></div>`;
+    return `<button class="${cls}" data-act="out" data-i="${i}" aria-pressed="${S.ev.out === o.k}">${mk === o.k ? tag : ''}${esc(o.name)}<small>${o.lo}–${o.hi}</small>${cal(o)}</button>`; }).join('');
 }
 const SEVL = {last: 0, t: null};
 function sevAnnounce() {

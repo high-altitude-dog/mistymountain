@@ -142,6 +142,14 @@ try {
   // qi box
   await T(`T.S.ev.sev=70;T.S.ev.out='qs';T.S.ev.qi=false;T.render()`); await ev(`document.getElementById('qiBox').click()`); await sleep(100);
   ck('6 qiBox selects Feedback', await T(`return T.S.ev.out==='fb'&&T.S.ev.qi===true`)); await sleep(50);
+  // hotfix 22 Nov: Feedback is one tile
+  for (const wv of [false, true]) { await ev(`localStorage.setItem('misty.wetMine', '${wv}')`); for (const w of [360, 390]) { await vp(w); await T(`T.S.ev.sev=30;T.S.ev.out=null;T.S.ev.qi=false;T.render()`); await sleep(80);
+    const r = await ev(`const o=document.getElementById('outs'),k=[...o.children],f=k[0];return {n:k.length,allTile:k.every(x=>x.classList.contains('tile')),fb:f.classList.contains('fbt'),inner:[...f.querySelectorAll('*')].filter(x=>{const s=getComputedStyle(x);return parseFloat(s.borderTopWidth)>0&&x.tagName!=='INPUT'}).length,hasBox:!!f.querySelector('#qiBox')}`);
+    ck(`6 Feedback one tile at ${w} wet ${wv}`, r.n === 3 && r.allTile && r.fb && r.inner === 0 && r.hasBox, JSON.stringify(r)); } }
+  await ev(`localStorage.setItem('misty.wetMine', 'false')`); await vp(375); await T(`T.S.ev.sev=30;T.S.ev.out='qs';T.S.ev.qi=false;T.render()`); await tap('#outs .fbsel');
+  ck('6 tapping the Feedback tile selects Feedback (qi unchanged)', await T(`return T.S.ev.out==='fb'&&T.S.ev.qi===false`));
+  await T(`T.S.ev.qi=true;T.render()`); await tap('#outs .tile.b2'); ck('6 choosing Exam unticks quiz', await T(`return T.S.ev.out==='qs'&&T.S.ev.qi===false`));
+  await T(`T.S.ev.sev=30;T.S.ev.out='fb';T.S.ev.qi=true;T.render()`); // back to Feedback + quiz for the flow checks below
   await tap('[data-act=sevDone]'); ck('6 Continue -> confirm', await T(`return T.S.screen`) === 'confirm'); await tap('[data-act=cnext]'); ck('6 feedback+quiz -> inc', await T(`return T.S.screen`) === 'inc', await T(`return T.S.screen`));
   await T(`T.S.ev.sev=20;T.S.ev.out='fb';T.S.ev.qi=false;T.go('sev')`); await tap('[data-act=sevDone]'); await tap('[data-act=cnext]'); ck('6 feedback no quiz -> notes', await T(`return T.S.screen`) === 'notes', await T(`return T.S.screen`));
   // wet sizes
