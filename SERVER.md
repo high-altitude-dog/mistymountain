@@ -58,5 +58,6 @@ As reported by Canvas on 2026-11-19:
 | 2026-11-21 23:50 UTC | 2945501 (map version from file hashes only) | Same as above |
 | 2026-11-22 03:10 UTC | cda0409 (1.12 install helper staff + admin; staff loads leaflet.js, SW v7) | Image `misty-app:prev-20261122-0309`, code `~/misty/backup-code-20261122-0309.tgz` |
 | 2026-11-22 03:54 UTC | 3828dee (1.9 part 2 observations: staff screens, admin tab, API; staff SW v8) | Image `misty-app:prev-20261122-0353`, code `~/misty/backup-code-20261122-0353.tgz` |
+| 2026-11-22 04:10 UTC | f784b18 (1.9 part 3: test mode, tap log, repeat sightings; staff SW v9) | Image `misty-app:prev-20261122-0409` |
 
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
