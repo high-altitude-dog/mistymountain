@@ -1,8 +1,8 @@
 // Misty staff app service worker: the app shell works offline; map data is kept once downloaded.
 // 1.11: map data (packs, tile index, elevation grid) lives in versioned 'misty-map-*' caches written and verified by the
 // page. This worker never deletes them, so app and worker updates keep the map. Map files are served cache-first.
-const SHELL = 'misty-shell-v8';
-const CORE = ['./', 'index.html', 'leaflet.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'misty-uphill.js', '../shared/guest-sketch.js', '../shared/install-help.js'];
+const SHELL = 'misty-shell-v9';
+const CORE = ['./', 'index.html', 'leaflet.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'misty-uphill.js', '../shared/guest-sketch.js', '../shared/install-help.js', '../shared/obs-match.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('misty-shell') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));

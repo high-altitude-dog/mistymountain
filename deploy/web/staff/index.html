@@ -885,11 +885,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .leaflet-container{font:500 13px Barlow,sans-serif}
 .uphill-lbl{position:absolute;transform:translate(-50%,-130%);white-space:nowrap;font:600 12px/1.2 system-ui,sans-serif;color:#7a2e00;background:rgba(255,255,255,.85);border:1px solid #ff5f00;border-radius:6px;padding:2px 6px;pointer-events:none}
 .pinmark{width:26px;height:26px;margin:-26px 0 0 -13px;background:var(--go);border:3px solid #111;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.testbar{position:sticky;top:0;z-index:2000;background:repeating-linear-gradient(-45deg,#f2a900 0 16px,#111 16px 32px);padding:3px 0;border-bottom:2px solid #111;text-align:center}
+.testbar b{display:inline-block;background:#f2a900;color:#111;padding:0 18px;border-radius:4px;font:800 18px/1.25 'Barlow Condensed',sans-serif;letter-spacing:.12em}
+.toast.seen{flex-wrap:wrap;align-items:center;padding:10px}.toast.seen .gt{background:#fff;border-radius:6px;padding:2px;line-height:0}.toast.seen .sq{flex:1;display:flex;flex-direction:column;gap:2px}.toast.seen .sq small{font:500 16px 'Barlow Condensed',sans-serif;opacity:.85}
+.toast.seen .sb{display:flex;gap:10px;width:100%}.toast.seen .sb button{flex:1}
+.tlog{width:100%;border-collapse:collapse;font:500 12px/1.3 ui-monospace,monospace}.tlog td,.tlog th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top;word-break:break-word}
 </style>
 <script src="leaflet.js"></script>
 </head>
 <body>
 <div class="shell">
+  <div class="testbar" id="testbar" role="status" hidden><b>TEST</b></div>
   <header class="bar" id="bar"><b>Misty</b><span class="sp"></span></header>
   <main id="app"></main>
   <p class="foot">Prototype with sample data only. In this preview the camera, NFC, GPS and microphone are simulated; they work in the hosted app.</p>
@@ -897,6 +903,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <script src="misty-uphill.js"></script>
 <script src="../shared/guest-sketch.js"></script>
 <script src="../shared/install-help.js"></script>
+<script src="../shared/obs-match.js"></script>
 <script>
 {
 const app = document.getElementById('app'), bar = document.getElementById('bar');
@@ -987,13 +994,13 @@ S.obsq = load('misty.obs', []).filter(o => !o.synced || Date.now() - new Date(o.
 const saveObsq = () => save('misty.obs', S.obsq);
 const obsUnsynced = () => S.obsq.filter(o => !o.synced);
 const queuedN = () => unsynced().length + obsUnsynced().length;
-const OBS_WIRE = ['ref', 'mountain', 'seenAt', 'categories', 'observed', 'desc', 'reportedBy', 'notes', 'logged', 'priority', 'exit', 'groupId', 'map'];
+const OBS_WIRE = ['ref', 'mountain', 'seenAt', 'categories', 'observed', 'desc', 'reportedBy', 'notes', 'logged', 'priority', 'exit', 'groupId', 'map', 'test'];
 const obsWire = o => Object.fromEntries(OBS_WIRE.filter(k => o[k] !== undefined && o[k] !== '' && o[k] !== null).map(k => [k, o[k]]));
 const SESS = {type: 'Skier', pat: {}, lastZone: load('misty.lastZone', null)}; // this session only (type and pattern refinements)
-S.watch = {list: null, mtn: null, at: 0, busy: false, offline: false, json: '', min: 0};
+S.watch = {list: null, mtn: null, test: false, at: 0, busy: false, offline: false, json: '', min: 0};
 const idle = () => !live.size && !down;
 function mergeWatch(o) {
-  const w = S.watch; if (!w.list || w.mtn !== o.mountain || w.list.some(x => x.ref === o.ref)) return;
+  const w = S.watch; if (!w.list || w.mtn !== o.mountain || !!w.test !== !!o.test || w.list.some(x => x.ref === o.ref)) return;
   w.list.unshift(Object.assign({passes: [], fts: [], staff: o.staff}, o));
 }
 async function syncObs(list) {
@@ -1005,7 +1012,7 @@ async function syncObs(list) {
   r.errors.forEach(x => { const o = S.obsq.find(y => y.ref === x.ref); if (o) o.syncError = x.error; });
   saveObsq();
 }
-const wire = e => ({ref: e.ref, short: e.short, mountain: e.mountain, start: e.start, later: e.later, obs: e.obs, observed: e.observed, logged: e.logged, guest: e.guest, sev: e.sev, out: e.out, notes: e.notes, observation_ref: e.observation_ref, map: e.map});
+const wire = e => ({ref: e.ref, short: e.short, mountain: e.mountain, start: e.start, later: e.later, obs: e.obs, observed: e.observed, logged: e.logged, guest: e.guest, sev: e.sev, out: e.out, notes: e.notes, observation_ref: e.observation_ref, map: e.map, test: e.test});
 // Removing an observation that may have reached the server: always DELETE (404 = gone). A failed DELETE is kept in 'misty.obsDel' and retried by sync().
 const obsDelList = () => load('misty.obsDel', []);
 async function delObs(ref) { // returns an Error only when the server refuses (409); anything else counts as removed
@@ -1027,9 +1034,10 @@ async function flushObsDel() {
 let syncing = false, syncAgain = false;
 async function sync() {
   if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
+  flushTestLog();
   if (syncing) { syncAgain = true; return; }
-  const todo = unsynced().filter(e => !e.syncError && e.ref.slice(0, 4) === S.staff.code), audio = S.events.filter(e => e.synced && e.audio === 'local'), todoO = obsUnsynced().filter(o => !o.syncError && o.ref.split('-')[1] === S.staff.code), tombs = obsDelList().some(r => r.split('-')[1] === S.staff.code);
-  if (!todo.length && !audio.length && !todoO.length && !tombs) return;
+  const todo = unsynced().filter(e => !e.syncError && e.ref.slice(0, 4) === S.staff.code), audio = S.events.filter(e => e.synced && e.audio === 'local'), todoO = obsUnsynced().filter(o => !o.syncError && o.ref.split('-')[1] === S.staff.code), tombs = obsDelList().some(r => r.split('-')[1] === S.staff.code), passes = passesWaiting();
+  if (!todo.length && !audio.length && !todoO.length && !tombs && !passes) return;
   syncing = true;
   let already = null, obsErr = '', sentObs = false;
   try {
@@ -1037,6 +1045,7 @@ async function sync() {
     if (todoO.length) { // observations first: an event may point at one of them
       try { await syncObs(todoO); sentObs = true; } catch (e) { if (e.offline || e.status === 401) throw e; obsErr = e.message; }
     }
+    if (passes) { try { if (await flushPasses()) sentObs = true; } catch (e) { if (e.offline || e.status === 401) throw e; } } // repeat sightings, after the observations they point at
     if (todo.length) {
       const r = await api('/events', {method: 'POST', body: {events: todo.map(wire)}});
       r.saved.forEach(ref => { const e = S.events.find(x => x.ref === ref); if (e) e.synced = new Date().toISOString(); });
@@ -1062,17 +1071,103 @@ async function sync() {
   }
 }
 if (HOSTED) { window.addEventListener('online', sync); setInterval(sync, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); }
+// ---------- 1.9 part 3: test mode, verbose tap log, repeat-sighting passes ----------
+// Test mode is set by the admin (GET /api/zones testMode), cached like the wet-weather setting. While it is on, everything saved
+// carries test:true, Watch for asks for test observations only, and every tap is logged to 'misty.testlog' and sent to POST /api/testlog.
+let TESTMODE = load('misty.testMode', false) === true;
+const TEST = () => HOSTED && TESTMODE;
+const rawGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, rawSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const rid = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let r = '';
+  try { for (const x of crypto.getRandomValues(new Uint8Array(n))) r += a[x % a.length]; } catch (e) { for (let i = 0; i < n; i++) r += a[Math.floor(Math.random() * a.length)]; } return r; };
+const ID_OK = /^[A-Za-z0-9-]{12,}$/;
+const TL = {q: load('misty.testlog', []), recent: load('misty.testlogRecent', []), sent: parseInt(rawGet('misty.testlogSent'), 10) || 0, prev: 0, t0: 0, seq: 0, pt: 0, instShown: false, busy: false, kick: 0};
+if (!Array.isArray(TL.q)) TL.q = []; if (!Array.isArray(TL.recent)) TL.recent = [];
+let PHONE = rawGet('misty.phoneId'); if (!ID_OK.test(PHONE || '')) { PHONE = rid(16); rawSet('misty.phoneId', PHONE); }
+let SESSION = rawGet('misty.sessionId');
+function newSession() { SESSION = 'S' + Date.now().toString(36) + rid(8); rawSet('misty.sessionId', SESSION); TL.prev = 0; TL.seq = 0; }
+if (!ID_OK.test(SESSION || '')) newSession();
+const tlPersist = () => { clearTimeout(TL.pt); TL.pt = 0; save('misty.testlog', TL.q); save('misty.testlogRecent', TL.recent); rawSet('misty.testlogSent', String(TL.sent)); };
+window.addEventListener('pagehide', tlPersist); document.addEventListener('visibilitychange', () => { if (document.hidden) tlPersist(); });
+// One entry per user action (the tap dispatcher) plus the named events; only while test mode is on.
+function tlog(action, target, value, extra) {
+  if (!TEST()) return;
+  const now = Date.now(); let acc = null; try { acc = GPS.fix && GPS.fix.acc != null ? Math.round(GPS.fix.acc) : null; } catch (e) {}
+  const e = {at: new Date(now).toISOString(), screen: S.screen, action, target: target == null ? null : String(target), value: value == null ? null : String(value),
+    msPrev: TL.prev ? now - TL.prev : null, msGuest: S.qd && TL.t0 ? now - TL.t0 : null, guestSeq: TL.seq,
+    extra: Object.assign({gpsAcc: acc, screenSize: window.innerWidth + 'x' + window.innerHeight}, extra || {}), s: SESSION, u: S.staff ? S.staff.code : null};
+  TL.prev = now; TL.q.push(e); if (TL.q.length > 5000) TL.q.splice(0, TL.q.length - 5000);
+  TL.recent.push(e); if (TL.recent.length > 200) TL.recent.splice(0, TL.recent.length - 200);
+  if (!TL.pt) TL.pt = setTimeout(tlPersist, 400);
+  if (HOSTED && !TL.kick) TL.kick = setTimeout(() => { TL.kick = 0; flushTestLog(); }, 4000);
+}
+async function flushTestLog() {
+  if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired || TL.busy || !TL.q.length || navigator.onLine === false) return;
+  TL.busy = true;
+  try {
+    for (;;) {
+      const first = TL.q.find(e => e.u === S.staff.code); if (!first) break;
+      const batch = []; for (const e of TL.q) { if (e.s === first.s && e.u === first.u) { batch.push(e); if (batch.length >= 500) break; } }
+      await api('/testlog', {method: 'POST', body: {phone: PHONE, session: first.s, entries: batch.map(({s, u, ...r}) => r)}});
+      const gone = new Set(batch); TL.q = TL.q.filter(e => !gone.has(e)); TL.sent += batch.length; tlPersist(); // removed only after a 2xx
+    }
+  } catch (e) {}
+  TL.busy = false;
+}
+const tlIdx = (a, i) => /^(noCat|skiCat|obs)$/.test(a) ? OBS[i] : /^(noZone|skiZone|zone)$/.test(a) ? (ZONES[i] || {}).name : i;
+function tlTap(el) {
+  const a = el.dataset.act, d = el.dataset, sel = S.qd && S.qd.sel; let target, value = null;
+  if (a === 'qdCol') { target = sel; value = d.n; }
+  else if (/^qd(Wear|Style|Dir|Width)$/.test(a)) { target = sel; value = d.v; }
+  else if (a === 'qdSlot') { target = sel; value = d.i; }
+  else { target = d.v ?? d.ref ?? d.p ?? d.n ?? null; if (target == null && d.i != null) target = tlIdx(a, d.i); }
+  tlog(a, target, value);
+}
+const tlRefine = (part, x) => tlog('refine', part, x.colour || x.style || null, x);
+window.addEventListener('appinstalled', () => tlog('appinstalled'));
+// Repeat sightings ('Same guest') wait in 'misty.obsPass' until they reach the server.
+const passQ = () => load('misty.obsPass', []);
+function queuePass(ref, at, zone) { const l = passQ(); l.push({ref, at, zone: zone || null, staff: S.staff.code}); save('misty.obsPass', l); }
+const passesWaiting = () => S.staff && passQ().some(p => p.staff === S.staff.code);
+async function flushPasses() {
+  const mine = passQ().filter(p => p.staff === S.staff.code && !obsUnsynced().some(o => o.ref === p.ref)); let sent = false;
+  for (const p of mine) {
+    try { await api('/observations/' + encodeURIComponent(p.ref) + '/pass', {method: 'POST', body: {at: p.at, zone: p.zone}}); sent = true; }
+    catch (e) { if (e.offline || e.status === 401 || e.status === 429 || e.status >= 500) throw e; } // 404 and other refusals: the observation is gone, drop it
+    save('misty.obsPass', passQ().filter(x => !(x.ref === p.ref && x.at === p.at)));
+  }
+  return sent;
+}
+// Is this guest one already seen today? Candidates are the current Watch for list (and this phone's own unsynced ones).
+function seenOffer(desc, group) {
+  if (!HOSTED || !window.mistyMatch) return null;
+  const cards = watchCards().filter(o => obsDesc(o) && !(group && (o.ref === group || o.groupId === group)));
+  if (!cards.length) return null;
+  let m = null; try { m = mistyMatch.best(desc, cards.map(o => ({ref: o.ref, desc: o.desc}))); } catch (e) {}
+  if (!m) return null;
+  const o = cards.find(x => x.ref === m.ref); if (!o) return null;
+  const ps = (o.passes || []).slice().sort((a, b) => new Date(a.at) - new Date(b.at)), last = ps[ps.length - 1];
+  const info = {ref: m.ref, desc: o.desc, at: last ? last.at : o.seenAt, zone: (last && last.zone) || (o.observed && o.observed.zone) || null, score: m.score, second: m.second};
+  tlog('merge_offered', m.ref, null, {ref: m.ref, score: m.score, second: m.second});
+  return info;
+}
+const seenHtml = m => `<div class="toast seen" role="alertdialog" aria-label="Seen before?"><span class="gt">${guestThumb(m.desc, 48, 96)}</span><span class="sq"><b>Seen before?</b><small>${hm(m.at)} · ${esc(m.zone || 'Pin')}</small></span><div class="sb"><button data-act="seenYes">Same guest</button><button data-act="seenNo">No</button></div></div>`;
+const seenHolder = () => S.screen === 'skiout' ? S.ski : S.screen === 'newobs' ? S.no : null;
+function seenPaint() { const el = document.getElementById(S.screen === 'skiout' ? 'skitoast' : 'seentoast'); if (!el) return; el.innerHTML = S.screen === 'skiout' ? skiToastHtml() : (S.no && S.no.seen ? seenHtml(S.no.seen) : ''); }
+const testBarPaint = () => { const b = document.getElementById('testbar'); if (b) b.hidden = !TEST(); };
 // 1.9 Wet weather mode (replaces 3.2's tips switch). The admin sets the default (cached like the zones, default off);
 // staff can override it on this phone with the top-bar chip until they sign out.
 // On: weatherproof tap filter (50 ms hold), tapping tips once after sign-in and a Tapping tips button. Off: instant taps.
 let WET_ADMIN = (() => { try { const v = JSON.parse(localStorage.getItem('misty.wetWeather') ?? localStorage.getItem('misty.tapTips')); return v === true; } catch (e) { return false; } })();
 const wet = () => { const m = load('misty.wetMine', null); return typeof m === 'boolean' ? m : WET_ADMIN; };
 const afterLogin = () => wet() && !load('misty.tapsSeen', false) ? 'taps' : 'home';
-async function fetchZones() {
+async function fetchZones(quiet) {
   if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
-  try { const r = await api('/zones'); const wv = typeof r.wetWeather === 'boolean' ? r.wetWeather : r.tapTips; if (typeof wv === 'boolean') { WET_ADMIN = wv; save('misty.wetWeather', wv); if (S.screen === 'home') render(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
+  try { const r = await api('/zones'); const wv = typeof r.wetWeather === 'boolean' ? r.wetWeather : r.tapTips, wasWet = WET_ADMIN, wasTest = TESTMODE;
+    if (typeof r.testMode === 'boolean') { TESTMODE = r.testMode; save('misty.testMode', TESTMODE); if (TESTMODE !== wasTest) { testBarPaint(); S.watch.list = null; S.watch.json = ''; if (S.screen === 'home') render(); } }
+    if (typeof wv === 'boolean') { WET_ADMIN = wv; save('misty.wetWeather', wv); if (S.screen === 'home' && (!quiet || wv !== wasWet)) render(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
 }
 fetchZones();
+if (HOSTED) setInterval(() => fetchZones(true), 60000); // picks up test mode being switched on or off
 // ---------- 1.11 Map data on this phone ----------
 // Packs, tile index and elevation grid live in a versioned cache 'misty-map-<version>' that app and service-worker
 // updates never clear. The start-up check uses only the cache and the stored sizes/hashes (no network); when online,
@@ -1099,13 +1194,13 @@ async function mapVerifyLocal() {
   return true;
 }
 async function persistAsk() {
-  try { if (navigator.storage && navigator.storage.persist) { MAP.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); save('misty.persisted', MAP.persisted); } } catch (e) {}
+  try { if (navigator.storage && navigator.storage.persist) { MAP.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); save('misty.persisted', MAP.persisted); tlog('persist', null, MAP.persisted); } } catch (e) {}
 }
 async function mapStart() {
   if (!HOSTED) { MAP.state = 'ready'; return; }
   if (!window.caches || !window.crypto || !crypto.subtle) { MAP.state = 'failed'; MAP.err = 'unsupported'; mapRender(); return; }
   const ok = await mapVerifyLocal().catch(() => false);
-  MAP.state = ok ? 'ready' : 'missing'; mapRender();
+  MAP.state = ok ? 'ready' : 'missing'; if (!ok && MAP.meta) tlog('map_evicted', null, null, {version: MAP.meta.version}); mapRender();
   if (S.staff && S.staff.token && !S.staff.expired) persistAsk().then(mapRender);
   if (!ok && IOS_GATE()) { MAP.state = 'iosgate'; mapRender(); return; } // iOS: download inside the installed app
   if (!ok && S.staff && S.staff.token) return mapDownload();
@@ -1134,7 +1229,7 @@ async function fetchResumable(it, onBytes) {
   const pc = await caches.open('misty-map-partial'), key = absUrl(it.file) + '?partial';
   let parts = [], have = 0;
   const old = await pc.match(key);
-  if (old && old.headers.get('x-misty-sha256') === it.sha256) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length < it.size) { parts.push(b); have = b.length; MAP.resumed = (MAP.resumed || 0) + 1; } }
+  if (old && old.headers.get('x-misty-sha256') === it.sha256) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length < it.size) { parts.push(b); have = b.length; MAP.resumed = (MAP.resumed || 0) + 1; tlog('map_resume', it.file, null, {have}); } }
   const keep = () => have ? pc.put(key, new Response(new Blob(parts), {headers: {'x-misty-sha256': it.sha256}})) : Promise.resolve();
   try {
     const r = await fetch(absUrl(it.file) + '?dl=' + it.sha256.slice(0, 12), {cache: 'no-store', headers: have ? {Range: `bytes=${have}-`} : {}});
@@ -1152,7 +1247,7 @@ async function fetchResumable(it, onBytes) {
 async function mapDownload(manIn) {
   if (MAP.busy || !HOSTED) return;
   const updating = MAP.state === 'ready';
-  MAP.busy = true; MAP.err = ''; if (!updating) MAP.state = 'downloading'; MAP.prog = {i: 0, n: 0, bytes: 0, total: (MAP.meta && MAP.meta.total) || 0}; mapRender();
+  MAP.busy = true; MAP.err = ''; tlog('map_download_start', null, null, {updating}); if (!updating) MAP.state = 'downloading'; MAP.prog = {i: 0, n: 0, bytes: 0, total: (MAP.meta && MAP.meta.total) || 0}; mapRender();
   try {
     await persistAsk();
     const man = manIn || await fetch('/api/map/manifest', {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); });
@@ -1175,7 +1270,7 @@ async function mapDownload(manIn) {
     MAP.meta = {version: man.version, date: man.date, total: man.total, items: man.items.map(({file, size, sha256}) => ({file, size, sha256}))};
     save('misty.mapMeta', MAP.meta);
     for (const k of await caches.keys()) if (k.startsWith('misty-map') && k !== name && k !== 'misty-map-partial') await caches.delete(k); // old version only after the new one is verified
-    MAP.state = 'ready'; MAP.skip = false; if (updating) MAP.note = 'Map updated.';
+    MAP.state = 'ready'; MAP.skip = false; tlog('map_download_done', null, MAP.meta.version, {total: man.total, updating}); if (updating) MAP.note = 'Map updated.';
     for (const k in packCache) delete packCache[k];
   } catch (e) {
     if (updating) MAP.note = 'The map update stopped. The current map keeps working.';
@@ -1260,6 +1355,7 @@ home: () => {
   const st = e => e.sample ? ' · sample record' : !HOSTED ? ' · queued to sync' : e.synced ? ' · synced' : e.syncError ? ' · not accepted: ' + esc(e.syncError) : ' · queued to sync';
   const lock = workLocked(), dis = lock ? ' disabled aria-describedby="lockWhy"' : '', cards = watchCards();
   return `<section class="pad">${S.syncMsg ? `<div class="alert">${esc(S.syncMsg)}${S.staff && S.staff.expired ? '<button class="btn small" data-act="relogin" style="margin-top:8px">Sign in again</button>' : ''}</div>` : ''}${S.homeNote ? `<div class="alert" role="status">${esc(S.homeNote)}</div>` : ''}
+  ${TEST() ? '<p class="note" id="testNote">Test mode: everyone described has agreed to take part.</p>' : ''}
   ${mapPanel()}
   <button class="btn go big${lock ? ' locked' : ''}" data-act="new"${dis}><span class="bt">New event<small>You are talking with the guest</small></span></button>
   <button class="btn obsb${lock ? ' locked' : ''}" data-act="newObs"${dis}><span class="bt">New observation<small>Guest seen, not spoken to yet</small></span></button>
@@ -1273,7 +1369,7 @@ home: () => {
   <p class="note">Tap a guest when you stop them to start an event with these details.</p>
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
-    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${HOSTED && !INSTALLED() ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}</section>`;
+    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${HOSTED && !INSTALLED() ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}${TEST() ? '<button class="link" data-act="goto" data-v="testlog">Test log</button>' : ''}</section>`;
 },
 
 taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
@@ -1400,7 +1496,16 @@ newobs: () => {
   <div class="qd" id="qd">${qdInner()}</div>
   ${n.err ? `<p class="alert" role="alert" id="noErr">${esc(n.err)}</p>` : ''}
   <button class="btn go xl" data-act="noSave"${lock ? ' disabled' : ''} style="${wet() ? 'min-height:120px' : ''}">Save observation</button>
+  <div id="seentoast" style="position:sticky;bottom:8px;z-index:5">${n.seen ? seenHtml(n.seen) : ''}</div>
   <p class="note">Time and GPS are added for you. No pass, severity or outcome: nobody has spoken to the guest yet.</p></section>`;
+},
+
+testlog: () => {
+  const rows = TL.recent.slice(-200).reverse(), tm = iso => { const d = new Date(iso), p = tparts(d); return p.hour + ':' + p.minute + ':' + p.second + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
+  return `<section class="pad"><button class="btn backbtn" data-act="goto" data-v="home">↑ Back</button><h2>Test log</h2>
+  <p class="note" id="tlCount">${TL.q.length} queued · ${TL.sent} sent · this phone ${esc(PHONE)}</p>
+  <table class="tlog"><thead><tr><th>Time</th><th>Screen</th><th>Action</th><th>Target</th><th>Value</th><th>ms</th></tr></thead><tbody>${rows.map(e => `<tr><td>${tm(e.at)}</td><td>${esc(e.screen)}</td><td>${esc(e.action)}</td><td>${esc(e.target)}</td><td>${esc(e.value)}</td><td>${e.msPrev == null ? '' : e.msPrev}</td></tr>`).join('')}</tbody></table>
+  ${rows.length ? '' : '<p class="note">Nothing logged yet.</p>'}</section>`;
 },
 
 skiout: () => {
@@ -1514,6 +1619,8 @@ function render() {
   if (S.screen !== 'read') stopReader();
   if (S.screen !== 'notes' && REC.mr) stopRec();
   app.innerHTML = V[S.screen]();
+  testBarPaint();
+  if (S.screen === 'install') { if (!TL.instShown) { TL.instShown = true; const d = mistyInstall.current(); tlog('install_shown', null, null, {platform: d.platform, browser: d.browser}); } } else TL.instShown = false;
   if (S.screen === 'read' && HOSTED) startReader();
   if (S.screen === 'sev') bindSlider();
   if (S.screen === 'pin') initMap();
@@ -1862,8 +1969,8 @@ function obsTags(o) {
 }
 // Server list for this mountain plus this phone's own not-yet-synced observations (only those when offline), newest first.
 function watchCards() {
-  const w = S.watch, list = w.offline || !w.list || w.mtn !== S.mountain ? [] : w.list.slice(), have = new Set(list.map(o => o.ref));
-  const own = obsUnsynced().filter(o => o.mountain === S.mountain && !o.eventRef && !have.has(o.ref)).map(o => Object.assign({passes: [], fts: []}, o)).sort((a, b) => new Date(b.seenAt) - new Date(a.seenAt));
+  const w = S.watch, list = w.offline || !w.list || w.mtn !== S.mountain || !!w.test !== TEST() ? [] : w.list.slice(), have = new Set(list.map(o => o.ref));
+  const own = obsUnsynced().filter(o => o.mountain === S.mountain && !!o.test === TEST() && !o.eventRef && !have.has(o.ref)).map(o => Object.assign({passes: [], fts: []}, o)).sort((a, b) => new Date(b.seenAt) - new Date(a.seenAt));
   return own.concat(list);
 }
 function watchCard(o) {
@@ -1878,8 +1985,8 @@ async function fetchWatch(force) {
   w.busy = true; w.at = Date.now();
   let changed = false;
   try {
-    const mtn = S.mountain, r = await api('/observations?mountain=' + mtn), j = JSON.stringify(r.observations);
-    changed = j !== w.json || w.offline || w.mtn !== mtn; w.json = j; w.list = r.observations; w.mtn = mtn; w.offline = false;
+    const mtn = S.mountain, tst = TEST(), r = await api('/observations?mountain=' + mtn + (tst ? '&test=1' : '')), j = JSON.stringify(r.observations);
+    changed = j !== w.json || w.offline || w.mtn !== mtn || w.test !== tst; w.json = j; w.list = r.observations; w.mtn = mtn; w.test = tst; w.offline = false;
   } catch (e) { changed = !w.offline; w.offline = true; }
   w.busy = false;
   if (S.screen === 'home' && idle() && (changed || w.min !== Math.floor(Date.now() / 60000))) render();
@@ -1898,7 +2005,7 @@ const TITLE_PART = {Helmet: 'Helmet', Toque: 'Helmet', 'No helmet': 'Helmet', Go
 const qdParts = d => partsFor(d).filter(p => !(p === 'Goggle straps' && wearOf(d, 'Goggles') !== 'Goggles'));
 const qdZone = () => S.screen === 'skiout' ? S.ski && S.ski.zone : S.no && S.no.where === 'zone' ? S.no.zsel : null;
 const exitsFor = z => (z && (zoneBy(z) || {}).exits) || [];
-function qdInit(d) { S.qd = {d: d || {type: SESS.type}, sel: 'Helmet', rf: null, more: false, notes: '', exit: '', pri: false, group: null}; }
+function qdInit(d) { TL.t0 = Date.now(); S.qd = {d: d || {type: SESS.type}, sel: 'Helmet', rf: null, more: false, notes: '', exit: '', pri: false, group: null}; }
 function qdFix() {
   const q = S.qd, d = q.d, ps = qdParts(d);
   if (!ps.includes(q.sel)) q.sel = ps[0];
@@ -1963,6 +2070,7 @@ function buildObs(o) {
   if (q.group) obs.groupId = q.group;
   const b = GPS.best || GPS.fix; if (b) obs.logged = {lat: +b.lat.toFixed(6), lng: +b.lng.toFixed(6), acc: Math.round(b.acc)};
   if (HOSTED && !mapReady()) obs.map = false;
+  if (TEST()) obs.test = true;
   return obs;
 }
 function pushObs(o) {
@@ -1997,7 +2105,7 @@ function skiGps() {
 }
 const skiShort = d => { const t = guestText(d) || d.type || 'guest'; return t.length > 44 ? t.slice(0, 43) + '…' : t; };
 const skiBtns = () => { const k = S.ski; if (!k) return; const b = document.querySelector('[data-act=skiSame]'), p = document.querySelector('[data-act=skiPlus]'); if (b) b.disabled = !k.hist.length; if (p) p.disabled = !k.hist.length; };
-const skiToastHtml = () => { const t = S.ski && S.ski.toast; return t && t.err ? `<div class="toast" role="alert"><span>${esc(t.err)}</span></div>` : t ? `<div class="toast" role="status"><span>Saved ${esc(t.at)} · ${esc(t.text)}</span><button data-act="skiUndo">Undo</button></div>` : ''; };
+const skiToastHtml = () => { if (S.ski && S.ski.seen) return seenHtml(S.ski.seen); const t = S.ski && S.ski.toast; return t && t.info ? `<div class="toast" role="status"><span>${esc(t.info)}</span></div>` : t && t.err ? `<div class="toast" role="alert"><span>${esc(t.err)}</span></div>` : t ? `<div class="toast" role="status"><span>Saved ${esc(t.at)} · ${esc(t.text)}</span><button data-act="skiUndo">Undo</button></div>` : ''; };
 const skiToastPaint = () => { const el = document.getElementById('skitoast'); if (el) el.innerHTML = skiToastHtml(); };
 function skiEnd(why) {
   const k = S.ski; if (!k) return;
@@ -2027,9 +2135,32 @@ const ACT = {
     const n = S.no, where = n.where === 'pin' && n.pin ? {lat: n.pin.lat, lng: n.pin.lng} : n.where === 'zone' && n.zsel ? {zone: n.zsel} : null, miss = [];
     if (!n.cats.length) miss.push('a category'); if (!where) miss.push('where it was seen (a zone or a pin)');
     if (miss.length) { n.err = 'Choose ' + miss.join(' and ') + ' before you save.'; keepY(); const e = document.getElementById('noErr'); if (e) e.scrollIntoView({block: 'center'}); return; }
+    if (n.seen) return;                      // answer 'Seen before?' first
     S.qd.rf = null; qdFix();
-    pushObs(buildObs({categories: n.cats.slice(), observed: where, reportedBy: n.who}));
+    const m = seenOffer(qdClean(S.qd.d), S.qd.group);
+    if (m) { n.seen = m; seenPaint(); const e = document.getElementById('seentoast'); if (e) e.scrollIntoView({block: 'nearest'}); return; }
+    ACT.noCommit(); },
+  noCommit: () => {
+    const n = S.no, where = n.where === 'pin' && n.pin ? {lat: n.pin.lat, lng: n.pin.lng} : {zone: n.zsel};
+    const o = buildObs({categories: n.cats.slice(), observed: where, reportedBy: n.who}); pushObs(o);
+    TL.seq++; tlog('save', o.ref, null, {kind: 'observation', categories: o.categories, observed: o.observed});
     S.no = null; S.qd = null; stopGps(); go('home'); },
+  // 'Seen before?': nothing is merged without a tap on Same guest.
+  seenYes: () => { const h = seenHolder(), m = h && h.seen; if (!m) return;
+    const at = new Date().toISOString(), zone = S.screen === 'skiout' ? S.ski.zone : S.no.where === 'zone' ? S.no.zsel : null, text = 'Added to ' + hm(m.at) + ' sighting';
+    tlog('merge_accepted', m.ref, null, {ref: m.ref, score: m.score, second: m.second});
+    queuePass(m.ref, at, zone); TL.seq++;
+    const w = S.watch, i = w.list ? w.list.findIndex(x => x.ref === m.ref) : -1;   // the card moves to the top at once; the server order confirms it
+    if (i >= 0) { const o = w.list.splice(i, 1)[0]; o.passes = (o.passes || []).concat({at, zone, staff: S.staff.code}); w.list.unshift(o); w.json = ''; }
+    h.seen = null;
+    if (S.screen === 'skiout') {
+      const k = S.ski, q = S.qd; k.at = Date.now(); const t = {info: text}; clearTimeout(k.tt); k.toast = t; k.tt = setTimeout(() => { if (S.ski === k && k.toast === t) { k.toast = null; skiToastPaint(); } }, 5000);
+      qdInit(); const more = q.more; S.qd.more = more; qdPaint(); skiToastPaint(); ACT.skiRefresh(); window.scrollTo(0, 0);
+    } else { S.no = null; S.qd = null; stopGps(); go('home'); flashHome(text); }
+    sync(); },
+  seenNo: () => { const h = seenHolder(), m = h && h.seen; if (!m) return;
+    tlog('merge_declined', m.ref, null, {ref: m.ref, score: m.score, second: m.second}); h.seen = null;
+    if (S.screen === 'skiout') ACT.skiCommit(); else ACT.noCommit(); },
   pinBack: () => { S.pinObs = false; go('newobs'); },
   // Quick describe
   qdType: el => { const d = S.qd.d, v = el.dataset.v; if (d.type === v) return; d.type = v; SESS.type = v; if (v === 'Snowboarder') { delete d.Poles; if (d.pat) setPat('Poles', null); } qdPaint(); },
@@ -2054,15 +2185,15 @@ const ACT = {
       while (cols.length < PAT_SLOTS[fam].length) cols.push(null);
       cols[q.rf.slot] = cols[q.rf.slot] === n ? null : n;
       if (cols.some(Boolean)) c.cols = cols; else delete c.cols;
-      setPat(p, c); rememberPat(p, fam); qdPaint(); return;
+      setPat(p, c); rememberPat(p, fam); tlRefine(p, {family: fam, style: c.style || null, slot: q.rf.slot, colour: n}); qdPaint(); return;
     }
     if (d[p] === n) { delete d[p]; setPat(p, null); } else { d[p] = n; setPat(p, null); qdNext(); }
     qdPaint(); },
   qdRfDone: () => { S.qd.rf = null; qdNext(); qdPaint(); },
-  qdStyle: el => { const q = S.qd, p = q.sel, fam = patOf(q.d, p).fam, c = Object.assign({}, q.d.pat && q.d.pat[p], {style: el.dataset.v}); setPat(p, c); rememberPat(p, fam); qdPaint(); },
+  qdStyle: el => { const q = S.qd, p = q.sel, fam = patOf(q.d, p).fam, c = Object.assign({}, q.d.pat && q.d.pat[p], {style: el.dataset.v}); setPat(p, c); rememberPat(p, fam); tlRefine(p, {family: fam, style: el.dataset.v, slot: q.rf ? q.rf.slot : null, colour: null}); qdPaint(); },
   qdDir: el => { const q = S.qd, p = q.sel, c = Object.assign({}, q.d.pat && q.d.pat[p], {dir: el.dataset.v}); setPat(p, c); rememberPat(p, 'Stripes'); qdPaint(); },
   qdWidth: el => { const q = S.qd, p = q.sel, c = Object.assign({}, q.d.pat && q.d.pat[p], {width: el.dataset.v}); setPat(p, c); rememberPat(p, 'Stripes'); qdPaint(); },
-  qdSlot: el => { S.qd.rf.slot = +el.dataset.i; qdPaint(); },
+  qdSlot: el => { S.qd.rf.slot = +el.dataset.i; tlRefine(S.qd.sel, {family: (patOf(S.qd.d, S.qd.sel) || {}).fam || null, style: null, slot: S.qd.rf.slot, colour: null}); qdPaint(); },
   qdMore: () => { S.qd.more = !S.qd.more; qdPaint(); },
   qdExit: el => { S.qd.exit = S.qd.exit === el.dataset.v ? '' : el.dataset.v; qdPaint(); },
   qdSex: el => { const d = S.qd.d; if (d.sex === el.dataset.v) delete d.sex; else d.sex = el.dataset.v; qdPaint(); },
@@ -2086,16 +2217,22 @@ const ACT = {
         S.qd.d = JSON.parse(JSON.stringify(l.desc)); S.qd.sel = 'Helmet'; S.qd.rf = null; S.qd.group = g; ACT.skiRefresh(); },
   skiRefresh: () => { qdPaint(); const n = document.getElementById('skiGrp'); if (n) n.textContent = S.qd.group ? 'This guest will be grouped with the last one. ' : ''; },
   skiSave: () => {
+    const k = S.ski, q = S.qd; if (!k || !k.zone || k.seen) return;
+    q.rf = null; qdFix();
+    const m = seenOffer(qdClean(q.d), q.group);
+    if (m) { k.seen = m; clearTimeout(k.tt); k.toast = null; skiToastPaint(); return; }
+    ACT.skiCommit(); },
+  skiCommit: () => {
     const k = S.ski, q = S.qd; if (!k || !k.zone) return;
     q.rf = null; qdFix();
     const o = buildObs({categories: [k.cat], observed: {zone: k.zone}, reportedBy: 'me'}), d = qdClean(q.d);
-    pushObs(o); k.hist.push(o); k.count++; k.at = Date.now();
+    pushObs(o); k.hist.push(o); k.count++; k.at = Date.now(); TL.seq++; tlog('save', o.ref, null, {kind: 'skiout', categories: o.categories, observed: o.observed});
     const t = {ref: o.ref, at: hms(Date.now()), text: skiShort(d)}; clearTimeout(k.tt); k.toast = t; k.tt = setTimeout(() => { if (S.ski === k && k.toast === t) { k.toast = null; skiToastPaint(); } }, 5000);
     qdInit(); const more = q.more; S.qd.more = more; // type stays (qdInit reads the session type); the rest is cleared
     qdPaint(); skiToastPaint(); ACT.skiRefresh(); skiBtns(); const c = document.getElementById('skiCount'); if (c) c.textContent = k.count + ' saved this ski-out'; window.scrollTo(0, 0); },
   skiUndo: async () => {
     const k = S.ski, t = k && k.toast; if (!t) return;
-    clearTimeout(k.tt); k.toast = null; skiToastPaint();
+    clearTimeout(k.tt); k.toast = null; skiToastPaint(); tlog('undo', t.ref, null, {ref: t.ref});
     const er = await delObs(t.ref);
     if (er) { k.toast = {ref: t.ref, at: t.at, text: t.text, err: er.message}; skiToastPaint(); k.tt = setTimeout(() => { if (S.ski === k) { k.toast = null; skiToastPaint(); } }, 6000); return; }
     const i = S.obsq.findIndex(x => x.ref === t.ref); if (i >= 0) S.obsq.splice(i, 1);
@@ -2118,6 +2255,7 @@ const ACT = {
   obsCancel: () => { S.vobs.confirm = true; render(); },
   obsCancelNo: () => { S.vobs.confirm = false; render(); },
   obsCancelYes: async () => { const v = S.vobs; if (!v || v.busy) return; v.busy = true;
+    const cx = v.o || {}; tlog('cancel', v.ref, null, {ref: v.ref, categories: cx.categories, observed: cx.observed, desc: cx.desc, seenAt: cx.seenAt, priority: !!cx.priority, notes: cx.notes || null});
     try {
       const er = await delObs(v.ref);
       if (er) { v.busy = false; v.confirm = false; v.msg = er.message; if (S.screen === 'obsview') render(); return; }
@@ -2132,7 +2270,7 @@ const ACT = {
     if (waiting.length) { msg.textContent = waiting.length + ' queued item(s) belong to ' + waiting[0].ref.slice(0, 4) + '. Sign in with that code first so they can be sent.'; return; }
     msg.textContent = 'Signing in…';
     try { const r = await api('/auth/login', {method: 'POST', body: {code: c, pin}});
-      S.staff = {code: r.staff.code, name: r.staff.name, role: r.staff.role, token: r.token}; save('misty.staff', S.staff); S.syncMsg = '';
+      S.staff = {code: r.staff.code, name: r.staff.name, role: r.staff.role, token: r.token}; save('misty.staff', S.staff); S.syncMsg = ''; newSession();
       await fetchZones(); go(afterLogin()); sync(); mapStart(); }
     catch (e) { msg.textContent = e.offline ? 'No connection. Signing in needs a connection.' : e.message; } },
   relogin: () => go('login'),
@@ -2148,7 +2286,7 @@ const ACT = {
   instBack: () => { S.instHelp = false; go(S.instFrom || (S.staff && S.staff.token ? 'home' : 'login')); },
   instOther: () => { S.instOther = true; S.instTab = 'This device'; render(); },
   instTab: el => { S.instTab = el.dataset.v === 'This device' ? 'This device' : el.dataset.v; render(); },
-  instPrompt: async () => { const e = mistyInstall.bip; if (!e) return; e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === 'accepted') mistyInstall.set('misty.install.staff', {done: true}); } catch (x) {} mistyInstall.bip = null; ACT.instAfter(); },
+  instPrompt: async () => { const e = mistyInstall.bip; if (!e) return; e.prompt(); try { const c = await e.userChoice; tlog('install_prompt', null, c && c.outcome); if (c && c.outcome === 'accepted') mistyInstall.set('misty.install.staff', {done: true}); } catch (x) {} mistyInstall.bip = null; ACT.instAfter(); },
   instCopy: async () => { const m = document.getElementById('instMsg'); try { await navigator.clipboard.writeText(location.origin + '/staff/'); if (m) m.textContent = 'Link copied. Paste it into ' + (mistyInstall.current().openIn || 'your browser') + '.'; } catch (x) { if (m) m.textContent = location.origin + '/staff/'; } },
   instDone: () => { mistyInstall.set('misty.install.staff', {done: true}); ACT.instAfter(); },
   instLater: () => { mistyInstall.snooze('misty.install.staff', 3); ACT.instAfter(); },
@@ -2197,12 +2335,12 @@ const ACT = {
   gpsRestart: () => { startGps(); render(); },
   locate: () => { if (GPS.fix) showMe(true); },
   saveEv: () => { stopGps(); const e = Object.assign({}, S.ev, {staff: S.staff.code, mountain: S.mountain, start: S.ev.start.toISOString ? S.ev.start.toISOString() : S.ev.start}, HOSTED && !mapReady() ? {map: false} : {});
-    delete e.pin; delete e.zsel; delete e.audioUrl; if (e.observation_ref) { dropWatch(e.observation_ref); const lo = S.obsq.find(x => x.ref === e.observation_ref); if (lo) { lo.eventRef = e.ref; saveObsq(); } }
+    delete e.pin; delete e.zsel; delete e.audioUrl; if (TEST()) e.test = true; if (e.observation_ref) { dropWatch(e.observation_ref); const lo = S.obsq.find(x => x.ref === e.observation_ref); if (lo) { lo.eventRef = e.ref; saveObsq(); } }
     S.events.push(e); save('misty.events', S.events); S.last = e; S.ev = null; go('saved');
     if (HOSTED) sync().then(() => { if (S.screen === 'saved') render(); }); },
   cback: () => { if (S.nav && S.nav[S.nav.length - 1] === S.conf.back) S.nav.pop(); go(S.conf.back, true); },
   back: () => goBack(),
-  wetToggle: () => { save('misty.wetMine', !wet()); render(); },
+  wetToggle: () => { save('misty.wetMine', !wet()); tlog('wet', null, wet() ? 'on' : 'off'); render(); },
   cnext: () => { const n = S.conf.next; if (n === 'review') S.ret = null; go(n); },
   cmore: () => go(S.conf.more[1])
 };
@@ -2220,7 +2358,13 @@ document.addEventListener('pointerup', e => {
   e.preventDefault(); lastTap = e.target; run(el);
 });
 document.addEventListener('click', e => { if (e.detail !== 0) return; const el = e.target.closest('[data-act]'); if (el && !el.disabled) { lastTap = e.target; run(el); } }); // keyboard
-function run(el) { const f = ACT[el.dataset.act]; if (f) f(el); }
+function run(el) {
+  const a = el.dataset.act, f = ACT[a]; if (!f) return;
+  tlTap(el);
+  const h = seenHolder();   // changing anything while 'Seen before?' is up withdraws the offer (never merged without the tap)
+  if (h && h.seen && !['seenYes', 'seenNo', 'skiSave', 'noSave'].includes(a)) { tlog('merge_dismissed', h.seen.ref, null, {ref: h.seen.ref}); h.seen = null; seenPaint(); }
+  f(el);
+}
 
 if (HOSTED) {
   document.querySelector('.foot').textContent = 'Misty Mountain Safety Log · proof of concept';
