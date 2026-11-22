@@ -190,6 +190,7 @@ async function retention() {
   const r1 = await q(`DELETE FROM events WHERE started_at < now() - interval '${RETENTION}'`);
   const r2 = await q(`DELETE FROM attempts WHERE finished_at < now() - interval '${RETENTION}'`);
   const r3 = await q(`DELETE FROM sandbag WHERE cleared_at IS NOT NULL AND cleared_at < now() - interval '${RETENTION}'`);
+  await q(`DELETE FROM observations WHERE seen_at < now() - interval '${RETENTION}'`);
   await q(`DELETE FROM sandbag_pending WHERE closed_at IS NOT NULL AND closed_at < now() - interval '${RETENTION}'`);
   const r4 = await q(`DELETE FROM audit WHERE at < now() - interval '${RETENTION}'`);
   const n = (r1.rowCount || 0) + (r2.rowCount || 0) + (r3.rowCount || 0) + (r4.rowCount || 0);
@@ -252,8 +253,9 @@ function cleanDesc(v: any, depth = 0): any {
   for (const [k, x] of Object.entries(v).slice(0, 30)) { if (!DESC_WORD.test(k)) continue; const c = cleanDesc(x, depth + 1); if (c !== undefined) out[k] = c; }
   return out;
 }
-type InEvent = { map?: boolean; ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; notes?: string };
-async function saveEvent(e: InEvent, staff: string) {
+type InEvent = { observation_ref?: string; map?: boolean; ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; notes?: string };
+type LinkConflict = { ref: string; observation: string; by: string };
+async function saveEvent(e: InEvent, staff: string, linkConflicts: LinkConflict[] = []) {
   if (!/^[A-Z]{4}-[BW]-\d{8}-\d{6}-[0-9A-Z]{8}$/.test(e.ref || '')) throw new Error('Bad reference');
   if (!OUTCOMES.includes(e.out)) throw new Error('Bad outcome');
   if (e.ref.slice(0, 4) !== staff) throw new Error('Reference belongs to another staff code');
@@ -275,6 +277,12 @@ async function saveEvent(e: InEvent, staff: string) {
         ON CONFLICT (pass_number) WHERE closed_at IS NULL DO NOTHING`, [cred, e.ref, new Date(e.start), staff]);
     }
     if (r.rowCount && e.map === false) await client.query('UPDATE events SET map_missing=true WHERE ref=$1', [e.ref]);
+    // 1.9: an event started from an observation links both. First save wins; a later one still saves its event.
+    if (r.rowCount && e.observation_ref && /^OBS-/.test(e.observation_ref)) {
+      await client.query('UPDATE events SET observation_ref=$2 WHERE ref=$1', [e.ref, str(e.observation_ref, 60)]);
+      const l = await client.query('UPDATE observations SET event_ref=$2, event_by=$3 WHERE ref=$1 AND event_ref IS NULL RETURNING ref', [e.observation_ref, e.ref, staff]);
+      if (!l.rowCount) { const { rows: [o] } = await client.query('SELECT event_by FROM observations WHERE ref=$1', [e.observation_ref]); if (o) linkConflicts.push({ ref: e.ref, observation: e.observation_ref, by: o.event_by }); }
+    }
     await client.query('COMMIT');
     if (r.rowCount && e.out === 'qs') promotePending().catch(err => app.log.error(err)); // an event entered late may already be due
     return r.rowCount ? 'saved' : 'already saved';
@@ -284,11 +292,12 @@ app.post('/api/events', async (req) => {
   const w = need(req);
   const list = ((req.body as any)?.events || []) as InEvent[];
   const saved: string[] = [], errors: { ref: string; error: string }[] = [];
+  const linkConflicts: LinkConflict[] = [];
   for (const e of list.slice(0, 200)) {
-    try { await saveEvent(e, w.c); saved.push(e.ref); }
+    try { await saveEvent(e, w.c, linkConflicts); saved.push(e.ref); }
     catch (err: any) { errors.push({ ref: e?.ref, error: err.message }); }
   }
-  return { saved, errors };
+  return { saved, errors, alreadyStarted: linkConflicts }; // 'Already started by <code>' (the event itself is saved)
 });
 app.put('/api/events/:ref/audio', async (req) => {
   const w = need(req);
@@ -451,8 +460,9 @@ app.get('/api/admin/export/:what', async (req, reply) => {
   const w = need(req, 'admin');
   const what = (req.params as any).what;
   let rows: any[];
-  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, map_missing, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
+  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, map_missing, observation_ref, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
   else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, hold_from, cleared_at, cleared_how, cleared_by, demo FROM sandbag ORDER BY listed_at')).rows;
+  else if (what === 'observations.csv') rows = (await q("SELECT ref, staff_code, mountain, seen_at, array_to_string(categories,'; ') category, observed, guest_desc, reported_by, notes, priority, exit_route, group_id, jsonb_array_length(passes) + 1 seen_times, jsonb_array_length(fts_tags) failed_to_stop, event_ref, event_by, map_missing, received_at, demo FROM observations WHERE NOT test ORDER BY seen_at")).rows;
   else if (what === 'pending.csv') rows = (await q('SELECT pass_number, first_ref, event_at, hold_from, added_at, added_by, closed_at, closed_how, closed_by, demo FROM sandbag_pending ORDER BY added_at')).rows;
   else if (what === 'attempts.csv') rows = (await q("SELECT pass_number, started_at, finished_at, language, score, total, passed, CASE WHEN held IS NULL THEN '' WHEN held THEN 'while held' ELSE 'before the hold' END hold, demo FROM attempts ORDER BY finished_at")).rows;
   else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
@@ -779,7 +789,7 @@ app.delete('/api/admin/demo', async (req) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const a = await client.query('DELETE FROM attempts WHERE demo'); await client.query('DELETE FROM sandbag_pending WHERE demo'); const s = await client.query('DELETE FROM sandbag WHERE demo'), e = await client.query('DELETE FROM events WHERE demo');
+    const a = await client.query('DELETE FROM attempts WHERE demo'); await client.query('DELETE FROM sandbag_pending WHERE demo'); await client.query('DELETE FROM observations WHERE demo'); const s = await client.query('DELETE FROM sandbag WHERE demo'), e = await client.query('DELETE FROM events WHERE demo');
     await client.query('COMMIT');
     const n = { events: e.rowCount, sandbag: s.rowCount, attempts: a.rowCount };
     await audit(w.c, 'demo data removed', n);
@@ -864,6 +874,102 @@ app.delete('/api/admin/questions/:id/media', async (req) => {
   await dropMedia(cur.media);
   await audit(w.c, 'question media removed', { id, kind: cur.media.kind });
   return { ok: true };
+});
+// ---------- 1.9 part 2 observations: a guest seen, not spoken to ----------
+const OBS_REF = /^OBS-([A-Z]{4})-\d{8}-\d{6}(-[0-9A-Z]{2,8})?$/;
+const REPORTERS = ['me', 'safety', 'other_dept', 'guest'];
+const FTS_CATEGORY = 'Failure to stop when requested';
+// Watch for shows today's observations: the day runs from 03:00 Vancouver time.
+const DAY_START_SQL = `(CASE WHEN (now() AT TIME ZONE 'America/Vancouver')::time < '03:00' THEN (date_trunc('day', now() AT TIME ZONE 'America/Vancouver') - interval '21 hours') ELSE (date_trunc('day', now() AT TIME ZONE 'America/Vancouver') + interval '3 hours') END) AT TIME ZONE 'America/Vancouver'`;
+const obsOut = (o: any) => ({ ref: o.ref, staff: o.staff_code, mountain: o.mountain, seenAt: o.seen_at, categories: o.categories, observed: o.observed, desc: o.guest_desc,
+  reportedBy: o.reported_by, notes: o.notes, priority: o.priority, exit: o.exit_route, groupId: o.group_id, passes: o.passes, fts: o.fts_tags,
+  eventRef: o.event_ref, eventBy: o.event_by, test: o.test });
+async function saveObservation(o: any, staff: string) {
+  const m = OBS_REF.exec(o?.ref || '');
+  if (!m) throw new Error('Bad reference');
+  if (m[1] !== staff) throw new Error('Reference belongs to another staff code');
+  const cats = (Array.isArray(o.categories) ? o.categories : []).map((c: unknown) => str(c, 200).trim()).filter(Boolean).slice(0, 10);
+  if (!cats.length) throw new Error('Choose at least one category');
+  const observed = o.observed && (o.observed.zone ? { zone: str(o.observed.zone, 60) } : isFinite(+o.observed.lat) && isFinite(+o.observed.lng) ? { lat: +o.observed.lat, lng: +o.observed.lng } : null);
+  if (!observed) throw new Error('Choose a zone or drop a pin');
+  const seen = isNaN(Date.parse(o.seenAt)) ? new Date() : new Date(o.seenAt);
+  const r = await q(`INSERT INTO observations(ref,staff_code,mountain,seen_at,categories,observed,guest_desc,reported_by,notes,logged,priority,exit_route,group_id,map_missing,test)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (ref) DO NOTHING`,
+    [o.ref, staff, o.mountain === 'W' ? 'W' : 'B', seen, cats, JSON.stringify(observed), o.desc ? JSON.stringify(cleanDesc(o.desc)) : null,
+     REPORTERS.includes(o.reportedBy) ? o.reportedBy : 'me', str(o.notes, 200).trim() || null, o.logged ? JSON.stringify(o.logged) : null,
+     o.priority === true, o.exit ? str(o.exit, 40) : null, o.groupId ? str(o.groupId, 60) : null, o.map === false, o.test === true]);
+  return r.rowCount ? 'saved' : 'already saved';
+}
+// Idempotent on ref, batched like event sync, so phones can queue observations offline.
+app.post('/api/observations', async (req) => {
+  const w = need(req);
+  const list = ((req.body as any)?.observations || []) as any[];
+  const saved: string[] = [], errors: { ref: string; error: string }[] = [];
+  for (const o of list.slice(0, 200)) {
+    try { await saveObservation(o, w.c); saved.push(o.ref); } catch (err: any) { errors.push({ ref: o?.ref, error: err.message }); }
+  }
+  return { saved, errors };
+});
+// Watch for: today's observations on this mountain that no event has started from, minus the viewer's 'Not this run'.
+app.get('/api/observations', async (req) => {
+  const w = need(req);
+  const qs = (req.query as any) || {}, mtn = qs.mountain === 'W' ? 'W' : 'B';
+  const { rows } = await q(`SELECT * FROM observations WHERE mountain=$1 AND seen_at >= ${DAY_START_SQL} AND event_ref IS NULL AND NOT ($2 = ANY(hidden_by)) AND test = $3 AND NOT demo
+    ORDER BY GREATEST(seen_at, COALESCE((SELECT max((p->>'at')::timestamptz) FROM jsonb_array_elements(passes) p), seen_at)) DESC LIMIT 200`, [mtn, w.c, qs.test === '1']);
+  return { observations: rows.map(obsOut), dayStart: (await q(`SELECT ${DAY_START_SQL} t`)).rows[0].t };
+});
+app.get('/api/observations/:ref', async (req) => {
+  need(req);
+  const { rows: [o] } = await q('SELECT * FROM observations WHERE ref=$1', [(req.params as any).ref]);
+  if (!o) throw new HttpError(404, 'No such observation');
+  return obsOut(o);
+});
+const obsOr404 = async (ref: string) => { const { rows: [o] } = await q('SELECT * FROM observations WHERE ref=$1', [ref]); if (!o) throw new HttpError(404, 'No such observation'); return o; };
+// A repeat sighting (merge confirmed on the phone; automatic matching comes in part 3). Clears everyone's 'Not this run'.
+app.post('/api/observations/:ref/pass', async (req) => {
+  const w = need(req); const ref = (req.params as any).ref, b = (req.body as any) || {};
+  await obsOr404(ref);
+  const pass = { at: isNaN(Date.parse(b.at)) ? new Date().toISOString() : new Date(b.at).toISOString(), zone: b.zone ? str(b.zone, 60) : null, staff: w.c };
+  const { rows: [o] } = await q("UPDATE observations SET passes = passes || $2::jsonb, hidden_by='{}' WHERE ref=$1 RETURNING *", [ref, JSON.stringify([pass])]);
+  return obsOut(o);
+});
+// Failure to stop: anyone may tag, every tag counts; the category is added once.
+app.post('/api/observations/:ref/fts', async (req) => {
+  const w = need(req); const ref = (req.params as any).ref;
+  await obsOr404(ref);
+  const { rows: [o] } = await q(`UPDATE observations SET fts_tags = fts_tags || $2::jsonb,
+    categories = CASE WHEN $3 = ANY(categories) THEN categories ELSE array_append(categories, $3) END WHERE ref=$1 RETURNING *`,
+    [ref, JSON.stringify([{ at: new Date().toISOString(), staff: w.c }]), FTS_CATEGORY]);
+  return obsOut(o);
+});
+app.post('/api/observations/:ref/hide', async (req) => {
+  const w = need(req); const ref = (req.params as any).ref;
+  await obsOr404(ref);
+  await q('UPDATE observations SET hidden_by = array_append(hidden_by, $2) WHERE ref=$1 AND NOT ($2 = ANY(hidden_by))', [ref, w.c]);
+  return { ok: true };
+});
+// Cancel (user, 21 Nov): the observer removes their own observation completely, with no audit line, while it has no
+// Failure to stop tag and no event. Only test mode's own log records cancels (part 3).
+app.delete('/api/observations/:ref', async (req) => {
+  const w = need(req); const ref = (req.params as any).ref;
+  const o = await obsOr404(ref);
+  if (o.staff_code !== w.c) throw new HttpError(403, 'Only the staff member who saved it can cancel it');
+  if ((o.fts_tags || []).length) throw new HttpError(409, 'It has a Failure to stop tag, so it can no longer be cancelled');
+  if (o.event_ref) throw new HttpError(409, 'An event was started from it, so it can no longer be cancelled');
+  await q('DELETE FROM observations WHERE ref=$1', [ref]);
+  return { ok: true };
+});
+// Admin list (Events page, 'Observations · not spoken to' tab).
+app.get('/api/admin/observations', async (req) => {
+  need(req, 'admin');
+  const qs = (req.query as any) || {}, where: string[] = ['true'], p: unknown[] = [];
+  if (qs.mountain === 'B' || qs.mountain === 'W') { p.push(qs.mountain); where.push(`mountain=$${p.length}`); }
+  if (qs.from && !isNaN(Date.parse(qs.from))) { p.push(qs.from); where.push(`seen_at >= ($${p.length}::date AT TIME ZONE 'America/Vancouver')`); }
+  if (qs.to && !isNaN(Date.parse(qs.to))) { p.push(qs.to); where.push(`seen_at < (($${p.length}::date + 1) AT TIME ZONE 'America/Vancouver')`); }
+  if (/^[A-Za-z]{4}$/.test(qs.staff || '')) { p.push(String(qs.staff).toUpperCase()); where.push(`staff_code=$${p.length}`); }
+  const { rows } = await q(`SELECT * FROM observations WHERE ${where.join(' AND ')} AND NOT test ORDER BY seen_at DESC LIMIT 1000`, p);
+  const { rows: [{ n }] } = await q(`SELECT count(*)::int n FROM observations WHERE ${where.join(' AND ')} AND NOT test`, p);
+  return { total: n, rows: rows.map(obsOut) };
 });
 // ---------- 1.11 map data manifest: what a phone must hold before any workflow ----------
 // Every pack named in tiles/index.json, the index itself and the elevation grid, with size and sha256, so phones can

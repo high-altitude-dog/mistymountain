@@ -129,3 +129,30 @@ ALTER TABLE attempts ADD COLUMN IF NOT EXISTS pending_id bigint REFERENCES sandb
 ALTER TABLE attempts ADD COLUMN IF NOT EXISTS held boolean;     -- was the hold already in force when this attempt was sent
 -- 1.11: the staff member continued without the offline map (zones only).
 ALTER TABLE events ADD COLUMN IF NOT EXISTS map_missing boolean NOT NULL DEFAULT false;
+-- 1.9 part 2 Observations: a guest seen, not spoken to (Canvas messages 31, 33, 34). No pass number, severity or outcome.
+CREATE TABLE IF NOT EXISTS observations (
+  ref          text PRIMARY KEY,                 -- OBS-<CODE>-<ddmmyyyy>-<hhmmss>[-<suffix>]
+  staff_code   text NOT NULL,
+  mountain     char(1) NOT NULL CHECK (mountain IN ('B','W')),
+  seen_at      timestamptz NOT NULL,
+  categories   text[] NOT NULL,
+  observed     jsonb,                            -- {zone} or {lat,lng}, as events.observed
+  guest_desc   jsonb,                            -- as events guest.desc (wear, pat, sex, age inside)
+  reported_by  text NOT NULL DEFAULT 'me' CHECK (reported_by IN ('me','safety','other_dept','guest')),
+  notes        text,
+  logged       jsonb,                            -- GPS at save, as events.logged
+  priority     boolean NOT NULL DEFAULT false,
+  exit_route   text,
+  group_id     text,                             -- Ski out '+1 with last'
+  passes       jsonb NOT NULL DEFAULT '[]',      -- [{at, zone, staff}] repeat sightings (merging is part 3)
+  fts_tags     jsonb NOT NULL DEFAULT '[]',      -- [{at, staff}] Failure to stop
+  hidden_by    text[] NOT NULL DEFAULT '{}',     -- 'Not this run', per staff code
+  event_ref    text REFERENCES events(ref) ON DELETE SET NULL,
+  event_by     text,
+  map_missing  boolean NOT NULL DEFAULT false,
+  test         boolean NOT NULL DEFAULT false,
+  demo         boolean NOT NULL DEFAULT false,
+  received_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS observations_day ON observations(mountain, seen_at DESC);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS observation_ref text;
