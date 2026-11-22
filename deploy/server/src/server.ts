@@ -890,14 +890,22 @@ async function saveObservation(o: any, staff: string) {
   if (m[1] !== staff) throw new Error('Reference belongs to another staff code');
   const cats = (Array.isArray(o.categories) ? o.categories : []).map((c: unknown) => str(c, 200).trim()).filter(Boolean).slice(0, 10);
   if (!cats.length) throw new Error('Choose at least one category');
-  const observed = o.observed && (o.observed.zone ? { zone: str(o.observed.zone, 60) } : isFinite(+o.observed.lat) && isFinite(+o.observed.lng) ? { lat: +o.observed.lat, lng: +o.observed.lng } : null);
+  const ll = (v: any, lo: number, hi: number) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+  const observed = o.observed && (o.observed.zone ? { zone: str(o.observed.zone, 60) } : ll(o.observed.lat, -90, 90) && ll(o.observed.lng, -180, 180) ? { lat: o.observed.lat, lng: o.observed.lng } : null);
+  const lg = o.logged && ll(o.logged.lat, -90, 90) && ll(o.logged.lng, -180, 180) ? { lat: o.logged.lat, lng: o.logged.lng, acc: ll(o.logged.acc, 0, 100000) ? o.logged.acc : null } : null;
   if (!observed) throw new Error('Choose a zone or drop a pin');
-  const seen = isNaN(Date.parse(o.seenAt)) ? new Date() : new Date(o.seenAt);
+  // A phone clock running fast must not pin an observation to the top of Watch for.
+  const seen = isNaN(Date.parse(o.seenAt)) || Date.parse(o.seenAt) > Date.now() + 60_000 ? new Date() : new Date(o.seenAt);
   const r = await q(`INSERT INTO observations(ref,staff_code,mountain,seen_at,categories,observed,guest_desc,reported_by,notes,logged,priority,exit_route,group_id,map_missing,test)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (ref) DO NOTHING`,
     [o.ref, staff, o.mountain === 'W' ? 'W' : 'B', seen, cats, JSON.stringify(observed), o.desc ? JSON.stringify(cleanDesc(o.desc)) : null,
-     REPORTERS.includes(o.reportedBy) ? o.reportedBy : 'me', str(o.notes, 200).trim() || null, o.logged ? JSON.stringify(o.logged) : null,
+     REPORTERS.includes(o.reportedBy) ? o.reportedBy : 'me', str(o.notes, 200).trim() || null, lg ? JSON.stringify(lg) : null,
      o.priority === true, o.exit ? str(o.exit, 40) : null, o.groupId ? str(o.groupId, 60) : null, o.map === false, o.test === true]);
+  // Ski out '+1 with last': the group id is the first observation's ref; tag that first row too.
+  if (r.rowCount && o.groupId && OBS_REF.test(String(o.groupId))) await q('UPDATE observations SET group_id=$1 WHERE ref=$1 AND group_id IS NULL', [str(o.groupId, 60)]);
+  // An event started from this observation may have synced first: link it now (earliest event wins).
+  if (r.rowCount) await q(`UPDATE observations o SET event_ref=e.ref, event_by=e.staff_code
+    FROM (SELECT ref, staff_code FROM events WHERE observation_ref=$1 ORDER BY started_at LIMIT 1) e WHERE o.ref=$1 AND o.event_ref IS NULL`, [o.ref]);
   return r.rowCount ? 'saved' : 'already saved';
 }
 // Idempotent on ref, batched like event sync, so phones can queue observations offline.
@@ -954,9 +962,9 @@ app.delete('/api/observations/:ref', async (req) => {
   const w = need(req); const ref = (req.params as any).ref;
   const o = await obsOr404(ref);
   if (o.staff_code !== w.c) throw new HttpError(403, 'Only the staff member who saved it can cancel it');
-  if ((o.fts_tags || []).length) throw new HttpError(409, 'It has a Failure to stop tag, so it can no longer be cancelled');
-  if (o.event_ref) throw new HttpError(409, 'An event was started from it, so it can no longer be cancelled');
-  await q('DELETE FROM observations WHERE ref=$1', [ref]);
+  // One conditional statement, so a tag, a repeat sighting or an event link landing meanwhile can't be deleted with it.
+  const d = await q("DELETE FROM observations WHERE ref=$1 AND staff_code=$2 AND fts_tags='[]'::jsonb AND passes='[]'::jsonb AND event_ref IS NULL RETURNING ref", [ref, w.c]);
+  if (!d.rowCount) throw new HttpError(409, 'Others have added to it or started an event from it, so it can no longer be cancelled');
   return { ok: true };
 });
 // Admin list (Events page, 'Observations · not spoken to' tab).

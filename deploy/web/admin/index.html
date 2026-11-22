@@ -164,7 +164,7 @@ const NAV = [
 ];
 const LOADERS = {
   dashboard: async () => { S.data.sum = await api('/admin/summary?mountain=' + S.mtn); },
-  events: async () => { const f = Object.assign({mountain: S.mtn}, S.f); S.data.ev = await api('/admin/events?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v))); },
+  events: async () => { if (S.evTab === 'obs') { const f = Object.assign({mountain: S.mtn}, S.f); S.data.obs = await api('/admin/observations?' + new URLSearchParams(Object.entries(f).filter(([k, v]) => v && ['mountain', 'from', 'to', 'staff'].includes(k)))); return; } const f = Object.assign({mountain: S.mtn}, S.f); S.data.ev = await api('/admin/events?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v))); },
   staff: async () => { S.data.staff = await api('/admin/staff'); },
   sandbag: async () => { if (S.sbTab === 'comments') S.data.com = await api('/admin/comments'); else S.data.sb = await api('/admin/sandbag?state=' + S.sbTab); },
   list: async () => { [S.data.list, S.data.liftSt] = await Promise.all([api('/admin/sandbag?state=open'), api('/admin/lift/status')]); },
@@ -216,11 +216,43 @@ function evTable(rows, compact) {
     ${compact ? '' : `<td class="gthumb">${e.guest && e.guest.desc ? guestThumb(e.guest.desc, 40, 80) : ''}</td><td>${e.guest && e.guest.cred ? mask(e.guest.cred) : e.guest && (e.guest.name || e.guest.desc) ? 'Description' : '—'}</td><td class="num">${e.severity ?? '—'}</td>`}
     <td><span class="pill o-${e.out || e.outcome}">${esc(OUT[e.out || e.outcome])}</span></td>${compact ? '' : `<td>${e.has_audio ? '🎙' : ''}</td>`}</tr>`).join('')}</tbody></table></div>`;
 }
+const SAW = {me: 'The staff member', safety: 'Other safety staff', other_dept: 'Staff, other department', guest: 'A guest'};
+function obsTags(r) { const t = []; if (r.priority) t.push('<span class="pill o-san">PRIORITY</span>'); if (r.passes && r.passes.length) t.push(`<span class="pill">SEEN ${r.passes.length + 1}×</span>`); if (r.fts && r.fts.length) t.push(`<span class="pill o-san">FAILED TO STOP ×${r.fts.length}</span>`); return t.join(' ') || '—'; }
+const obsEvLink = r => r.eventRef ? `<a href="#events" data-act="openEv" data-ref="${esc(r.eventRef)}">Yes · ${esc(r.eventBy)}</a>` : '—';
+const obsWhere = r => where(r.observed) + (r.exit ? ' · exit ' + r.exit : '');
+function evTabs() { return `<div class="tabs" role="tablist"><button role="tab" aria-selected="${S.evTab !== 'obs'}" data-act="evTab" data-v="ev">Events · spoken to</button><button role="tab" aria-selected="${S.evTab === 'obs'}" data-act="evTab" data-v="obs">Observations · not spoken to</button></div>`; }
+function obsPage() {
+  const d = S.data.obs, f = S.f;
+  const exp = '/api/admin/export/observations.csv?' + new URLSearchParams(Object.entries(Object.assign({mountain: S.mtn, t: S.me.token}, {from: f.from, to: f.to, staff: f.staff})).filter(([, v]) => v));
+  return `<header class="top"><div><h1>Events</h1><p class="sub">${d ? `${d.total} observation${d.total === 1 ? '' : 's'}` : 'Loading…'}</p></div></header>${evTabs()}
+  <section class="card"><form class="filters" id="evf">
+    <label class="f">From<input type="date" name="from" value="${esc(f.from)}"></label>
+    <label class="f">To<input type="date" name="to" value="${esc(f.to)}"></label>
+    <label class="f">Staff code<input name="staff" maxlength="4" value="${esc(f.staff)}"></label>
+    <div class="row"><button class="btn go">Filter</button><button class="btn" type="button" data-act="clearF">Clear</button><a class="btn" href="${esc(exp)}" download>Export observations CSV</a></div>
+  </form></section>
+  <section class="card">${!d ? '<p class="empty">Loading…</p>' : !d.rows.length ? '<p class="empty">No observations match.</p>' : `<div class="tablewrap"><table><thead><tr><th>When</th><th>Staff</th><th>Who saw it</th><th>Where</th><th>Category</th><th>Guest</th><th>Tags</th><th>Event started</th></tr></thead>
+  <tbody>${d.rows.map(r => `<tr class="click" data-act="openObs" data-ref="${esc(r.ref)}" tabindex="0"><td>${when(r.seenAt)}</td><td>${esc(r.staff)} · ${r.mountain === 'W' ? 'WH' : 'BC'}</td><td>${esc(SAW[r.reportedBy] || r.reportedBy || '—')}</td><td>${esc(obsWhere(r))}</td><td>${esc((r.categories || []).join('; '))}</td><td class="gthumb">${r.desc ? guestThumb(r.desc, 40, 80) : ''}</td><td>${obsTags(r)}</td><td>${obsEvLink(r)}</td></tr>`).join('')}</tbody></table></div>`}</section>`;
+}
+function obsDrawer(r) {
+  const tl = a => a && a.length ? a.map(x => esc(when(x.at)) + (x.zone ? ' · ' + esc(x.zone) : '') + ' · ' + esc(x.staff)).join('<br>') : '—';
+  return `<div class="scrim" data-act="closeEv"></div><aside class="drawer" role="dialog" aria-label="Observation ${esc(r.ref)}">
+    <div class="row" style="justify-content:space-between"><span class="code" style="font-size:20px">Observation</span><button class="btn sm" data-act="closeEv">Close</button></div>
+    ${r.desc ? `<div class="dpic">${sketch(r.desc)}</div><p class="dtxt">${esc(guestText(r.desc))}</p>` : ''}
+    <dl><dt>Reference</dt><dd class="mono">${esc(r.ref)}</dd><dt>Seen</dt><dd>${when(r.seenAt)}</dd>
+    <dt>Staff</dt><dd>${esc(r.staff)} · ${r.mountain === 'W' ? 'Whistler' : 'Blackcomb'}</dd>
+    <dt>Who saw it</dt><dd>${esc(SAW[r.reportedBy] || '—')}</dd><dt>Where</dt><dd>${esc(obsWhere(r))}</dd>
+    <dt>Category</dt><dd>${esc((r.categories || []).join('; ')) || '—'}</dd><dt>Notes</dt><dd>${esc(r.notes) || '—'}</dd>
+    <dt>Priority</dt><dd>${r.priority ? 'Yes' : 'No'}</dd><dt>Group</dt><dd>${esc(r.groupId) || '—'}</dd>
+    <dt>Passes</dt><dd>${tl(r.passes)}</dd><dt>Failure to stop</dt><dd>${tl(r.fts)}</dd>
+    <dt>Event started</dt><dd>${obsEvLink(r)}</dd></dl></aside>`;
+}
 P.events = () => {
+  if (S.evTab === 'obs') return obsPage();
   const d = S.data.ev, f = S.f;
   const exp = '/api/admin/export/events.csv?' + new URLSearchParams(Object.entries(Object.assign({mountain: S.mtn, t: S.me.token}, f)).filter(([, v]) => v));
   return `<header class="top"><div><h1>Events</h1><p class="sub">${d ? `${d.total} event${d.total === 1 ? '' : 's'}${d.total > d.rows.length ? `, newest ${d.rows.length} shown` : ''}` : 'Loading…'}</p></div>
-    <a class="btn" href="${esc(exp)}" download>Export CSV</a></header>
+    <a class="btn" href="${esc(exp)}" download>Export CSV</a></header>${evTabs()}
   <section class="card"><form class="filters" id="evf">
     <label class="f">From<input type="date" name="from" value="${esc(f.from)}"></label>
     <label class="f">To<input type="date" name="to" value="${esc(f.to)}"></label>
@@ -504,6 +536,7 @@ const zCopy = () => S.data.zones.map(z => Object.assign({}, z));
 
 function drawer() {
   const e = S.drawer; if (!e) return '';
+  if (e._obs) return obsDrawer(e);
   const g = e.guest || {}, d = g.desc || {}, L = e.logged;
   const desc = g.desc ? guestText(d) : '';
   const pin = e.observed && e.observed.lat != null ? e.observed : null;
@@ -518,6 +551,7 @@ function drawer() {
     <dt>Pass</dt><dd>${g.cred ? fmtPass(g.cred) + ' (' + esc(g.by) + ')' : '—'}</dd>
     <dt>First name</dt><dd>${esc(g.name) || '—'}</dd><dt>Description</dt><dd>${g.desc ? `<div class="dpic">${sketch(d)}</div><p class="dtxt">${esc(desc)}</p>` : '—'}</dd>
     <dt>Severity</dt><dd>${e.severity ?? '—'}</dd><dt>Outcome</dt><dd><span class="pill o-${e.outcome}">${esc(OUT[e.outcome])}</span></dd>
+    ${e.observation_ref ? `<dt>From observation</dt><dd class="mono">${esc(e.observation_ref)}</dd>` : ''}
     <dt>Notes</dt><dd>${esc(e.notes) || '—'}</dd>
     <dt>Voice note</dt><dd>${e.has_audio ? (S.audioUrl ? `<audio controls src="${S.audioUrl}" style="width:100%"></audio>` : '<button class="btn sm" data-act="playAudio">Load voice note</button>') : '—'}</dd>
     <dt>Received</dt><dd>${when(e.received_at)}</dd></dl>
@@ -555,6 +589,8 @@ window.addEventListener('hashchange', route);
 const A = {
   logout: () => { S.me = null; S.demo = null; save('misty.admin', null); S.data = {}; render(); },
   openEv: async el => { try { const r = await api('/admin/events?text=' + encodeURIComponent(el.dataset.ref.replace(/-/g, '')) + '&limit=1'); S.drawer = r.rows[0] || null; S.audioUrl = null; render(); } catch (e) { flash(e.message, true); } },
+  evTab: el => { S.evTab = el.dataset.v === 'obs' ? 'obs' : 'ev'; S.drawer = null; show('events'); },
+  openObs: el => { const r = ((S.data.obs || {}).rows || []).find(x => x.ref === el.dataset.ref); if (r) { S.drawer = Object.assign({_obs: true}, r); render(); } },
   closeEv: () => { if (S.audioUrl) URL.revokeObjectURL(S.audioUrl); S.drawer = null; S.audioUrl = null; render(); },
   playAudio: async () => { try { const r = await fetch('/api/admin/events/' + encodeURIComponent(S.drawer.ref) + '/audio', {headers: {authorization: 'Bearer ' + S.me.token}}); if (!r.ok) throw new Error('The voice note could not load'); S.audioUrl = URL.createObjectURL(await r.blob()); render(); } catch (e) { flash(e.message, true); } },
   byPass: el => { S.f = {pass: el.dataset.p}; S.drawer = null; if (location.hash === '#events') show('events'); },
