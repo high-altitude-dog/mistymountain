@@ -56,5 +56,6 @@ As reported by Canvas on 2026-11-19:
 | 2026-11-21 23:35 UTC | 599785a (fix blank zone map tile with no zone and no GPS) | Image `misty-app:prev-20261121-2334` |
 | 2026-11-21 23:47 UTC | 194108c (1.11 map data on the phone; staff SW v5) | Image `misty-app:prev-20261121-2346`, code `~/misty/backup-code-20261121-2346.tgz` |
 | 2026-11-21 23:50 UTC | 2945501 (map version from file hashes only) | Same as above |
+| 2026-11-22 03:10 UTC | cda0409 (1.12 install helper staff + admin; staff loads leaflet.js, SW v7) | Image `misty-app:prev-20261122-0309`, code `~/misty/backup-code-20261122-0309.tgz` |
 
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
