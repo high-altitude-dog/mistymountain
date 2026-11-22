@@ -20,7 +20,7 @@ const WEB = env('WEB_DIR', path.resolve('..', 'web'));
 const DBDIR = env('DB_DIR', path.resolve('..', 'db'));
 const AUDIO = env('AUDIO_DIR', path.resolve('.', 'data', 'audio'));
 const PASS_MARK = 18, TEST_LEN = 20, RETENTION = '25 months', LOCK_AFTER = 5, LOCK_FOR = '2 hours';
-const OUTCOMES = ['fb', 'inc', 'qs', 'san'];
+const OUTCOMES = ['fb', 'qs', 'san']; // 1.13: 'Quiz with incentive' is now Feedback + quiz_incentive; old phones' 'inc' is mapped on the way in
 const LIVEISH = ['live', 'exam', 'quiz', 'both'], MAX_PINS = 10; // 4.1: pinned questions are live too
 const LANGS = ['en', 'fr', 'es', 'ja', 'pt', 'ru'];
 mkdirSync(AUDIO, { recursive: true });
@@ -253,10 +253,11 @@ function cleanDesc(v: any, depth = 0): any {
   for (const [k, x] of Object.entries(v).slice(0, 30)) { if (!DESC_WORD.test(k)) continue; const c = cleanDesc(x, depth + 1); if (c !== undefined) out[k] = c; }
   return out;
 }
-type InEvent = { test?: boolean; observation_ref?: string; map?: boolean; ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; notes?: string };
+type InEvent = { test?: boolean; observation_ref?: string; map?: boolean; ref: string; short: string; mountain: string; start: string; later?: boolean; obs: string[]; observed?: any; logged?: any; guest?: any; sev?: number; out: string; qi?: boolean; notes?: string };
 type LinkConflict = { ref: string; observation: string; by: string };
 async function saveEvent(e: InEvent, staff: string, linkConflicts: LinkConflict[] = []) {
   if (!/^[A-Z]{4}-[BW]-\d{8}-\d{6}-[0-9A-Z]{8}$/.test(e.ref || '')) throw new Error('Bad reference');
+  if (e.out === 'inc') { e.out = 'fb'; e.qi = true; } // a phone queued before 1.13
   if (!OUTCOMES.includes(e.out)) throw new Error('Bad outcome');
   if (e.ref.slice(0, 4) !== staff) throw new Error('Reference belongs to another staff code');
   if (e.guest && e.guest.desc) e.guest.desc = cleanDesc(e.guest.desc);
@@ -265,11 +266,11 @@ async function saveEvent(e: InEvent, staff: string, linkConflicts: LinkConflict[
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const r = await client.query(`INSERT INTO events(ref,short_code,mountain,staff_code,started_at,entered_later,observations,observed,logged,guest,pass_number,severity,outcome,notes)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (ref) DO NOTHING`,
+    const r = await client.query(`INSERT INTO events(ref,short_code,mountain,staff_code,started_at,entered_later,observations,observed,logged,guest,pass_number,severity,outcome,notes,quiz_incentive)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (ref) DO NOTHING`,
       [e.ref, str(e.short, 8), e.mountain === 'W' ? 'W' : 'B', staff, new Date(e.start), !!e.later, (e.obs || []).map(o => str(o, 200)).slice(0, 10),
        e.observed ? JSON.stringify(e.observed) : null, e.logged ? JSON.stringify(e.logged) : null, e.guest ? JSON.stringify(e.guest) : null, cred,
-       e.sev == null ? null : Math.max(0, Math.min(100, Math.round(e.sev))), e.out, str(e.notes, 4000)]);
+       e.sev == null ? null : Math.max(0, Math.min(100, Math.round(e.sev))), e.out, str(e.notes, 4000), e.out === 'fb' && e.qi === true]);
     // 1.10: the hold starts at 00:00 the day after the event. A pass already held, or already waiting, keeps its earlier start.
     if (r.rowCount && e.out === 'qs' && cred && e.test !== true) { // test events never hold a pass
       const held = await client.query('SELECT 1 FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [cred]);
@@ -319,7 +320,7 @@ app.get('/api/events/history', async (req) => {
   need(req);
   const pass = digits((req.query as any).pass);
   if (pass.length < 6) return [];
-  const { rows } = await q(`SELECT ref, short_code short, started_at start, observations obs, severity sev, outcome out, staff_code staff, observed, mountain
+  const { rows } = await q(`SELECT ref, short_code short, started_at start, observations obs, severity sev, outcome out, quiz_incentive qi, staff_code staff, observed, mountain
     FROM events WHERE pass_number=$1 ORDER BY started_at DESC LIMIT 50`, [pass]);
   const { rows: [sb] } = await q('SELECT listed_at FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL', [pass]);
   const { rows: [pd] } = sb ? { rows: [] as any[] } : await q('SELECT hold_from FROM sandbag_pending WHERE pass_number=$1 AND closed_at IS NULL', [pass]);
@@ -423,11 +424,11 @@ app.get('/api/admin/summary', async (req) => {
   const [t, w, out, list, tests, staff, last] = await Promise.all([
     q(`SELECT count(*)::int n FROM events WHERE ${m} AND ${today}`),
     q(`SELECT count(*)::int n FROM events WHERE ${m} AND started_at > now() - interval '7 days'`),
-    q(`SELECT outcome, count(*)::int n FROM events WHERE ${m} AND started_at > now() - interval '30 days' GROUP BY outcome`),
+    q(`SELECT CASE WHEN outcome = 'fb' AND quiz_incentive THEN 'fbq' ELSE outcome END outcome, count(*)::int n FROM events WHERE ${m} AND started_at > now() - interval '30 days' GROUP BY 1`), // 1.13: Feedback split into with / without quiz
     q('SELECT count(*)::int n FROM sandbag WHERE cleared_at IS NULL'),
     q(`SELECT count(*)::int attempts, count(*) FILTER (WHERE passed)::int passed FROM attempts WHERE finished_at > now() - interval '30 days'`),
     q(`SELECT count(DISTINCT staff_code)::int n FROM events WHERE ${m} AND started_at > now() - interval '7 days'`),
-    q(`SELECT ref, short_code short, started_at start, observations obs, outcome out, staff_code staff, observed, mountain FROM events WHERE ${m} ORDER BY started_at DESC LIMIT 8`)
+    q(`SELECT ref, short_code short, started_at start, observations obs, outcome out, quiz_incentive qi, staff_code staff, observed, mountain FROM events WHERE ${m} ORDER BY started_at DESC LIMIT 8`)
   ]);
   const days = await q(`SELECT to_char(d, 'YYYY-MM-DD') AS "day", (SELECT count(*)::int FROM events WHERE ${m} AND (started_at AT TIME ZONE 'America/Vancouver')::date = d) n
     FROM generate_series((now() AT TIME ZONE 'America/Vancouver')::date - 13, (now() AT TIME ZONE 'America/Vancouver')::date, interval '1 day') d`);
@@ -440,6 +441,8 @@ function eventFilter(qs: any) {
   const add = (sql: string, v: unknown) => { p.push(v); where.push(sql.replace('?', '$' + p.length)); };
   if (qs.mountain === 'B' || qs.mountain === 'W') add('mountain=?', qs.mountain);
   if (OUTCOMES.includes(qs.outcome)) add('outcome=?', qs.outcome);
+  else if (qs.outcome === 'fbq') where.push("outcome='fb' AND quiz_incentive");
+  else if (qs.outcome === 'fbonly') where.push("outcome='fb' AND NOT quiz_incentive");
   if (/^[A-Z]{4}$/i.test(qs.staff || '')) add('staff_code=?', qs.staff.toUpperCase());
   if (digits(qs.pass).length >= 4) add("pass_number LIKE '%' || ? || '%'", digits(qs.pass));
   if (qs.from && !isNaN(Date.parse(qs.from))) add('started_at >= ?', new Date(qs.from));
@@ -461,7 +464,7 @@ app.get('/api/admin/export/:what', async (req, reply) => {
   const w = need(req, 'admin');
   const what = (req.params as any).what;
   let rows: any[];
-  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, notes, (audio_path IS NOT NULL) has_audio, map_missing, observation_ref, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
+  if (what === 'events.csv') { const f = eventFilter(req.query); rows = (await q(`SELECT ref, short_code, mountain, staff_code, started_at, entered_later, array_to_string(observations,'; ') category, observed, logged, pass_number, guest, severity, outcome, quiz_incentive, notes, (audio_path IS NOT NULL) has_audio, map_missing, observation_ref, received_at, demo FROM events ${f.sql} ORDER BY started_at`, f.p)).rows; }
   else if (what === 'sandbag.csv') rows = (await q('SELECT pass_number, first_ref, listed_at, hold_from, cleared_at, cleared_how, cleared_by, demo FROM sandbag ORDER BY listed_at')).rows;
   else if (what === 'observations.csv') rows = (await q("SELECT ref, staff_code, mountain, seen_at, array_to_string(categories,'; ') category, observed, guest_desc, reported_by, notes, priority, exit_route, group_id, jsonb_array_length(passes) + 1 seen_times, jsonb_array_length(fts_tags) failed_to_stop, event_ref, event_by, map_missing, received_at, demo FROM observations WHERE NOT test ORDER BY seen_at")).rows;
   else if (what === 'testlog.csv') rows = (await q('SELECT phone, session, staff, at, screen, action, target, value, ms_prev, ms_guest, guest_seq, extra FROM testlog ORDER BY phone, at, id')).rows;

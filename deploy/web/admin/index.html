@@ -60,7 +60,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .code{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.04em;white-space:nowrap}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font:600 14px 'Barlow Condensed',sans-serif;white-space:nowrap;background:var(--soft)}
-.o-fb{background:#d7efe0}.o-inc{background:#e9f6ee;outline:1px solid var(--okl)}.o-qs{background:#ffe0cc}.o-san{background:#f8d7d7}
+.o-fb{background:#d7efe0}.o-fbq,.o-inc{background:#e9f6ee;outline:1px solid var(--okl)}.o-qs{background:#ffe0cc}.o-san{background:#f8d7d7}
 .s-live{background:#d7efe0}.s-exam{background:#ffe0cc}.s-quiz{background:#dbe8fb}.s-both{background:#ead9f7}.s-paused{background:#fff1cc}.s-draft{background:var(--soft)}
 .mix{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -104,8 +104,12 @@ tr.confirm td{background:#fdf1f1}
 <script>
 {
 const root = document.getElementById('root'), dlg = document.getElementById('dlg'), dlgForm = document.getElementById('dlgForm');
-const OUT = {fb: 'Feedback', inc: 'Quiz with incentive', qs: 'Exam with Sandbag', san: 'Sanction – Microsoft Form'};
-const OUTC = {fb: '#2e7d4f', inc: '#9fd3b2', qs: '#ff5f00', san: '#c62828'};
+// 1.13: three outcomes; Feedback has a quiz / incentive checkbox (quiz_incentive). 'fbq' = Feedback + quiz, used for display, filters and the dashboard mix.
+const OUT = {fb: 'Feedback', qs: 'Exam with Sandbag', san: 'Sanction – Microsoft Form'};
+const OUTC = {fbq: '#9fd3b2', fb: '#2e7d4f', qs: '#ff5f00', san: '#c62828'};
+const MIX = {fbq: 'Feedback with quiz', fb: 'Feedback without quiz', qs: OUT.qs, san: OUT.san};
+const outKey = e => { const k = e.out || e.outcome; return k === 'inc' || (k === 'fb' && (e.quiz_incentive || e.qi)) ? 'fbq' : k; };
+const outLbl = e => outKey(e) === 'fbq' ? 'Feedback + quiz' : OUT[outKey(e)] || '';
 const TOPICS = {code: 'Alpine Responsibility Code', slow: 'Slow Zones and speed', slope: 'Sharing the slope', park: 'Terrain parks', lift: 'Lifts', bounds: 'Closures and boundaries', prep: 'Gear, weather and help', sis: 'Tree wells and deep snow'};
 const SRCS = {wb: 'Whistler Blackcomb safety page', arc: 'Alpine Responsibility Code', dss: 'Deep Snow Safety', dssP: 'Deep Snow Safety: prevention', dssW: 'Deep Snow Safety: what to do'};
 const LANGS = ['en', 'fr', 'es', 'ja', 'pt', 'ru'];
@@ -214,8 +218,8 @@ P.dashboard = () => {
     <section class="card"><h2 class="h">Events per day</h2>
       <div class="bars">${d.days.map(x => `<div title="${x.day}: ${x.n}"><span>${x.n || ''}</span><b style="height:${x.n / max * 100}%"></b><span>${x.day.slice(8)}</span></div>`).join('')}</div></section>
     <section class="card"><h2 class="h">Outcomes, last 30 days</h2>
-      ${tot ? `<div class="mix">${Object.keys(OUT).map(k => d.outcomes30[k] ? `<span style="flex:${d.outcomes30[k]};background:${OUTC[k]}" title="${OUT[k]}: ${d.outcomes30[k]}"></span>` : '').join('')}</div>` : '<p class="empty">No events yet.</p>'}
-      <div class="legend">${Object.keys(OUT).map(k => `<span><i style="background:${OUTC[k]}"></i>${OUT[k]} · ${d.outcomes30[k] || 0}</span>`).join('')}</div></section>
+      ${tot ? `<div class="mix">${Object.keys(MIX).map(k => d.outcomes30[k] ? `<span style="flex:${d.outcomes30[k]};background:${OUTC[k]}" title="${MIX[k]}: ${d.outcomes30[k]}"></span>` : '').join('')}</div>` : '<p class="empty">No events yet.</p>'}
+      <div class="legend">${Object.keys(MIX).map(k => `<span><i style="background:${OUTC[k]}"></i>${MIX[k]} · ${d.outcomes30[k] || 0}</span>`).join('')}</div></section>
   </div>
   <section class="card"><h2 class="h">Latest events</h2>${evTable(d.recent, true)}</section>`;
 };
@@ -225,7 +229,7 @@ function evTable(rows, compact) {
   <tbody>${rows.map(e => `<tr class="click" data-act="openEv" data-ref="${esc(e.ref)}" tabindex="0"><td class="code">${esc(group(e.short || e.short_code))}</td><td>${when(e.start || e.started_at)}</td><td>${esc(e.staff || e.staff_code)} · ${e.mountain === 'W' ? 'WH' : 'BC'}</td>
     <td>${esc(where(e.observed))}</td><td>${esc((e.obs || e.observations || []).join('; '))}</td>
     ${compact ? '' : `<td class="gthumb">${e.guest && e.guest.desc ? guestThumb(e.guest.desc, 40, 80) : ''}</td><td>${e.guest && e.guest.cred ? mask(e.guest.cred) : e.guest && (e.guest.name || e.guest.desc) ? 'Description' : '—'}</td><td class="num">${e.severity ?? '—'}</td>`}
-    <td><span class="pill o-${e.out || e.outcome}">${esc(OUT[e.out || e.outcome])}</span></td>${compact ? '' : `<td>${e.has_audio ? '🎙' : ''}</td>`}</tr>`).join('')}</tbody></table></div>`;
+    <td><span class="pill o-${outKey(e)}">${esc(outLbl(e))}</span></td>${compact ? '' : `<td>${e.has_audio ? '🎙' : ''}</td>`}</tr>`).join('')}</tbody></table></div>`;
 }
 const SAW = {me: 'The staff member', safety: 'Other safety staff', other_dept: 'Staff, other department', guest: 'A guest'};
 function obsTags(r) { const t = []; if (r.priority) t.push('<span class="pill o-san">PRIORITY</span>'); if (r.passes && r.passes.length) t.push(`<span class="pill">SEEN ${r.passes.length + 1}×</span>`); if (r.fts && r.fts.length) t.push(`<span class="pill o-san">FAILED TO STOP ×${r.fts.length}</span>`); return t.join(' ') || '—'; }
@@ -267,7 +271,7 @@ P.events = () => {
   <section class="card"><form class="filters" id="evf">
     <label class="f">From<input type="date" name="from" value="${esc(f.from)}"></label>
     <label class="f">To<input type="date" name="to" value="${esc(f.to)}"></label>
-    <label class="f">Outcome<select name="outcome"><option value="">All outcomes</option>${Object.entries(OUT).map(([k, v]) => `<option value="${k}" ${f.outcome === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="f">Outcome<select name="outcome"><option value="">All outcomes</option>${Object.entries({fb: 'Feedback (all)', fbq: 'Feedback with quiz / incentive', fbonly: 'Feedback only', qs: OUT.qs, san: OUT.san}).map(([k, v]) => `<option value="${k}" ${f.outcome === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <label class="f">Staff code<input name="staff" maxlength="4" value="${esc(f.staff)}"></label>
     <label class="f">Pass number<input name="pass" inputmode="numeric" value="${esc(f.pass)}"></label>
     <label class="f">Code or notes<input name="text" value="${esc(f.text)}"></label>
@@ -392,8 +396,8 @@ function measureMedia(file, kind) {
 }
 // Settings is split into sub-sections (#settings/<id>); #settings alone is the overview of cards.
 const OBS_TYPES = ['Not controlling speed adequately – Slow Zone', 'Not controlling speed adequately', 'Insufficient separation with other skiers/riders', 'Jumping/hitting signs', 'Failure to stop when requested']; // as in the staff app
-const BANDS = [['fb', 0, 25], ['inc', 26, 50], ['qs', 51, 75], ['san', 76, 100]];
-const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as each zone's picture."], ['staff', 'Staff app', 'Options for the staff phones, such as Wet weather mode.'], ['testlog', 'Test log', 'Every tap logged on staff phones while test mode is on.'],
+const BANDS = [['fb', 0, 49], ['qs', 50, 75], ['san', 76, 100]];
+const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as each zone's picture."], ['staff', 'Staff app', 'Options for the staff phones, such as Wet mode.'], ['testlog', 'Test log', 'Every tap logged on staff phones while test mode is on.'],
   ['events', 'Events', 'Categories and the outcome bands on the severity slider.'], ['lift', 'Lift Access', 'How Lift Access reads the Quick Sandbag List, and its API user and password.'],
   ['pending', 'Pending holds', 'Passes waiting for their hold to start at 00:00, and what happened to each one.'],
   ['install', 'Install as an app', 'Install the admin panel as an app on this computer or device, with steps for other devices.'],
@@ -401,7 +405,7 @@ const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as ea
 function setStatus(id) {
   const s = S.data.set, zs = S.data.zones || [];
   if (id === 'zones') { const d = zs.filter(z => z.polygon).length; return [d === zs.length ? 'ok' : 'warn', `${d} of ${zs.length} geofences drawn`]; }
-  if (id === 'staff') return [s.wetWeather ? 'ok' : 'off', 'Wet weather mode: ' + (s.wetWeather ? 'on' : 'off') + (s.testMode ? ' · TEST MODE ON' : '')];
+  if (id === 'staff') return [s.wetWeather ? 'ok' : 'off', 'Wet mode default: ' + (s.wetWeather ? 'on' : 'off') + (s.testMode ? ' · TEST MODE ON' : '')];
   if (id === 'events') return ['ok', `${OBS_TYPES.length} categories · ${BANDS.length} outcome bands`];
   if (id === 'install') return INSTALLED() ? ['ok', 'Installed on this device'] : ['off', 'Not installed on this device'];
   if (id === 'pending') { const n = (S.data.pending || []).filter(p => !p.closed_at).length; return [n ? 'warn' : 'off', n ? `${n} start at 00:00` : 'None waiting']; }
@@ -417,10 +421,11 @@ P.settings = () => {
       return `<a class="card setcard" href="#settings/${id}"><span class="row" style="gap:10px"><b class="badge">${i + 1}</b><h2 class="h" style="margin:0">${t}</h2></span><span class="sub">${esc(d)}</span><span class="stat"><i class="dot d-${c}" aria-hidden="true"></i>${esc(txt)}</span></a>`; }).join('')}</div>`;
   const body = {
     zones: () => zonesCard(),
-    staff: () => `<section class="card"><h2 class="h">Wet weather mode</h2>
-      <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="wetWeather" ${s.wetWeather ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Wet weather mode: ${s.wetWeather ? 'on' : 'off'}</b></label>
-      <p class="sub"><b>Off:</b> taps on staff phones register straight away. <b>On:</b> the weatherproof tap handling ignores brief accidental touches from rain, snow and gloves (a press must last a moment); staff see the tapping tips once after signing in, and a Tapping tips button on the home screen.</p>
-      <p class="sub">This sets the default for every phone. Staff can switch it on or off for their own phone with the Wet weather chip in the top bar, until they sign out. Phones pick up a change when they next go online.</p></section>
+    staff: () => `<section class="card"><h2 class="h">Wet mode</h2>
+      <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="wetWeather" ${s.wetWeather ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Default for every phone: ${s.wetWeather ? 'on' : 'off'}</b></label>
+      <p class="sub">For rain, wet snow and gloves. Off by default: taps register straight away. Staff switch it on for their own phone with the Wet mode switch in the top bar; it stays on until they turn it off or sign out.</p>
+      <p class="sub"><b>What changes when it's on:</b> a short, firm press is needed, so raindrops and brushes are ignored; bigger buttons and colour swatches; one finger at a time.</p>
+      <p class="sub">The first time a staff member turns it on (per phone and staff code), the Wet mode helper opens with the tapping tips and a practise box; after that the switch just shows 'Wet mode on' / 'Wet mode off'. 'Wet mode tips' at the bottom of the home screen opens the helper any time. Leave the default off unless the whole mountain is wet.</p></section>
     <section class="card"><h2 class="h">Test mode</h2>
       <label class="row" style="gap:12px;cursor:pointer"><input type="checkbox" role="switch" data-chg="testMode" ${s.testMode ? 'checked' : ''} style="width:44px;height:26px;accent-color:var(--ok)"><b>Test mode: ${s.testMode ? 'on' : 'off'}</b></label>
       <p class="sub">For trials with volunteers who have agreed to take part. While on, staff phones show a TEST banner, everything they save is marked as test data and kept out of statistics, exports and Lift Access, and every tap is logged with timings for analysis.</p>
@@ -429,7 +434,7 @@ P.settings = () => {
       <p class="sub">Each phone downloads the map once after signing in, before staff can start logging, and keeps it through app updates. When the map data here changes, phones download only the parts that changed. Staff can continue without the map (zones only) if the download fails; those events are marked in the export.</p></section>`,
     testlog: () => tlBody(),
     events: () => `<section class="card"><h2 class="h">Categories</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Step 1 of a new event in the staff app. Staff can also tap <b>Other</b> and type their own category; it's saved as "Other: …".</p></section>
-      <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span></td></tr>`).join('')}</tbody></table></div></section>`,
+      <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span>${k === 'fb' ? ' <span class="sub">(staff can add quiz / incentive)</span>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="sub">The staff app outlines the outcome whose band holds the severity; the staff member still taps the outcome. Feedback has a 'with quiz / incentive' checkbox (it requires a leaflet).</p></section>`,
     install: () => `<section class="card"><h2 class="h">${INSTALLED() ? 'Installed on this device' : 'Install the admin panel as an app'}</h2>
       ${INSTALLED() ? '<p>The admin panel is running as an app on this device.</p>' : `<p>As an app it opens in its own window from your dock, taskbar or home screen. The staff app installs separately, from <a href="/staff/">/staff/</a> on the phone.</p>${installSteps(true)}`}</section>`,
     pending: () => { const ps = S.data.pending || [], open = ps.filter(p => !p.closed_at), done = ps.filter(p => p.closed_at);
@@ -566,7 +571,7 @@ function drawer() {
     <dt>Logged at (GPS)</dt><dd>${L ? `${L.lat}, ${L.lng} · ±${L.acc} m${L.sats ? ' · ' + L.sats.used + ' satellites' : ''}${L.acc > 20 ? ' · low accuracy' : ''}` : 'No fix'}</dd>
     <dt>Pass</dt><dd>${g.cred ? fmtPass(g.cred) + ' (' + esc(g.by) + ')' : '—'}</dd>
     <dt>First name</dt><dd>${esc(g.name) || '—'}</dd><dt>Description</dt><dd>${g.desc ? `<div class="dpic">${sketch(d)}</div><p class="dtxt">${esc(desc)}</p>` : '—'}</dd>
-    <dt>Severity</dt><dd>${e.severity ?? '—'}</dd><dt>Outcome</dt><dd><span class="pill o-${e.outcome}">${esc(OUT[e.outcome])}</span></dd>
+    <dt>Severity</dt><dd>${e.severity ?? '—'}</dd><dt>Outcome</dt><dd><span class="pill o-${outKey(e)}">${esc(outLbl(e))}</span></dd>
     ${e.observation_ref ? `<dt>From observation</dt><dd class="mono">${esc(e.observation_ref)}</dd>` : ''}
     <dt>Notes</dt><dd>${esc(e.notes) || '—'}</dd>
     <dt>Voice note</dt><dd>${e.has_audio ? (S.audioUrl ? `<audio controls src="${S.audioUrl}" style="width:100%"></audio>` : '<button class="btn sm" data-act="playAudio">Load voice note</button>') : '—'}</dd>
@@ -712,7 +717,7 @@ const CHG = {
   testMode: async el => { try { const r = await api('/admin/staffapp', {method: 'PUT', body: {testMode: el.checked}}); S.data.set.testMode = r.testMode; flash('Test mode is ' + (r.testMode ? 'on' : 'off') + ' for staff phones'); if (r.testMode) await tlLoad(); } catch (e) { flash(e.message, true); } render(); },
   tlPhone: async el => { S.tl = {phone: el.value, session: ''}; try { await tlLoad(); } catch (e) { flash(e.message, true); } render(); },
   tlSession: async el => { S.tl.session = el.value; try { await tlLoad(); } catch (e) { flash(e.message, true); } render(); },
-  wetWeather: async el => { try { const r = await api('/admin/staffapp', {method: 'PUT', body: {wetWeather: el.checked}}); S.data.set.wetWeather = r.wetWeather; flash('Wet weather mode is ' + (r.wetWeather ? 'on' : 'off') + ' for staff phones'); } catch (e) { flash(e.message, true); } show('settings'); },
+  wetWeather: async el => { try { const r = await api('/admin/staffapp', {method: 'PUT', body: {wetWeather: el.checked}}); S.data.set.wetWeather = r.wetWeather; flash('Wet mode default is ' + (r.wetWeather ? 'on' : 'off') + ' for staff phones'); } catch (e) { flash(e.message, true); } show('settings'); },
   mtn: el => { S.mtn = el.value; save('misty.admin.mtn', S.mtn); show(S.page); },
   zMtn: el => { const zs = zCopy(); zs[el.dataset.i].mountain = el.value; zPut(zs, zs[el.dataset.i].name + ' is on ' + (el.value === 'W' ? 'Whistler' : 'Blackcomb')); },
   qStatus: async el => { try { await api('/admin/questions/' + el.dataset.id, {method: 'PATCH', body: {status: el.value}}); flash('Question ' + el.dataset.id + ': ' + QSTAT[el.value]); show('questions'); } catch (e) { flash(e.message, true); show('questions'); } }

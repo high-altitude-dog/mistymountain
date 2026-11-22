@@ -47,7 +47,7 @@ export async function addDemo(c: PoolClient, staff: string[], admin: string): Pr
   const staffW: [string, number][] = staff.map((s, i) => [s, i < 3 ? 3 : i < 6 ? 2 : 1]);
   const zoneW: [string, number][] = ZONES.map(z => [z, z === 'Jackpot' ? 5 : z === 'C-Landing' ? 4 : z === '1010' ? 4 : 2]);
   const outW: [string, number][] = [['fb', 45], ['inc', 30], ['qs', 18], ['san', 7]];
-  const band: Record<string, [number, number]> = { fb: [0, 25], inc: [26, 50], qs: [51, 75], san: [76, 100] };
+  const band: Record<string, [number, number]> = { fb: [0, 25], inc: [26, 49], qs: [50, 75], san: [76, 100] }; // 1.13: 'inc' rows are stored as Feedback + quiz
   const counts: DemoCounts = { events: 0, sandbag: 0, attempts: 0 };
   const used = new Set<string>();
 
@@ -67,16 +67,16 @@ export async function addDemo(c: PoolClient, staff: string[], admin: string): Pr
     const dist = 50 + R() * 250, ang = Math.PI * (1.1 + R() * 0.5);
     const lat = spot[0] + dist * Math.sin(ang) / 111320, lng = spot[1] + dist * Math.cos(ang) / (111320 * Math.cos(spot[0] * Math.PI / 180));
     const logged = { lat: +lat.toFixed(6), lng: +lng.toFixed(6), acc: int(4, 25), ts: new Date(start.getTime() + int(60, 240) * 1000).toISOString(), sats: int(6, 14), source: 'gps' };
-    const out = wpick(outW), sev = int(...band[out]);
+    const pickd = wpick(outW), sev = int(...band[pickd]), out = pickd === 'inc' ? 'fb' : pickd, qi = pickd === 'inc';
     let cred: string; do { cred = '999' + String(int(0, 999999999)).padStart(9, '0'); } while (used.has(cred)); used.add(cred);
     const origin = wpick(ORIGINS.map(o => [o, o[1]] as [typeof o, number]));
     const guest: any = { cred, by: R() < 0.7 ? 'nfc' : 'typed' };
     if (R() < 0.4) guest.name = pick(origin[3].split(' ')) + ' ' + pick(origin[4].split(' ')).charAt(0) + '.';
     else { const d: any = { type: R() < 0.65 ? 'Skier' : 'Snowboarder', age: wpick(AGES.map((a, k) => [a, [1, 2, 4, 5, 1][k]] as [string, number])) }; for (const p of PARTS) if (R() < 0.6) d[p] = pick(COLS); guest.desc = d; }
     const notes = R() < 0.15 ? pick(NOTES) : '';
-    await c.query(`INSERT INTO events(ref,short_code,mountain,staff_code,started_at,observations,observed,logged,guest,pass_number,severity,outcome,notes,received_at,demo)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true)`,
-      [ref, short, mtn, who, start, obs, observed, logged, guest, cred, sev, out, notes, new Date(start.getTime() + int(2, 30) * 60000)]);
+    await c.query(`INSERT INTO events(ref,short_code,mountain,staff_code,started_at,observations,observed,logged,guest,pass_number,severity,outcome,notes,received_at,demo,quiz_incentive)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,$15)`,
+      [ref, short, mtn, who, start, obs, observed, logged, guest, cred, sev, out, notes, new Date(start.getTime() + int(2, 30) * 60000), qi]);
     counts.events++;
     if (out !== 'qs') continue;
 

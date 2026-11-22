@@ -27,12 +27,22 @@
 html,body{margin:0;background:var(--frame)}
 body{color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .shell{max-width:480px;margin:0 auto;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 0 0 1px var(--line)}
-.bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:3px solid var(--ink);font:600 18px 'Barlow Condensed',sans-serif}
-.bar b{font-weight:700;font-size:22px;letter-spacing:.01em}.bar .sp{flex:1}
+.bar{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:8px 12px;min-height:56px;border-bottom:3px solid var(--ink);font:600 18px 'Barlow Condensed',sans-serif;white-space:nowrap}
+.bar>*{flex:none}.bar .sp{flex:1 1 0}.bar .link{padding:10px 2px}
+/* fitBar steps, used only when the bar would overflow (narrow phone, offline fallback font) */
+.bar.tight{gap:6px;padding:8px 10px}.bar.tight .wetchip{padding:0 7px;font-size:14px}.bar.tight .wetchip .tg{display:none}.bar.tight .gchip{padding:2px 5px}
+.bar.tighter .who2 b{font-size:18px}.bar.tighter .who2 small{font-size:12px}
+.who2{display:flex;flex-direction:column;line-height:1.15}.who2 small{font:600 13px 'Barlow Condensed',sans-serif;color:var(--mute)}.who2 small .q{color:var(--go)}.who2 b{font:700 20px 'Barlow Condensed',sans-serif;letter-spacing:.01em}
 .chip{flex:none;padding:2px 8px;border:1.5px solid var(--ink);border-radius:6px;font-size:15px;white-space:nowrap}
 .chip.q{border-color:var(--go);color:var(--go)}
-.wetchip{display:inline-flex;align-items:center;gap:4px;min-height:36px;background:#fff;color:var(--mute);border-color:var(--mute);font:600 15px 'Barlow Condensed',sans-serif;cursor:pointer}
-.wetchip.on{background:#1f5fbf;border-color:#1f5fbf;color:#fff}
+.wetchip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border:1.5px solid #8a9099;border-radius:18px;background:#fff;color:#3d4249;font:600 15px 'Barlow Condensed',sans-serif;cursor:pointer;position:relative}
+.wetchip::after{content:"";position:absolute;inset:-4px}
+.wetchip .tg{width:22px;height:13px;border-radius:7px;background:#b9bec4;position:relative;flex:none}.wetchip .tg i{position:absolute;top:2px;left:2px;width:9px;height:9px;border-radius:50%;background:#fff}
+.wetchip.on{background:#1d5fa8;border-color:#1d5fa8;color:#fff}.wetchip.on .tg{background:#fff}.wetchip.on .tg i{left:11px;background:#1d5fa8}
+.wetov{position:fixed;inset:0;z-index:2000;display:flex;justify-content:center;background:rgba(0,0,0,.4);overflow:auto}.wetov>section{max-width:480px;width:100%;min-height:100%;background:var(--bg)}
+.wetbox{background:light-dark(#e6effa,#14263d);border:2px solid #1d5fa8;border-radius:12px;padding:12px 14px}.wetbox h3{margin:0 0 4px;font:700 20px 'Barlow Condensed',sans-serif;color:light-dark(#1d5fa8,#9cc2f0)}.wetbox ul{margin:0;padding-left:20px}
+.gtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2100;background:#0d0f12;color:#fff;padding:10px 18px;border-radius:10px;font:600 18px 'Barlow Condensed',sans-serif;pointer-events:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .link{background:none;border:0;color:var(--mute);font:500 15px Barlow,sans-serif;padding:10px 4px;cursor:pointer;min-height:44px}
 main{flex:1;display:flex;flex-direction:column}
 .pad{padding:18px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
@@ -68,7 +78,7 @@ h1{font-size:38px}h2{font-size:30px}
 .sum{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 6px;text-align:center}
 .sum small{font:600 17px 'Barlow Condensed',sans-serif;color:var(--mute)}
 .sum strong{font:700 34px/1.05 'Barlow Condensed',sans-serif;text-wrap:balance}
-.cmapbox{position:relative;height:min(40vh,300px);border:1.5px solid var(--ink);border-radius:12px;overflow:hidden;background:#e8e6e1}.cmapbox #cmap{position:absolute;inset:0;background:#e8e6e1}.cmapbox #cmap *{pointer-events:none!important}.cmapbox .zcopy{position:absolute;right:6px;top:4px;z-index:500;font:500 10px Barlow,sans-serif;color:#333;background:rgba(255,255,255,.7);padding:0 3px;border-radius:3px}.sum strong.coords{font:600 22px ui-monospace,Menlo,monospace}
+.cmapbox{position:relative;height:min(40vh,300px);border:1.5px solid var(--ink);border-radius:12px;overflow:hidden;background:#e8e6e1}.cmapbox #cmap{position:absolute;inset:0;background:#e8e6e1}.cmapbox #cmap *{pointer-events:none!important}.cmapbox .zbtns{position:absolute;right:8px;bottom:8px;z-index:500;display:flex;flex-direction:column;gap:6px}.zb{width:44px;height:44px;border:2px solid #0d0f12;border-radius:10px;background:#fff;color:#0d0f12;font:700 26px/1 Barlow,sans-serif;cursor:pointer;padding:0}.zb:disabled{opacity:.4}.cmapbox .zsize{position:absolute;left:8px;bottom:8px;z-index:500;font:600 13px Barlow,sans-serif;color:#111;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px}.cmapbox .zcopy{position:absolute;right:6px;top:4px;z-index:500;font:500 10px Barlow,sans-serif;color:#333;background:rgba(255,255,255,.7);padding:0 3px;border-radius:3px}.sum strong.coords{font:600 22px ui-monospace,Menlo,monospace}
 .sum .link{color:var(--ink);text-decoration:underline;font-size:17px}
 /* inputs */
 label{display:flex;flex-direction:column;gap:4px;font:600 16px 'Barlow Condensed',sans-serif}
@@ -103,14 +113,24 @@ textarea{min-height:140px;resize:vertical}
 .map .pin{position:absolute;width:26px;height:26px;margin:-26px 0 0 -13px;background:var(--go);border:3px solid var(--ink);border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
 .map p{position:absolute;left:10px;right:10px;bottom:8px;margin:0;font-size:14px;color:var(--mute)}
 /* severity */
-.sev{display:grid;grid-template-columns:72px 1fr;gap:12px;flex:1;min-height:400px}
+.sevread{display:flex;align-items:center;gap:14px;border:2.5px solid var(--ink);border-radius:14px;padding:6px 14px;position:relative}
+.sevread .n{font:700 64px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:center;flex:none}
+.sevread b{display:block;font:700 22px/1.1 'Barlow Condensed',sans-serif;color:light-dark(#b34700,#ff8a3d)}.sevread small{font-size:14px;color:var(--mute)}
+.sev{display:grid;grid-template-columns:88px 1fr;gap:12px;flex:1;min-height:380px}
 .track{position:relative;border-radius:14px;background:linear-gradient(var(--ok),var(--amber) 50%,var(--red));touch-action:none;cursor:pointer;border:2px solid var(--ink)}
-.thumb{position:absolute;left:-8px;right:-8px;height:40px;margin-top:-20px;border-radius:10px;background:var(--bg);border:3px solid var(--ink);
- display:grid;place-items:center;font:700 22px 'Barlow Condensed',sans-serif;box-shadow:0 3px 0 var(--ink)}
-.outs{display:grid;grid-template-rows:repeat(4,1fr);gap:8px}
-.outs .tile{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border-left-width:10px;min-height:0}
+.track .tk{position:absolute;left:0;right:0;border-top:2px dashed rgba(255,255,255,.95);pointer-events:none}.track .tk span{position:absolute;left:4px;top:1px;font:700 12px 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.thumb{position:absolute;left:-6px;right:-6px;height:36px;margin-top:-18px;border-radius:10px;background:var(--bg);border:3px solid var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;box-shadow:0 3px 0 var(--ink);pointer-events:none}
+.thumb i{display:block;width:34px;height:2.5px;border-radius:2px;background:var(--ink)}.thumb.off{display:none}.sev.wet .thumb{height:44px;margin-top:-22px}
+.sevpm{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sevpm .btn{min-height:56px;font-size:24px}.sevpm.wet .btn{min-height:64px}
+.outs{display:grid;grid-template-rows:2fr 1fr 1fr;gap:8px}
+.outs .tile{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border-left-width:10px;min-height:0;position:relative}
 .outs .tile em{font:italic 500 14px/1.25 Barlow,sans-serif;opacity:.85}
-.b0{border-left-color:var(--ok)!important}.b1{border-left-color:var(--amber)!important}.b2{border-left-color:#f07c1b!important}.b3{border-left-color:var(--red)!important}
+.outs .match{outline:3px solid var(--go);outline-offset:2px}
+.mtag{position:absolute;top:4px;right:6px;font:700 11px/1.3 'Barlow Condensed',sans-serif;letter-spacing:.04em;background:var(--go);color:#111;padding:0 5px;border-radius:4px}
+.fbt{display:flex;flex-direction:column;gap:4px;min-height:0}.fbt .tile{flex:1}
+.outs .tile.bfb{border-left-width:2.5px;padding-left:22px;background-image:linear-gradient(#2e9b4f,#f2a900);background-size:10px 100%;background-repeat:no-repeat}
+.qi{display:flex;align-items:center;gap:10px;min-height:48px;border:2px solid var(--ink);border-radius:10px;padding:0 10px;font:600 17px/1.1 'Barlow Condensed',sans-serif;cursor:pointer}.qi input{width:26px;height:26px;flex:none;margin:0;accent-color:#0d0f12}.qin{font-size:13px;color:var(--mute);padding-left:4px}
+.b2{border-left-color:#f07c1b!important}.b3{border-left-color:var(--red)!important}
 .toggle{display:flex;flex-direction:row;align-items:center;gap:10px;font:500 16px Barlow,sans-serif}.toggle input{width:26px;height:26px}
 /* watermark */
 .wm{position:relative;overflow:hidden}
@@ -913,10 +933,10 @@ const ZONES_BUILTIN = ['Jackpot','C-Landing','1010','Sulphur Alley','Blackcomb B
 let ZONES = (() => { try { const z = JSON.parse(localStorage.getItem('misty.zones')); return Array.isArray(z) && z.length ? z : ZONES_BUILTIN; } catch (e) { return ZONES_BUILTIN; } })();
 const zoneBy = name => ZONES.find(z => z.name === name) || null;
 const AGES = [['Child','under 13'],['Teen','13–17'],['Young adult','18–29'],['Adult','30–59'],['Senior','60+']];
+// 1.13: three outcome bands. 'Quiz with incentive' became a checkbox on Feedback (e.qi); old phones' 'inc' is read as Feedback + quiz.
 const OUT = [
- {k:'fb', name:'Feedback', lo:0, hi:25, cal:'Slightly quick in a Slow Zone; slowed at once when signalled'},
- {k:'inc',name:'Quiz with incentive', lo:26, hi:50, cal:'Carrying speed through a Slow Zone with other guests close by'},
- {k:'qs', name:'Exam with Sandbag', lo:51, hi:75, cal:'Fast through a marked Slow Zone; close passes on slower guests'},
+ {k:'fb', name:'Feedback', lo:0, hi:49, cal:'Slightly quick in a Slow Zone; slowed at once when signalled, or carrying speed with other guests close by'},
+ {k:'qs', name:'Exam with Sandbag', lo:50, hi:75, cal:'Fast through a marked Slow Zone; close passes on slower guests'},
  {k:'san',name:'Sanction – Microsoft Form', lo:76, hi:100, cal:'Straight-lining a Slow Zone, or ignoring a request to stop'}];
 const DEMO_PASS = '004399215507';
 const HOSTED = /^\/staff(\/|$)/.test(location.pathname);
@@ -976,7 +996,9 @@ const S = {
   screen: 'login', ev: null, conf: null, ret: null, showCal: false, remote: {}, syncMsg: '', mapState: ''
 };
 if (S.staff && (!HOSTED || S.staff.token)) S.screen = 'home';
-const outName = k => (OUT.find(o => o.k === k) || {}).name || '';
+const outName = k => k === 'inc' ? 'Feedback + quiz' : (OUT.find(o => o.k === k) || {}).name || '';
+const outLabel = e => e && (e.out === 'inc' || (e.out === 'fb' && e.qi)) ? 'Feedback + quiz' : outName(e && e.out);
+const bandOf = v => OUT.find(o => v >= o.lo && v <= o.hi);
 const history = cred => {
   if (!cred) return [];
   const mine = S.events.filter(e => e.guest && e.guest.cred === cred && !(S.ev && e.ref === S.ev.ref)), seen = new Set(mine.map(e => e.ref));
@@ -1012,7 +1034,7 @@ async function syncObs(list) {
   r.errors.forEach(x => { const o = S.obsq.find(y => y.ref === x.ref); if (o) o.syncError = x.error; });
   saveObsq();
 }
-const wire = e => ({ref: e.ref, short: e.short, mountain: e.mountain, start: e.start, later: e.later, obs: e.obs, observed: e.observed, logged: e.logged, guest: e.guest, sev: e.sev, out: e.out, notes: e.notes, observation_ref: e.observation_ref, map: e.map, test: e.test});
+const wire = e => ({ref: e.ref, short: e.short, mountain: e.mountain, start: e.start, later: e.later, obs: e.obs, observed: e.observed, logged: e.logged, guest: e.guest, sev: e.sev, out: e.out, qi: e.out === 'fb' ? !!e.qi : undefined, notes: e.notes, observation_ref: e.observation_ref, map: e.map, test: e.test});
 // Removing an observation that may have reached the server: always DELETE (404 = gone). A failed DELETE is kept in 'misty.obsDel' and retried by sync().
 const obsDelList = () => load('misty.obsDel', []);
 async function delObs(ref) { // returns an Error only when the server refuses (409); anything else counts as removed
@@ -1064,7 +1086,7 @@ async function sync() {
     else S.syncMsg = err.offline ? 'No connection. Events and observations are kept on this phone and sent when you are back online.' : 'Sync problem: ' + err.message;
   } finally {
     syncing = false;
-    const qc = document.querySelector('.chip.q'); if (qc) qc.textContent = HOSTED ? (queuedN() ? queuedN() + ' queued' : 'synced') : qc.textContent;
+    const qc = document.getElementById('syncSpan'); if (qc && HOSTED) { qc.innerHTML = syncTxt(queuedN()); fitBar(); }
     if (!S.ev && !['login', 'newobs', 'skiout', 'pin', 'obsview'].includes(S.screen)) render();
     if (sentObs) fetchWatch(true);
     if (syncAgain) { syncAgain = false; sync(); }
@@ -1154,12 +1176,40 @@ const seenHtml = m => `<div class="toast seen" role="alertdialog" aria-label="Se
 const seenHolder = () => S.screen === 'skiout' ? S.ski : S.screen === 'newobs' ? S.no : null;
 function seenPaint() { const el = document.getElementById(S.screen === 'skiout' ? 'skitoast' : 'seentoast'); if (!el) return; el.innerHTML = S.screen === 'skiout' ? skiToastHtml() : (S.no && S.no.seen ? seenHtml(S.no.seen) : ''); }
 const testBarPaint = () => { const b = document.getElementById('testbar'); if (b) b.hidden = !TEST(); };
-// 1.9 Wet weather mode (replaces 3.2's tips switch). The admin sets the default (cached like the zones, default off);
+// 1.9 Wet weather mode, renamed 'Wet mode' in 1.13 (replaces 3.2's tips switch). The admin sets the default (cached like the zones, default off);
 // staff can override it on this phone with the top-bar chip until they sign out.
 // On: weatherproof tap filter (50 ms hold), tapping tips once after sign-in and a Tapping tips button. Off: instant taps.
 let WET_ADMIN = (() => { try { const v = JSON.parse(localStorage.getItem('misty.wetWeather') ?? localStorage.getItem('misty.tapTips')); return v === true; } catch (e) { return false; } })();
 const wet = () => { const m = load('misty.wetMine', null); return typeof m === 'boolean' ? m : WET_ADMIN; };
-const afterLogin = () => wet() && !load('misty.tapsSeen', false) ? 'taps' : 'home';
+const TIPS = `<ol class="tips">
+    <li><b>Use the flat pad of one finger</b><span>Not the tip, a nail or a knuckle.</span></li>
+    <li><b>Press, pause, then lift straight off</b><span>A quick brush is ignored on purpose. A button darkens while your press is held.</span></li>
+    <li><b>One finger only</b><span>A second finger, or a thumb or palm resting on the screen, cancels the tap.</span></li>
+    <li><b>Lift where you pressed</b><span>Sliding off a button cancels it, so you can change your mind.</span></li>
+    <li><b>Nothing happened? Press a little longer, not harder</b><span>Wipe water and snow off the case. Touchscreen gloves work; thick gloves usually don't.</span></li>
+  </ol>`;
+const tryTxt = () => S.tries ? `✓ ${S.tries} tap${S.tries > 1 ? 's' : ''} registered. Try a few more.` : 'Practise here: tap this box';
+// 1.13 Wet mode helper: an overlay over whatever screen is open, so a flow in progress is untouched; 'Got it' just closes it.
+function wetHelp(open) {
+  let ov = document.getElementById('wetov');
+  if (!open) { if (ov) { ov.remove(); const b = document.querySelector('.wetchip'); if (b) b.focus(); } return; }
+  S.tries = 0; const on = wet();
+  if (!ov) { ov = document.createElement('div'); ov.id = 'wetov'; ov.className = 'wetov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'wetH'); document.querySelector('.shell').appendChild(ov); }
+  ov.innerHTML = `<section class="pad"><h2 id="wetH" tabindex="-1">${on ? 'Wet mode is on' : 'Wet mode tips'}</h2>
+  <p>For rain, wet snow and gloves. ${on ? 'It stays on for this phone until you turn it off or sign out.' : 'Turn it on with the Wet mode switch at the top; it stays on for this phone until you turn it off or sign out.'}</p>
+  <div class="wetbox"><h3>What changes</h3><ul><li>A short, firm press is needed, so raindrops and brushes are ignored.</li><li>Bigger buttons and colour swatches.</li><li>One finger at a time.</li></ul></div>
+  <h3 style="margin:4px 0 0;font:700 22px 'Barlow Condensed',sans-serif">How to tap in wet mode</h3>
+  ${TIPS}
+  <button class="btn tryit" data-act="tapTry">${tryTxt()}</button>
+  <button class="btn go" data-act="wetGot">Got it</button>${on ? '<button class="btn back" data-act="wetOffHelp">Turn wet mode off</button>' : ''}</section>`;
+  ov.scrollTop = 0; document.getElementById('wetH').focus();
+}
+function toast(t) {
+  let el = document.getElementById('gtoast');
+  if (!el) { el = document.createElement('div'); el.id = 'gtoast'; el.className = 'gtoast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2000);
+}
+const afterLogin = () => 'home'; // 1.13: tips show in the Wet mode helper, not after sign-in
 async function fetchZones(quiet) {
   if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
   try { const r = await api('/zones'); const wv = typeof r.wetWeather === 'boolean' ? r.wetWeather : r.tapTips, wasWet = WET_ADMIN, wasTest = TESTMODE;
@@ -1362,26 +1412,19 @@ home: () => {
   <button class="btn skib${lock ? ' locked' : ''}" data-act="skiStart"${dis}><span class="bt">Ski out<small>Same place and category for every guest</small></span></button>
   <button class="btn small${lock ? ' locked' : ''}" data-act="newLater"${dis}>Log an event from notes</button>
   ${lock ? '<p class="note" id="lockWhy">Available when the map is on this phone.</p>' : ''}
-  ${wet() ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
   <h2 style="margin-top:8px">Watch for</h2><p class="note" style="margin-top:-8px">Today · all staff, ${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}</p>
   ${HOSTED && S.watch.offline ? '<p class="note">No connection: showing only observations saved on this phone.</p>' : ''}
   <div class="list" id="watch">${cards.map(watchCard).join('') || '<p class="note">Nothing to watch for.</p>'}</div>
   <p class="note">Tap a guest when you stop them to start an event with these details.</p>
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
-    <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${HOSTED && !INSTALLED() ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}${TEST() ? '<button class="link" data-act="goto" data-v="testlog">Test log</button>' : ''}</section>`;
+    <small>${when(e.start)} · ${esc(outLabel(e))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${HOSTED && !INSTALLED() ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}<button class="link" data-act="wetTips">Wet mode tips</button>${TEST() ? '<button class="link" data-act="goto" data-v="testlog">Test log</button>' : ''}</section>`;
 },
 
 taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
   <p>The app ignores accidental touches from rain, snow and gloves. Tap like this and every press counts.</p>
-  <ol class="tips">
-    <li><b>Use the flat pad of one finger</b><span>Not the tip, a nail or a knuckle.</span></li>
-    <li><b>Press, pause, then lift straight off</b><span>A quick brush is ignored on purpose. A button darkens while your press is held.</span></li>
-    <li><b>One finger only</b><span>A second finger, or a thumb or palm resting on the screen, cancels the tap.</span></li>
-    <li><b>Lift where you pressed</b><span>Sliding off a button cancels it, so you can change your mind.</span></li>
-    <li><b>Nothing happened? Press a little longer, not harder</b><span>Wipe water and snow off the case. Touchscreen gloves work; thick gloves usually don't.</span></li>
-  </ol>
-  <button class="btn tryit" data-act="tapTry">${S.tries ? `✓ ${S.tries} tap${S.tries > 1 ? 's' : ''} registered. Try a few more.` : 'Practise here: tap this box'}</button>
+  ${TIPS}
+  <button class="btn tryit" data-act="tapTry">${tryTxt()}</button>
   <button class="btn go" data-act="tapsDone">Got it</button></section>`,
 
 obs: () => `<section class="pad">${stepHead(1, 'Category')}<h2>Tap the category</h2>
@@ -1527,22 +1570,27 @@ hist: () => {
   const h = history(S.ev.guest.cred);
   return `<section class="pad">${stepHead(4, 'Earlier events')}<h2>${h.length} earlier event${h.length > 1 ? 's' : ''} for this pass</h2>
   <div class="list">${h.map(e => `<div class="ev warn"><span class="c">${e.sev}</span><span>${esc(e.obs.join('; '))}</span>
-    <small>${when(e.start)} · ${esc(where(e.observed))} · ${esc(outName(e.out))} · ${esc(e.staff)}${e.sample ? ' · sample record' : ''}</small></div>`).join('')}</div>
+    <small>${when(e.start)} · ${esc(where(e.observed))} · ${esc(outLabel(e))} · ${esc(e.staff)}${e.sample ? ' · sample record' : ''}</small></div>`).join('')}</div>
   <p class="note">Consider the Microsoft Form route for repeat events.</p>
   <button class="btn go" data-act="goto" data-v="sev">Continue</button></section>`;
 },
 
 sev: () => {
-  const v = S.ev.sev;
+  const v = S.ev.sev, b = v == null ? null : bandOf(v), w = wet();
   return `<section class="pad">${stepHead(4, 'Severity and outcome')}<h2>How severe was it?</h2>
   <label class="toggle"><input type="checkbox" id="cal" ${S.showCal ? 'checked' : ''}> Show calibration examples (sample wording, not policy)</label>
-  <div class="sev"><div class="track" id="track" role="slider" aria-label="Severity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v ?? ''}" tabindex="0">
-    ${v == null ? '' : `<div class="thumb" style="top:${v}%">${v}</div>`}</div>
-  <div class="outs">${OUT.map((o, i) => `<button class="tile b${i} ${S.ev.out === o.k ? 'on' : ''}" data-act="out" data-i="${i}">${esc(o.name)}<small>${o.lo}–${o.hi}</small>${S.showCal ? `<em>${esc(o.cal)}</em>` : ''}</button>`).join('')}</div></div>
-  <button class="btn go" data-act="sevDone" ${S.ev.out ? '' : 'disabled'}>Continue</button></section>`;
+  <div class="sevread"><span class="n" id="sevN" aria-hidden="true">${v ?? '–'}</span><span><b id="sevB">${b ? esc(b.name) + ' range' : 'Set the severity'}</b><small id="sevR">${b ? b.lo + '–' + b.hi + ' · ' : ''}drag the bar, or use − / +</small></span><span class="vh" role="status" aria-live="polite" id="sevLive"></span></div>
+  <div class="sev${w ? ' wet' : ''}"><div class="track" id="track" role="slider" aria-label="Severity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v ?? ''}" aria-valuetext="${v == null ? 'Not set' : v + ', ' + esc(b.name) + ' range'}" tabindex="0">
+    <i class="tk" style="top:50%"><span>50</span></i><i class="tk" style="top:75%"><span>75</span></i>
+    <div class="thumb${v == null ? ' off' : ''}" style="top:${v ?? 50}%"><i></i><i></i><i></i></div></div>
+  <div class="outs" id="outs">${outTiles()}</div></div>
+  <div class="sevpm${w ? ' wet' : ''}"><button class="btn back" data-act="sevStep" data-v="-1" aria-label="Severity minus 1">− 1</button><button class="btn back" data-act="sevStep" data-v="1" aria-label="Severity plus 1">+ 1</button></div>
+  <p class="note" id="sevDiff" role="status"${sevDiffers() ? '' : ' hidden'}>Outcome differs from the severity band</p>
+  <button class="btn go" data-act="sevDone" ${sevReady() ? '' : 'disabled'}>Continue</button>
+  <p class="note" id="sevNeed"${sevReady() ? ' hidden' : ''}>Set the severity and tap an outcome.</p></section>`;
 },
 
-inc: () => `<section class="pad">${stepHead(5, 'Quiz with incentive')}<h2>Offer the quiz and the incentive</h2>
+inc: () => `<section class="pad">${stepHead(5, 'Feedback with quiz')}<h2>Offer the quiz and the incentive</h2>
   <p class="script">“Take the quick safety quiz on this leaflet. It's optional, and when you finish it you get a reward.”</p>
   <div class="leaflet"><div class="qr">QR code<br>on leaflet</div><div><strong>Hand over a Safety Refresher leaflet</strong><p class="note">The quiz needs no pass number and nothing is recorded about the guest.</p></div></div>
   <div class="card wm" data-wm="PROPOSAL" style="min-height:140px;justify-content:center"><strong style="font:700 26px 'Barlow Condensed'">Reward to be decided</strong>
@@ -1574,7 +1622,7 @@ review: () => {
   return `<section class="pad">${stepHead(6, 'Review and save')}<h2>Check and save</h2>
   <div class="code">${group(e.short)}</div><p class="ref">${esc(e.ref)}</p>
   <dl>${row(e.obs.length > 1 ? e.obs.length + ' categories' : 'Category', e.obs.map(esc).join('<br>'), 'obs')}${row('Observed at', esc(where(e.observed)), 'loc')}${row('Guest', (e.guest && e.guest.desc ? `<span class="revpic">${sketch(e.guest.desc)}</span>` : '') + esc(describe(e.guest)), 'guest')}
-  ${row('Severity and outcome', `${e.sev} · ${esc(outName(e.out))}`, 'sev')}${row('Notes', esc(e.notes) || '—', 'notes')}${e.audio === 'local' ? row('Voice note', 'Recorded' + (e.audioSecs ? ' (' + e.audioSecs + ' s)' : '') + ' · sent after the event syncs', 'notes') : ''}
+  ${row('Severity and outcome', `${e.sev} · ${esc(outLabel(e))}`, 'sev')}${row('Notes', esc(e.notes) || '—', 'notes')}${e.audio === 'local' ? row('Voice note', 'Recorded' + (e.audioSecs ? ' (' + e.audioSecs + ' s)' : '') + ' · sent after the event syncs', 'notes') : ''}
   ${row('When', when(e.start) + (e.later ? ' · entered later' : ''), '')}
   ${row('Logged at (GPS)', L ? `${L.lat}, ${L.lng} · ±${L.acc} m at ${hms(L.ts)}${L.sats ? ' · ' + L.sats.used + ' satellites' : ''}${L.acc > 20 ? ' · low accuracy' : ''}` : 'No fix yet', '')}</dl>
   ${gpsPanel()}
@@ -1592,7 +1640,7 @@ evd: () => {
   <div class="code">${e.short ? group(e.short) : 'Sample'}</div>
   ${d ? `<div class="bigpic">${guestThumb(d, 300, 600).replace(/ width="300" height="600"/, '')}</div><p class="who">${esc(guestText(d) || d.type || 'Guest')}</p>` : `<p class="who">${esc(describe(e.guest))}</p>`}
   <dl>${row(e.obs && e.obs.length > 1 ? e.obs.length + ' categories' : 'Category', (e.obs || []).map(esc).join('<br>'))}${row('Observed at', esc(where(e.observed)))}${row('When', when(e.start) + (e.later ? ' · entered later' : ''))}
-  ${d && !(e.guest.cred || e.guest.name) ? '' : row('Guest', esc(describe(e.guest)))}${row('Severity and outcome', `${e.sev ?? '—'} · ${esc(outName(e.out))}`)}${row('Notes', esc(e.notes) || '—')}${row('Logged by', esc(e.ref.slice(0, 4)))}</dl>
+  ${d && !(e.guest.cred || e.guest.name) ? '' : row('Guest', esc(describe(e.guest)))}${row('Severity and outcome', `${e.sev ?? '—'} · ${esc(outLabel(e))}`)}${row('Notes', esc(e.notes) || '—')}${row('Logged by', esc(e.ref.slice(0, 4)))}</dl>
   <p class="ref">${esc(e.ref)}</p></section>`;
 },
 
@@ -1601,19 +1649,31 @@ saved: () => `<section class="pad" style="justify-content:center;text-align:cent
   <button class="btn go" data-act="goto" data-v="home">Done</button></section>`,
 
 confirm: () => `<section class="confirm"><button class="btn back" data-act="cback">↑ Back</button>
-  <div class="sum${S.conf.pic ? ' pic' : ''}">${S.conf.pic ? `<div class="sumpic">${S.conf.pic}</div>` : ''}<small>${esc(S.conf.label)}</small>${S.conf.map ? '<div class="cmapbox" role="img" aria-label="Map of where it was observed"><div id="cmap"></div><span class="zcopy">© ULLR</span></div>' : ''}${S.conf.map && !S.conf.map.poly ? `<strong class="coords">${esc(S.conf.value)}</strong>` : Array.isArray(S.conf.value) ? `<ul class="obsl${S.conf.value.length > 1 ? ' many' : ''}">${S.conf.value.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : `<strong>${esc(S.conf.value)}</strong>`}${S.conf.more ? `<button class="link" data-act="cmore">${esc(S.conf.more[0])}</button>` : ''}</div>
+  <div class="sum${S.conf.pic ? ' pic' : ''}">${S.conf.pic ? `<div class="sumpic">${S.conf.pic}</div>` : ''}<small>${esc(S.conf.label)}</small>${S.conf.map ? '<div class="cmapbox"><div id="cmap" role="img" aria-label="Map of where it was observed"></div><span class="zcopy">© ULLR</span><span class="zsize" id="zsize"></span><div class="zbtns"><button class="zb" data-act="cz" data-v="1" aria-label="Zoom in">+</button><button class="zb" data-act="cz" data-v="-1" aria-label="Zoom out">−</button></div></div>' : ''}${S.conf.map && !S.conf.map.poly ? `<strong class="coords">${esc(S.conf.value)}</strong>` : Array.isArray(S.conf.value) ? `<ul class="obsl${S.conf.value.length > 1 ? ' many' : ''}">${S.conf.value.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : `<strong>${esc(S.conf.value)}</strong>`}${S.conf.more ? `<button class="link" data-act="cmore">${esc(S.conf.more[0])}</button>` : ''}</div>
   <button class="btn go" data-act="cnext">Continue ↓</button></section>`
 };
 
+// 1.13 top bar: no app name; staff code (+ 'N to sync') over the full mountain name; Wet mode, GPS on flows, Cancel or Sign out.
+const syncTxt = n => n ? ` · <span class="q" id="syncN" data-n="${n}">${n} to sync</span>` : '';
+const wetBtn = () => `<button class="wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet mode: ${wet() ? 'on' : 'off'} on this phone"><span class="tg" aria-hidden="true"><i></i></span>Wet mode</button>`;
+function renderBar() {
+  const signed = S.staff && S.screen !== 'login', flow = S.ev && S.screen !== 'saved';
+  if (S.screen === 'install') { bar.innerHTML = '<span class="sp"></span>' + (HOSTED && !INSTALLED() ? '<button class="chip instchip" data-act="instOpen">Install</button>' : ''); return; }
+  const n = HOSTED ? queuedN() : S.events.filter(e => !e.sample).length;
+  bar.innerHTML = `${signed ? `<span class="who2"><small>${esc(S.staff.code)}<span id="syncSpan">${syncTxt(n)}</span></small><b>${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}</b></span>` : ''}<span class="sp"></span>${wetBtn()}${gpsOn() ? gpsChip() : ''}${flow ? '<button class="link" data-act="cancel">Cancel</button>' : signed ? '<button class="link" data-act="logout">Sign out</button>' : ''}`;
+  fitBar();
+}
+// If the bar would overflow (narrow phone, fallback font), shorten '2 to sync' to '2 ↑' first.
+function fitBar() {
+  const over = () => bar.scrollWidth > bar.clientWidth + 1;
+  bar.classList.remove('tight', 'tighter'); if (!over()) return;
+  const s = document.getElementById('syncN'); if (s) { s.textContent = s.dataset.n + ' ↑'; if (!over()) return; }
+  bar.classList.add('tight'); if (over()) bar.classList.add('tighter');
+}
 const gpsOn = () => (S.ev && S.screen !== 'saved') || S.screen === 'newobs' || S.screen === 'skiout' || (S.screen === 'pin' && S.pinObs);
 function render() {
   const signed = S.staff && S.screen !== 'login';
-  bar.innerHTML = `<b>Misty</b>${signed ? `<span class="chip">${esc(S.staff.code)}</span><span class="chip" title="${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}">${S.mountain === 'B' ? 'BC' : 'WH'}</span>` : ''}<span class="sp"></span>
-   ${HOSTED && !INSTALLED() && !mistyInstall.state('misty.install.staff').never && !mistyInstall.state('misty.install.staff').done ? '<button class="chip instchip" data-act="instOpen">Install</button>' : ''}
-   ${signed ? `<button class="chip wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet weather mode: ${wet() ? 'on' : 'off'} on this phone"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z" fill="currentColor"/></svg>Wet weather</button>` : ''}
-   ${gpsOn() ? gpsChip() : ''}
-   ${signed && !(S.ev && S.screen !== 'saved') ? `<span class="chip q">${HOSTED ? (queuedN() ? queuedN() + ' queued' : 'synced') : S.events.filter(e => !e.sample).length + ' queued'}</span>` : ''}
-   ${S.ev && S.screen !== 'saved' ? '<button class="link" data-act="cancel">Cancel</button>' : signed ? '<button class="link" data-act="logout">Sign out</button>' : ''}`;
+  renderBar();
   if (mmap) { mmap.remove(); mmap = null; mmLayer = null; }
   if (cmap) { cmap.remove(); cmap = null; }
   if (S.screen !== 'read') stopReader();
@@ -1623,6 +1683,7 @@ function render() {
   if (S.screen === 'install') { if (!TL.instShown) { TL.instShown = true; const d = mistyInstall.current(); tlog('install_shown', null, null, {platform: d.platform, browser: d.browser}); } } else TL.instShown = false;
   if (S.screen === 'read' && HOSTED) startReader();
   if (S.screen === 'sev') bindSlider();
+  if (S.screen === 'confirm') cmapSize();
   if (S.screen === 'pin') initMap();
   if (S.screen === 'home') { S.watch.min = Math.floor(Date.now() / 60000); fetchWatch(); }
   if (S.screen === 'loc') initMini();
@@ -1685,7 +1746,7 @@ function startGps() {
 function gpsChip() {
   if (GPS.status === 'off') return '';
   const f = GPS.fix, q = f ? quality(f.acc) : 'none';
-  const txt = f ? `GPS ±${Math.round(f.acc)} m` : GPS.status === 'error' ? 'GPS off' : 'GPS…';
+  const txt = f ? `±${Math.round(f.acc)} m` : GPS.status === 'error' ? 'off' : '…'; // 1.13: dot and accuracy only
   return `<span id="gpsChip" class="gchip q-${q} ${f ? '' : 'q-search'}" title="GPS accuracy"><i></i>${txt}</span>`;
 }
 function gpsPanel() {
@@ -1712,7 +1773,7 @@ function gpsPanel() {
 }
 function paintGps() {
   const c = document.getElementById('gpsChip'), html = gpsChip();
-  if (c) c.outerHTML = html || '<span id="gpsChip"></span>';
+  if (c && c.outerHTML !== html) { c.outerHTML = html || '<span id="gpsChip"></span>'; fitBar(); }
   const pnl = document.getElementById('gpsPanel'); if (pnl) pnl.outerHTML = gpsPanel();
 }
 let meDot = null, meCircle = null;
@@ -1802,20 +1863,31 @@ function refreshLoc(first) {
   mmLayer = L.layerGroup().addTo(mmap);
   const all = L.latLngBounds(MAP_BOUNDS), fix = GPS.best || GPS.fix, inMap = fix && all.contains([fix.lat, fix.lng]);
   if (GPS.fix) L.circleMarker([GPS.fix.lat, GPS.fix.lng], { radius: 6, color: '#fff', weight: 2.5, fillColor: '#1d6fd6', fillOpacity: 1, interactive: false }).addTo(mmLayer);
-  if (z && z.polygon) { L.polygon(z.polygon, ZONE_STYLE).addTo(mmLayer); mmap.fitBounds(L.latLngBounds(z.polygon), { maxZoom: 17, padding: [36, 16], animate: !first }); return; }
+  if (z && z.polygon) { L.polygon(z.polygon, ZONE_STYLE).addTo(mmLayer); mmap.fitBounds(L.latLngBounds(z.polygon), { maxZoom: 15, padding: [36, 16], animate: !first }); return; } // 1.13: never closer than z15, so the surroundings show
   mmap.fitBounds(all, { animate: false });
   if (!z && inMap) { const m = mmap; getDem().then(dem => { if (m !== mmap || (S.ev && S.ev.zsel) || !dem) return; const u = MistyUphill.frame(m, dem, { lat: fix.lat, lng: fix.lng }, { bounds: MAP_BOUNDS });
     if (u) L.polyline(u.path, { color: '#ff5f00', weight: 3, opacity: 0.5, dashArray: '6 6', interactive: false }).addTo(mmLayer); }); }
 }
 // Still map tile with the pin on the 'Observed at' confirmation.
 let cmap = null;
+// 1.13: opens at z15 (about 1 km across) so runs, lifts and buildings are in view; +/- and pinch from z14 to z17, zoom stays on the pin, no panning.
+const CONF_ZOOM = 15;
 function initCmap(p) {
   const el = document.getElementById('cmap'); if (!el || !window.L) return;
-  cmap = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.5, minZoom: 13, maxZoom: 19 });
+  cmap = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: 'center', scrollWheelZoom: 'center', doubleClickZoom: 'center', boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.5, minZoom: p.poly ? 13 : 14, maxZoom: 17 });
   packLayer({ minZoom: 13 }).addTo(cmap);
-  if (p.poly) { L.polygon(p.poly, ZONE_STYLE).addTo(cmap); cmap.fitBounds(L.latLngBounds(p.poly), { maxZoom: 17, padding: [24, 24], animate: false }); return; }
-  cmap.setView([p.lat, p.lng], PIN_ZOOM, { animate: false });
-  L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: '<div class="pinmark"></div>', iconSize: [0, 0] }), interactive: false }).addTo(cmap);
+  if (p.poly) { L.polygon(p.poly, ZONE_STYLE).addTo(cmap); cmap.fitBounds(L.latLngBounds(p.poly), { maxZoom: CONF_ZOOM, padding: [24, 24], animate: false }); }
+  else {
+    cmap.setView([p.lat, p.lng], CONF_ZOOM, { animate: false });
+    L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: '<div class="pinmark"></div>', iconSize: [0, 0] }), interactive: false }).addTo(cmap);
+  }
+  cmap.on('zoomend', cmapSize); cmapSize();
+}
+function cmapSize() {
+  if (!cmap) return;
+  const b = cmap.getBounds(), c = cmap.getCenter(), m = cmap.distance([c.lat, b.getWest()], [c.lat, b.getEast()]), z = cmap.getZoom();
+  const el = document.getElementById('zsize'); if (el) el.textContent = m < 950 ? `About ${Math.max(50, Math.round(m / 50) * 50)} m across` : `About ${(m / 1000).toFixed(1).replace(/\.0$/, '')} km across`;
+  document.querySelectorAll('.cmapbox .zb').forEach(btn => { btn.disabled = +btn.dataset.v > 0 ? z >= cmap.getMaxZoom() : z <= cmap.getMinZoom(); });
 }
 const zoneGoBtn = () => S.ev && S.ev.zsel ? `<button class="btn go" data-act="zoneGo">Continue with ${esc(S.ev.zsel)}</button>` : '';
 function initMap() {
@@ -1845,21 +1917,42 @@ function initMap() {
     const note = document.getElementById('pinNote'); if (note) note.textContent = 'Pin at ' + P.pin.lat.toFixed(5) + ', ' + P.pin.lng.toFixed(5) + '. Tap again to move it.';
   });
 }
-function setSev(v) {
-  v = Math.max(0, Math.min(100, Math.round(v)));
-  S.ev.sev = v; S.ev.out = OUT.find(o => v >= o.lo && v <= o.hi).k;
-  const th = document.querySelector('.thumb'), tr = document.getElementById('track');
-  if (!th) { render(); return; }
-  th.style.top = v + '%'; th.textContent = v; tr.setAttribute('aria-valuenow', v);
-  document.querySelectorAll('.outs .tile').forEach((b, i) => b.classList.toggle('on', OUT[i].k === S.ev.out));
-  document.querySelector('[data-act=sevDone]').disabled = false;
+// 1.13 severity: the number is in the readout above the slider (never under the finger); the band's tile is outlined, but the outcome is the staff member's tap.
+const sevReady = () => S.ev && S.ev.sev != null && !!S.ev.out;
+const sevDiffers = () => S.ev && S.ev.sev != null && S.ev.out && bandOf(S.ev.sev).k !== (S.ev.out === 'inc' ? 'fb' : S.ev.out);
+function outTiles() {
+  const v = S.ev.sev, mk = v == null ? null : bandOf(v).k, tag = '<span class="mtag">MATCHES SEVERITY</span>';
+  const cal = o => S.showCal ? `<em>${esc(o.cal)}</em>` : '';
+  return OUT.map((o, i) => { const cls = `tile ${o.k === 'fb' ? 'bfb' : 'b' + (i + 1)}${S.ev.out === o.k ? ' on' : ''}${mk === o.k ? ' match' : ''}`;
+    const tile = `<button class="${cls}" data-act="out" data-i="${i}" aria-pressed="${S.ev.out === o.k}">${mk === o.k ? tag : ''}${esc(o.name)}<small>${o.lo}–${o.hi}</small>${cal(o)}</button>`;
+    return o.k !== 'fb' ? tile : `<div class="fbt">${tile}<label class="qi"><input type="checkbox" id="qiBox"${S.ev.qi ? ' checked' : ''}> with quiz / incentive</label><small class="qin">Requires leaflet</small></div>`; }).join('');
 }
+const SEVL = {last: 0, t: null};
+function sevAnnounce() {
+  const el = document.getElementById('sevLive'); if (!el || S.ev.sev == null) return;
+  const go = () => { SEVL.last = Date.now(); SEVL.t = null; const v = S.ev && S.ev.sev; if (v != null && el.isConnected) el.textContent = v + ', ' + bandOf(v).name + ' range'; };
+  const wait = 500 - (Date.now() - SEVL.last); if (wait <= 0) go(); else if (!SEVL.t) SEVL.t = setTimeout(go, wait);
+}
+function sevPaint() {
+  const tr = document.getElementById('track'); if (!tr) { render(); return; }
+  const v = S.ev.sev, b = v == null ? null : bandOf(v), th = tr.querySelector('.thumb');
+  th.classList.toggle('off', v == null); if (v != null) th.style.top = v + '%';
+  document.getElementById('sevN').textContent = v ?? '–';
+  document.getElementById('sevB').textContent = b ? b.name + ' range' : 'Set the severity';
+  document.getElementById('sevR').textContent = (b ? b.lo + '–' + b.hi + ' · ' : '') + 'drag the bar, or use − / +';
+  tr.setAttribute('aria-valuenow', v ?? ''); tr.setAttribute('aria-valuetext', b ? v + ', ' + b.name + ' range' : 'Not set');
+  const outs = document.getElementById('outs'), html = outTiles(); if (outs.dataset.h !== html) { outs.innerHTML = html; outs.dataset.h = html; }
+  document.getElementById('sevDiff').hidden = !sevDiffers();
+  document.querySelector('[data-act=sevDone]').disabled = !sevReady(); document.getElementById('sevNeed').hidden = sevReady();
+  sevAnnounce();
+}
+function setSev(v) { S.ev.sev = Math.max(0, Math.min(100, Math.round(v))); sevPaint(); }
 function bindSlider() {
   const tr = document.getElementById('track');
   const at = e => { const r = tr.getBoundingClientRect(); setSev((e.clientY - r.top) / r.height * 100); };
   tr.addEventListener('pointerdown', e => { tr.setPointerCapture(e.pointerId); at(e); });
   tr.addEventListener('pointermove', e => { if (tr.hasPointerCapture(e.pointerId)) at(e); });
-  tr.addEventListener('keydown', e => { const d = {ArrowDown:5, ArrowUp:-5, PageDown:25, PageUp:-25}[e.key]; if (d) { e.preventDefault(); setSev((S.ev.sev ?? 0) + d); } });
+  tr.addEventListener('keydown', e => { const d = {ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1, PageDown:10, PageUp:-10}[e.key]; if (d) { e.preventDefault(); setSev((S.ev.sev ?? 50) + d); } });
 }
 
 function setGuest(patch) { S.ev.guest = Object.assign({}, S.ev.guest, patch); if (patch.cred) fetchHistory(patch.cred); }
@@ -1951,7 +2044,7 @@ function stopRec() { keepNotes(); if (REC.mr && REC.mr.state !== 'inactive') REC
 const alertNote = t => { const n = document.querySelector('.rec, [data-act=recStart]'); if (n) n.insertAdjacentHTML('afterend', `<p class="note" role="alert">${esc(t)}</p>`); };
 
 function afterGuest() { return S.ev.guest && history(S.ev.guest.cred).length ? 'hist' : 'sev'; }
-function afterSev() { return {fb:'notes', inc:'inc', qs:'qs', san:'san'}[S.ev.out]; }
+function afterSev() { return S.ev.out === 'fb' ? (S.ev.qi ? 'inc' : 'notes') : {inc:'inc', qs:'qs', san:'san'}[S.ev.out]; }
 
 // ---------- 1.9 part 2: Watch for ----------
 const REPORT = {safety: ' · seen by other safety staff', other_dept: ' · seen by staff, other department', guest: ' · reported by a guest'};
@@ -2274,11 +2367,11 @@ const ACT = {
       await fetchZones(); go(afterLogin()); sync(); mapStart(); }
     catch (e) { msg.textContent = e.offline ? 'No connection. Signing in needs a connection.' : e.message; } },
   relogin: () => go('login'),
-  tapTry: () => { S.tries = (S.tries || 0) + 1; render(); },
+  tapTry: () => { S.tries = (S.tries || 0) + 1; tlog('wet_practise', null, S.tries); const ov = document.querySelector('#wetov .tryit'); if (ov) ov.textContent = tryTxt(); else render(); },
   tapsDone: () => { save('misty.tapsSeen', true); S.tries = 0; go('home'); },
   logout: () => { const n = HOSTED ? queuedN() : 0;
     if (n && !S.logoutArmed) { S.logoutArmed = true; S.syncMsg = n + ' event(s) or observation(s) have not synced yet. They stay on this phone and are sent when ' + S.staff.code + ' signs in again. Tap Sign out again to continue.'; render(); setTimeout(() => S.logoutArmed = false, 8000); return; }
-    S.logoutArmed = false; S.syncMsg = ''; skiEnd(); S.ski = null; S.pinObs = false; S.no = null; S.qd = null; S.vobs = null; S.homeNote = ''; S.watch.list = null; S.watch.json = ''; stopGps(); save('misty.wetMine', null); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
+    S.logoutArmed = false; S.syncMsg = ''; skiEnd(); S.ski = null; S.pinObs = false; S.no = null; S.qd = null; S.vobs = null; S.homeNote = ''; S.watch.list = null; S.watch.json = ''; stopGps(); save('misty.wetMine', null); wetHelp(false); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
   mapDl: () => mapDownload(),
   mapSkip: () => { MAP.skip = true; render(); },
   iosBrowser: () => { save('misty.iosBrowserOk', true); mapDownload(); },
@@ -2328,8 +2421,10 @@ const ACT = {
     setGuest({desc: d}); const y = window.scrollY; render(); window.scrollTo(0, y); },
   descDone: () => { const d = (S.ev.guest && S.ev.guest.desc) || {}; S.conf = {label: 'Description', value: describe({desc: d}), pic: sketch(d), back: 'desc', next: 'guest'}; go('confirm'); },
   guestDone: () => { S.conf = {label: 'Guest', value: describe(S.ev.guest), pic: S.ev.guest && S.ev.guest.desc ? sketch(S.ev.guest.desc) : null, back: 'guest', next: S.ret || afterGuest()}; go('confirm'); },
-  out: el => { const o = OUT[el.dataset.i]; setSev(Math.round((o.lo + o.hi) / 2)); },
-  sevDone: () => { S.conf = {label: 'Severity ' + S.ev.sev, value: outName(S.ev.out), back: 'sev', next: afterSev()}; go('confirm'); },
+  out: el => { const o = OUT[el.dataset.i]; S.ev.out = o.k; if (o.k !== 'fb') S.ev.qi = false; sevPaint(); },
+  sevStep: el => setSev((S.ev.sev ?? 50) + +el.dataset.v),
+  cz: el => { if (!cmap) return; const z = Math.max(cmap.getMinZoom(), Math.min(cmap.getMaxZoom(), Math.round(cmap.getZoom()) + +el.dataset.v)); cmap.setZoom(z, { animate: false }); cmapSize(); },
+  sevDone: () => { S.conf = {label: 'Severity ' + S.ev.sev, value: outLabel(S.ev), back: 'sev', next: afterSev()}; go('confirm'); },
   qsRead: () => { S.qsBack = true; go('read'); },
   notesDone: () => { if (REC.mr) { stopRec(); return; } S.ev.notes = document.getElementById('notesIn').value.trim(); go('review'); },
   gpsRestart: () => { startGps(); render(); },
@@ -2340,7 +2435,13 @@ const ACT = {
     if (HOSTED) sync().then(() => { if (S.screen === 'saved') render(); }); },
   cback: () => { if (S.nav && S.nav[S.nav.length - 1] === S.conf.back) S.nav.pop(); go(S.conf.back, true); },
   back: () => goBack(),
-  wetToggle: () => { save('misty.wetMine', !wet()); tlog('wet', null, wet() ? 'on' : 'off'); render(); },
+  wetToggle: () => { keepNotes(); const on = !wet(); save('misty.wetMine', on); tlog('wet', null, on ? 'on' : 'off');
+    if (S.screen === 'login') renderBar(); else render(); // re-rendering sign-in would clear what was typed
+    const key = 'misty.wetHelped.' + ((S.staff && S.staff.code) || '-');
+    if (on && !load(key, false)) { save(key, true); wetHelp(true); tlog('wet_helper', null, 'shown'); } else toast(on ? 'Wet mode on' : 'Wet mode off'); },
+  wetTips: () => { wetHelp(true); tlog('wet_helper', null, 'tips'); },
+  wetGot: () => { tlog('wet_helper', null, 'got_it'); wetHelp(false); },
+  wetOffHelp: () => { tlog('wet_helper', null, 'turn_off'); wetHelp(false); keepNotes(); save('misty.wetMine', false); tlog('wet', null, 'off'); if (S.screen === 'login') renderBar(); else render(); toast('Wet mode off'); },
   cnext: () => { const n = S.conf.next; if (n === 'review') S.ret = null; go(n); },
   cmore: () => go(S.conf.more[1])
 };
@@ -2350,6 +2451,7 @@ let down = null; const live = new Set();
 const unpress = () => document.querySelectorAll('[data-act].down').forEach(b => b.classList.remove('down'));
 document.addEventListener('pointerdown', e => { live.add(e.pointerId); unpress(); const el = e.target.closest('[data-act]'); down = el && live.size === 1 ? {el, t: performance.now(), x: e.clientX, y: e.clientY} : null; if (down && !el.disabled) el.classList.add('down'); });
 document.addEventListener('pointercancel', e => { live.delete(e.pointerId); down = null; unpress(); });
+document.addEventListener('change', e => { if (e.target.id !== 'qiBox' || !S.ev) return; S.ev.qi = e.target.checked; if (S.ev.qi) S.ev.out = 'fb'; sevPaint(); const b = document.getElementById('qiBox'); if (b) b.focus(); });
 document.addEventListener('pointerup', e => {
   live.delete(e.pointerId); unpress();
   const el = e.target.closest('[data-act]'); const d = down; down = null;

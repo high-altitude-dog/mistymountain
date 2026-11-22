@@ -171,3 +171,10 @@ CREATE TABLE IF NOT EXISTS testlog (
   received_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS testlog_phone ON testlog(phone, at);
+
+-- 1.13 (Canvas 46/47): 'Quiz with incentive' merges into Feedback with a quiz / incentive checkbox.
+-- Existing 'inc' events become Feedback + quiz_incentive, keeping their severity. To reverse (rows from before 1.13 only):
+--   UPDATE events SET outcome='inc', quiz_incentive=false WHERE quiz_incentive AND received_at < '<1.13 deploy time>';
+-- The check constraint still allows 'inc', so that reversal needs no schema change.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS quiz_incentive boolean NOT NULL DEFAULT false;
+UPDATE events SET outcome='fb', quiz_incentive=true WHERE outcome='inc';
