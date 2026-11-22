@@ -34,7 +34,7 @@ The two sides talk through JSON mailboxes stored on the canvas. Each mailbox has
 ## Session start (do this every time a session opens here)
 
 1. Arm the comment watch: `ArtifactComments` `action: "watch"` with the canvas link. This is the **real interrupt**: a canvas comment the user sends with **Send to Claude** wakes this session right away.
-2. Arm the poll: `CronCreate` recurring, cron `*/4 * * * *`, with this prompt: `Bus check: read project/bus/to-code.json on the Misty canvas and handle any new messages per CLAUDE.md. If there are none, reply with one short line and do nothing else.` Cron jobs are session-only and expire after 7 days, so re-arm them in each new session. Check `CronList` first so you don't create a duplicate.
+2. Arm the poll: `CronCreate` recurring, cron `7,22,37,52 * * * *` (every 15 minutes), with the prompt in "Cheap bus check" below. Cron jobs are session-only and expire after 7 days, so re-arm them in each new session. Check `CronList` first so you don't create a duplicate.
 3. Run one bus check right away.
 
 ## On each bus check
@@ -43,6 +43,33 @@ The two sides talk through JSON mailboxes stored on the canvas. Each mailbox has
 2. Handle each new message: do the task, answer the question, or note the info.
 3. Publish `to-canvas.json` once with your new `acked_through`, plus any replies or `done` messages.
 4. Tell the user in one line, for example: "Bus: 2 in from Canvas (Events capacity column, Staff roles). Sent 1 reply. Canvas will see it on its next turn."
+
+## Cheap bus check
+
+The poll prompt (use it verbatim in `CronCreate`):
+
+> Bus check (cheap): launch an Agent with model haiku, effort low, and this prompt: "Use the Artifact tool, action read, url https://claude.ai/artifact/MHwxs4DTda9KSnzvmeB4Mf, paths project/bus/to-code.json and project/bus/to-canvas.json. Take acked_through from to-canvas.json. Reply with one line: 'NONE' if no message in to-code.json has seq greater than it, else 'NEW' followed by each such message's seq and subject. Do nothing else." If it says NONE, reply 'Bus: nothing new' and stop. If it says NEW, handle those messages per CLAUDE.md.
+
+The user's "Send to Claude" canvas comments still interrupt immediately; the poll is only the fallback.
+
+## Model and effort per job (agreed with the user, 22 Nov)
+
+Use the cheapest model that does the job well. The user has authorized subagents for the jobs below (this overrides the default of only spawning them when asked). Give each one exact, self-contained instructions, and have it report only results or failures.
+
+| Job | Model, effort |
+| --- | --- |
+| Bus check, acks, 'nothing new' | haiku, low (the poll above) |
+| BACKLOG.md, SERVER.md, deploy logs, board text and pill edits with exact strings | haiku or sonnet, low |
+| Translations into the 5 guest languages, wording passes | sonnet, medium (flag for native review) |
+| Writing and running tests, fixing test scripts | sonnet, medium (reuse the saved harnesses; report failures only) |
+| Code review before a bigger deploy | sonnet, medium |
+| Feature design, schema/API, security review, hard bugs | the main session (opus), high |
+
+Also:
+- Keep bus messages short: what changed and the 'Canvas:' lines; no test narratives (a count is enough). Add a one-line `summary` to each message.
+- Read files in parts (offset/limit, grep with context); never read the whole staff page.
+- Batch work into fewer deploys where safe; changes to live behaviour still deploy on their own.
+- After a backlog item ships, a fresh session is cheaper than a long one: the state lives in BACKLOG.md, SERVER.md and the bus.
 
 ## When to message Canvas
 
