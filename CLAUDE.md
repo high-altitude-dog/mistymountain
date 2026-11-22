@@ -66,6 +66,7 @@ Use the cheapest model that does the job well. The user has authorized subagents
 | Feature design, schema/API, security review, hard bugs | the main session (opus), high |
 
 Also:
+- Canvas publishes (bus files, boards) must come from the main session: the canvas refuses a publish from a session that didn't read the latest version, and subagents count as separate sessions. Subagents prepare the file; the main session reads the live copy and publishes it.
 - Keep bus messages short: what changed and the 'Canvas:' lines; no test narratives (a count is enough). Add a one-line `summary` to each message.
 - Read files in parts (offset/limit, grep with context); never read the whole staff page.
 - Batch work into fewer deploys where safe; changes to live behaviour still deploy on their own.

@@ -156,3 +156,18 @@ CREATE TABLE IF NOT EXISTS observations (
 );
 CREATE INDEX IF NOT EXISTS observations_day ON observations(mountain, seen_at DESC);
 ALTER TABLE events ADD COLUMN IF NOT EXISTS observation_ref text;
+-- 1.9 part 3 Test mode: rows made while it is on are flagged and kept out of statistics, Lift Access, exports and
+-- non-test phones; every tap is logged per phone for timing analysis. 'Clear test data' removes all of it.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS test boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS testlog (
+  id        bigserial PRIMARY KEY,
+  phone     text NOT NULL,
+  session   text,
+  staff     text,
+  at        timestamptz NOT NULL,
+  screen    text, action text, target text, value text,
+  ms_prev   integer, ms_guest integer, guest_seq integer,
+  extra     jsonb,
+  received_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS testlog_phone ON testlog(phone, at);
