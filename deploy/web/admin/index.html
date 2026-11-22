@@ -5,11 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Misty admin</title>
 <link rel="icon" href="/staff/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="/staff/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Misty Admin">
+<meta name="theme-color" content="#0d0f12">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="leaflet.css">
 <script src="leaflet.js"></script>
 <script src="../shared/guest-sketch.js"></script>
+<script src="../shared/install-help.js"></script>
 <style>
 :root{--ink:#0d0f12;--mute:#5b6068;--line:#dcddd9;--soft:#e6e6e3;--bg:#f4f4f2;--go:#ff5f00;--ok:#2e7d4f;--okl:#9fd3b2;--red:#c62828;--amber:#b26a00}
 *{box-sizing:border-box}
@@ -88,6 +93,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}
 .mprev img,.mprev video{display:block;max-width:100%;max-height:260px;border-radius:8px;background:#000;margin:0 auto}
 .exit{display:inline-block;white-space:nowrap;margin-right:6px}
 .hold-soon{background:#fff1cc;color:#6b4400}.hold-on{background:#ffd9c2;color:#8a3000}
+.instban{border-left:6px solid var(--go, #ff5f00)}
 .soft{padding:14px;border-radius:10px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
 tr.confirm td{background:#fdf1f1}
 </style>
@@ -168,10 +174,24 @@ const LOADERS = {
 
 const P = {};
 const QSTAT = {live: 'Live (random)', exam: 'Every exam', quiz: 'Every quiz', both: 'Every exam and quiz', paused: 'Paused', draft: 'Draft'};
+// 1.12 Install as an app (admin): helpers, the dashboard banner and Settings > Install as an app.
+const INSTALLED = () => mistyInstall.installedNow || mistyInstall.current().installed;
+function installSteps(withTabs) {
+  const d = mistyInstall.current(), tab = S.instTab, other = tab && tab !== 'This device' && mistyInstall.OTHER[tab];
+  const list = (st, notes) => `<ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px">${st.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${(notes || []).map(n => `<p class="sub">${esc(n)}</p>`).join('')}`;
+  return `<p class="sub">${esc(d.label)}</p>
+    ${withTabs ? `<div class="tabs" role="tablist">${['This device', ...Object.keys(mistyInstall.OTHER)].map(k => `<button role="tab" aria-selected="${(tab || 'This device') === k}" data-act="instTab" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}
+    ${other ? list(other.steps, other.notes) : list(d.steps, d.notes)}
+    ${!other && d.canPrompt ? '<div class="row"><button class="btn go" data-act="instPrompt">Install Misty Admin</button></div>' : ''}
+    ${!other && d.openIn ? `<div class="row"><button class="btn sm" data-act="instCopy">Copy the link</button><span class="sub" id="instMsg" role="status"></span></div>` : ''}`;
+}
+const installBanner = () => INSTALLED() || !mistyInstall.due('misty.install.admin') ? '' : `<section class="card instban" aria-label="Install as an app"><div class="row" style="justify-content:space-between;align-items:center;gap:12px">
+  <div><b>Install the admin panel as an app</b><p class="sub" style="margin:2px 0 0">It opens in its own window from your dock, taskbar or home screen, and is quicker to reach.</p></div>
+  <div class="row"><button class="btn go sm" data-act="${mistyInstall.bip ? 'instPrompt' : 'instHelp'}">Install</button><button class="btn sm" data-act="instLater">Not now</button></div></div></section>`;
 P.dashboard = () => {
   const d = S.data.sum; if (!d) return '<p class="empty">Loading…</p>';
   const tot = Object.values(d.outcomes30).reduce((a, b) => a + b, 0), max = Math.max(1, ...d.days.map(x => x.n));
-  return `<header class="top"><div><h1>Dashboard</h1><p class="sub">${S.mtn === 'B' ? 'Blackcomb' : S.mtn === 'W' ? 'Whistler' : 'Both mountains'} · times in Pacific time</p></div>
+  return `${installBanner()}<header class="top"><div><h1>Dashboard</h1><p class="sub">${S.mtn === 'B' ? 'Blackcomb' : S.mtn === 'W' ? 'Whistler' : 'Both mountains'} · times in Pacific time</p></div>
     <a class="btn" href="#events">All events</a></header>
   <div class="grid">
     <div class="card stat"><span class="sub">Events today</span><span class="n">${d.today}</span></div>
@@ -333,12 +353,14 @@ const BANDS = [['fb', 0, 25], ['inc', 26, 50], ['qs', 51, 75], ['san', 76, 100]]
 const SETSUB = [['zones', 'Zones', "Zone names and the geofences staff see as each zone's picture."], ['staff', 'Staff app', 'Options for the staff phones, such as Wet weather mode.'],
   ['events', 'Events', 'Categories and the outcome bands on the severity slider.'], ['lift', 'Lift Access', 'How Lift Access reads the Quick Sandbag List, and its API user and password.'],
   ['pending', 'Pending holds', 'Passes waiting for their hold to start at 00:00, and what happened to each one.'],
+  ['install', 'Install as an app', 'Install the admin panel as an app on this computer or device, with steps for other devices.'],
   ['data', 'Data', 'How long data is kept, exports, and demo data.'], ['audit', 'Audit log', 'Every change, export and removal, with who made it.']];
 function setStatus(id) {
   const s = S.data.set, zs = S.data.zones || [];
   if (id === 'zones') { const d = zs.filter(z => z.polygon).length; return [d === zs.length ? 'ok' : 'warn', `${d} of ${zs.length} geofences drawn`]; }
   if (id === 'staff') return [s.wetWeather ? 'ok' : 'off', 'Wet weather mode: ' + (s.wetWeather ? 'on' : 'off')];
   if (id === 'events') return ['ok', `${OBS_TYPES.length} categories · ${BANDS.length} outcome bands`];
+  if (id === 'install') return INSTALLED() ? ['ok', 'Installed on this device'] : ['off', 'Not installed on this device'];
   if (id === 'pending') { const n = (S.data.pending || []).filter(p => !p.closed_at).length; return [n ? 'warn' : 'off', n ? `${n} start at 00:00` : 'None waiting']; }
   if (id === 'lift') { const fresh = s.lastRead && Date.now() - new Date(s.lastRead) < 300000; return [fresh ? 'ok' : 'bad', 'Last read ' + (s.lastRead ? ago(s.lastRead) : 'never')]; }
   if (id === 'data') return ['off', (s.nextDelete ? 'Next deletion ' + new Date(s.nextDelete).toLocaleDateString('en-CA', {dateStyle: 'medium'}) : 'Nothing due for deletion') + (S.demo && S.demo.events ? ' · demo data present' : '')];
@@ -360,6 +382,8 @@ P.settings = () => {
       <p class="sub">Each phone downloads the map once after signing in, before staff can start logging, and keeps it through app updates. When the map data here changes, phones download only the parts that changed. Staff can continue without the map (zones only) if the download fails; those events are marked in the export.</p></section>`,
     events: () => `<section class="card"><h2 class="h">Categories</h2><ol style="margin:0;padding-left:22px">${OBS_TYPES.map(o => `<li>${esc(o)}</li>`).join('')}</ol><p class="sub">Step 1 of a new event in the staff app. Staff can also tap <b>Other</b> and type their own category; it's saved as "Other: …".</p></section>
       <section class="card"><h2 class="h">Outcome bands on the severity slider</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Outcome</th></tr></thead><tbody>${BANDS.map(([k, lo, hi]) => `<tr><td class="num" style="text-align:left">${lo}–${hi}</td><td><span class="pill o-${k}">${esc(OUT[k])}</span></td></tr>`).join('')}</tbody></table></div></section>`,
+    install: () => `<section class="card"><h2 class="h">${INSTALLED() ? 'Installed on this device' : 'Install the admin panel as an app'}</h2>
+      ${INSTALLED() ? '<p>The admin panel is running as an app on this device.</p>' : `<p>As an app it opens in its own window from your dock, taskbar or home screen. The staff app installs separately, from <a href="/staff/">/staff/</a> on the phone.</p>${installSteps(true)}`}</section>`,
     pending: () => { const ps = S.data.pending || [], open = ps.filter(p => !p.closed_at), done = ps.filter(p => p.closed_at);
       const how = p => p.closed_how === 'moved to list' ? 'Hold started: moved to the list' : p.closed_how === 'already on list' ? 'Hold started: the pass was already on the list' : p.closed_how === 'passed' ? 'Passed the Safety Refresher before the hold' : esc(p.closed_how || '');
       const row = p => `<tr><td class="code"><button class="btn sm" data-act="reveal" data-id="q${p.id}" title="Show the full number">${S.reveal['q' + p.id] ? fmtPass(p.pass_number) : mask(p.pass_number)}</button></td>
@@ -513,7 +537,7 @@ function render() {
   root.innerHTML = `<div class="wrap"><nav aria-label="Admin"><div class="brand"><b>Misty</b><span>Admin</span></div>
     ${isAdmin() ? `<label>Mountain<select data-chg="mtn"><option value="B" ${S.mtn === 'B' ? 'selected' : ''}>Blackcomb</option><option value="W" ${S.mtn === 'W' ? 'selected' : ''}>Whistler</option><option value="" ${!S.mtn ? 'selected' : ''}>Both mountains</option></select></label>` : ''}
     <div class="nav">${NAV.filter(n => isAdmin() || !n[3]).map(([k, l, svg]) => `<a href="#${k}" class="${S.page === k ? 'on' : ''}" ${S.page === k ? 'aria-current="page"' : ''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${svg}</svg>${l}</a>`).join('')}</div>
-    <div class="who"><span>${esc(S.me.name || S.me.code)} · ${esc(S.me.code)} · ${isAdmin() ? 'Admin' : 'Staff'}</span><a href="/staff/" style="color:#e8e8e6">Open the staff app</a><button data-act="logout">Sign out</button></div></nav>
+    <div class="who"><span>${esc(S.me.name || S.me.code)} · ${esc(S.me.code)} · ${isAdmin() ? 'Admin' : 'Staff'}</span><a href="/staff/" style="color:#e8e8e6">Open the staff app</a>${INSTALLED() ? '' : '<a href="#settings/install" style="color:#e8e8e6">Install as an app</a>'}<button data-act="logout">Sign out</button></div></nav>
     <main>${S.demo && S.demo.events ? '<p class="msg" role="note" style="padding:6px 12px;background:#fff7e0;border-left:6px solid #c98a00">Includes demo data</p>' : ''}${S.msg ? `<p class="msg ${S.msg.err ? 'err' : ''}" role="status">${esc(S.msg.text)}</p>` : ''}${P[S.page]()}</main></div>${drawer()}`;
   if (S.page !== 'settings' || S.setSub !== 'zones') S.zedit = null;
   zMount();
@@ -598,6 +622,11 @@ const A = {
   genLift: () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', r = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => a[x % a.length]).join('');
     S.liftEdit = {user: 'liftaccess-' + r(4).toLowerCase(), password: r(24)}; render(); },
   cancelLift: () => { S.liftEdit = null; render(); },
+  instHelp: () => { location.hash = '#settings/install'; },
+  instLater: () => { mistyInstall.snooze('misty.install.admin', 14); render(); },
+  instTab: el => { S.instTab = el.dataset.v; render(); },
+  instPrompt: async () => { const e = mistyInstall.bip; if (!e) { location.hash = '#settings/install'; return; } e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === 'accepted') mistyInstall.set('misty.install.admin', {done: true}); } catch (x) {} mistyInstall.bip = null; render(); },
+  instCopy: async () => { const m = document.getElementById('instMsg'); try { await navigator.clipboard.writeText(location.origin + '/admin/'); if (m) m.textContent = 'Link copied.'; } catch (x) { if (m) m.textContent = location.origin + '/admin/'; } },
   rmPending: async el => { const v = await ask({title: 'Remove ' + mask(el.dataset.p) + ' before its hold starts?', body: 'The hold will not start, so the guest can keep loading lifts without passing the Safety Refresher. The reason goes in the audit log.', fields: [{name: 'reason', label: 'Reason', required: true}], ok: 'Remove', danger: true}); if (!v) return;
     try { await api('/admin/pending/' + el.dataset.id + '/clear', {method: 'POST', body: {reason: v.reason}}); flash('Removed. Its hold will not start.'); show('settings'); } catch (e) { flash(e.message, true); } },
   askRm: el => { S.rm = String(el.dataset.id); render(); const i = document.querySelector('#rmF input'); if (i) i.focus(); },
@@ -671,6 +700,7 @@ async function reloadEditQ(id, note) {
   b.outerHTML = mediaBlock(q);
   const m = document.getElementById('mediaMsg'); if (m && note) m.textContent = note;
 }
+mistyInstall.onchange = () => { if (mistyInstall.installedNow) mistyInstall.set('misty.install.admin', {done: true}); render(); };
 if (S.me) api('/me').then(m => { Object.assign(S.me, m); save('misty.admin', S.me); route(); }).catch(() => {});
 route();
 }
