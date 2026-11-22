@@ -149,6 +149,48 @@ dl{margin:0;display:grid;gap:2px}
 .rec{display:flex;flex-direction:column;gap:10px}.rec audio{width:100%}
 .recdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--red);animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
 @media (prefers-reduced-motion:no-preference){main>*{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(10px)}}}
+/* 1.9 part 2: observations (Watch for, New observation, Ski out, Quick describe) */
+.btn .bt{display:flex;flex-direction:column;gap:4px;align-items:center}.btn .bt small{font:500 16px/1.2 Barlow,sans-serif;opacity:.85}
+.btn.big{min-height:220px;font-size:40px}.btn.big .bt small{font-size:19px}
+.btn.obsb{min-height:96px;background:#fff;color:#0d0f12;border:3px solid var(--ink);font-size:30px}
+.btn.skib{min-height:84px;background:transparent;border:3px dashed var(--ink);font-size:28px}
+.wf{display:grid;grid-template-columns:56px minmax(0,1fr) 20px;gap:2px 12px;align-items:center;padding:10px 12px;border:2.5px solid #0d0f12;border-left:10px solid #ff5f00;border-radius:10px;background:#fff;color:#0d0f12;text-align:left;width:100%;font:inherit;cursor:pointer;min-height:72px}
+.wf.pri{border:3px solid #ff5f00;border-left:10px solid #ff5f00}.wf.old{opacity:.6}
+.wf .gt{grid-row:1/5;grid-column:1;line-height:0;background:#fff;border-radius:8px}.wf .ph{display:block;width:56px;height:112px;background:#d9dbde;border-radius:8px}
+.wf>b,.wf>.wh,.wf>small,.wf>.tags{grid-column:2}.wf>b{font:700 21px/1.1 'Barlow Condensed',sans-serif}.wf>.wh{font-size:15px}.wf>small{color:#5b6068;font-size:14px}
+.wf .chev{grid-row:1/5;grid-column:3;font:700 30px/1 'Barlow Condensed',sans-serif;color:#5b6068}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font:700 13px 'Barlow Condensed',sans-serif;margin:0 4px 0 0;letter-spacing:.02em}.tag.p{background:#ff5f00;color:#111}.tag.f{background:#b3261e;color:#fff}.tag.s{background:#0d0f12;color:#fff}
+.olabel{align-self:flex-start;background:var(--go);color:#111;font:700 18px 'Barlow Condensed',sans-serif;padding:6px 12px;border-radius:8px}
+.infobox{background:var(--card);border-left:6px solid #1f5fbf;padding:12px 14px;border-radius:10px;font-size:15px}
+.btn.xl{min-height:96px;font-size:30px}.btn.red{background:#b3261e;color:#fff}
+.nsc{animation:none!important}
+.tile.c{min-height:56px;font-size:18px;padding:8px 12px}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qd{display:flex;flex-direction:column;gap:12px}
+.qdrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.qdrow .tile{min-height:56px;justify-content:center;text-align:center;font-size:19px;padding:6px 4px}
+.qdmain{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
+.qfig{position:sticky;top:8px;width:150px;padding:6px 4px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;display:block}.qfig svg{width:100%;height:auto;display:block}
+.qdparts{display:flex;flex-direction:column;gap:6px}
+.qdp{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:center;min-height:48px;padding:3px 6px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.qdp.on{border-color:var(--go);box-shadow:0 0 0 2px var(--go);background:light-dark(#fff7f0,#2a1c10)}
+.qdp b{font:700 16px/1.1 'Barlow Condensed',sans-serif;display:block}.qdp small{font:500 13px/1.2 Barlow,sans-serif;color:var(--mute);display:block;overflow-wrap:anywhere}
+.qsws{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.qsw{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;padding:3px 0;border:2px solid transparent;border-radius:10px;background:none;color:var(--ink);font:600 12px/1.1 'Barlow Condensed',sans-serif;cursor:pointer}
+.qsw.on{border-color:var(--go);background:light-dark(#fff7f0,#2a1c10)}.qsw[disabled]{opacity:.35}
+.qsws.wet{grid-template-columns:repeat(4,minmax(0,1fr))}.qsws.wet .qsw{font-size:16px;min-height:100px}
+.qd .rf{border:2.5px solid #ff5f00;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:light-dark(#fff7f0,#2a1c10)}
+.qd .rf h3{margin:0;font:700 20px 'Barlow Condensed',sans-serif;display:flex;align-items:center;gap:8px}
+.qd .rf h3 button{margin-left:auto;min-height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font:700 17px 'Barlow Condensed',sans-serif;cursor:pointer}
+.sty{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.sty button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px;padding:4px 2px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 13px 'Barlow Condensed',sans-serif;cursor:pointer}.sty button.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.slots{display:flex;gap:8px;flex-wrap:wrap}.slots button{display:flex;align-items:center;gap:6px;min-height:44px;padding:2px 12px 2px 6px;border:2px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);font:600 15px 'Barlow Condensed',sans-serif;cursor:pointer}.slots button.on{border-color:#ff5f00;box-shadow:0 0 0 2px #ff5f00}.slots i{width:28px;height:28px;border-radius:50%;border:1.5px solid #8a8f98;display:block}
+.qd .seg.s{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}.qd .seg .tile{min-height:48px}
+.qmore{min-height:52px;font-size:20px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border:2.5px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);font-family:'Barlow Condensed',sans-serif;font-weight:700;cursor:pointer}
+.qage{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.qage .tile{min-height:60px;padding:4px 2px;font-size:15px;flex-direction:column;gap:0;justify-content:center;text-align:center}.qage .tile small{font-size:12px}
+.skihead{display:flex;gap:10px;align-items:center;justify-content:space-between;border:3px dashed var(--ink);border-radius:12px;padding:10px 12px}.skihead b{font:700 22px/1.1 'Barlow Condensed',sans-serif;display:block}.skihead span{display:block;font-size:15px}.skihead .btn{width:auto;flex:none;min-height:52px;padding:8px 18px;background:var(--go);color:var(--goInk);font-size:22px}
+.skihead .link{padding:0 4px;min-height:44px;text-decoration:underline;color:var(--ink)}
+.skiact{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px}.skiact .btn{min-height:68px;font-size:20px;padding:8px 6px}.skiact.wet .btn{min-height:104px}
+.toast{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0d0f12;color:#fff;padding:8px 8px 8px 14px;border-radius:10px;font:600 17px/1.2 'Barlow Condensed',sans-serif}.toast button{min-height:44px;padding:0 16px;border:2px solid #fff;border-radius:8px;background:none;color:#fff;font:700 18px 'Barlow Condensed',sans-serif;cursor:pointer}
+.qd input{font-size:18px}
 /* Leaflet 1.9.4 (BSD-2-Clause) */
 /* required styles */
 
@@ -939,30 +981,85 @@ async function fetchHistory(cred) {
   try { const r = await api('/events/history?pass=' + encodeURIComponent(cred)); S.remote[cred] = r.events; if (S.screen === 'hist') render(); } catch (e) {}
 }
 const unsynced = () => S.events.filter(e => !e.sample && !e.synced);
-const wire = e => ({ref: e.ref, short: e.short, mountain: e.mountain, start: e.start, later: e.later, obs: e.obs, observed: e.observed, logged: e.logged, guest: e.guest, sev: e.sev, out: e.out, notes: e.notes});
-let syncing = false;
+// ---------- 1.9 part 2: observations (a guest seen, not spoken to) ----------
+// Own observations wait in localStorage 'misty.obs' (like events) until they sync; synced ones stay a day for Undo and cancel.
+S.obsq = load('misty.obs', []).filter(o => !o.synced || Date.now() - new Date(o.seenAt) < 36 * 3600e3);
+const saveObsq = () => save('misty.obs', S.obsq);
+const obsUnsynced = () => S.obsq.filter(o => !o.synced);
+const queuedN = () => unsynced().length + obsUnsynced().length;
+const OBS_WIRE = ['ref', 'mountain', 'seenAt', 'categories', 'observed', 'desc', 'reportedBy', 'notes', 'logged', 'priority', 'exit', 'groupId', 'map'];
+const obsWire = o => Object.fromEntries(OBS_WIRE.filter(k => o[k] !== undefined && o[k] !== '' && o[k] !== null).map(k => [k, o[k]]));
+const SESS = {type: 'Skier', pat: {}, lastZone: load('misty.lastZone', null)}; // this session only (type and pattern refinements)
+S.watch = {list: null, mtn: null, at: 0, busy: false, offline: false, json: '', min: 0};
+const idle = () => !live.size && !down;
+function mergeWatch(o) {
+  const w = S.watch; if (!w.list || w.mtn !== o.mountain || w.list.some(x => x.ref === o.ref)) return;
+  w.list.unshift(Object.assign({passes: [], fts: [], staff: o.staff}, o));
+}
+async function syncObs(list) {
+  const r = await api('/observations', {method: 'POST', body: {observations: list.map(obsWire)}});
+  const now = new Date().toISOString();
+  r.saved.forEach(ref => { const o = S.obsq.find(x => x.ref === ref);
+    if (!o) { api('/observations/' + encodeURIComponent(ref), {method: 'DELETE'}).catch(() => {}); return; } // undone while it was on its way
+    o.synced = now; delete o.syncError; mergeWatch(o); });
+  r.errors.forEach(x => { const o = S.obsq.find(y => y.ref === x.ref); if (o) o.syncError = x.error; });
+  saveObsq();
+}
+const wire = e => ({ref: e.ref, short: e.short, mountain: e.mountain, start: e.start, later: e.later, obs: e.obs, observed: e.observed, logged: e.logged, guest: e.guest, sev: e.sev, out: e.out, notes: e.notes, observation_ref: e.observation_ref, map: e.map});
+// Removing an observation that may have reached the server: always DELETE (404 = gone). A failed DELETE is kept in 'misty.obsDel' and retried by sync().
+const obsDelList = () => load('misty.obsDel', []);
+async function delObs(ref) { // returns an Error only when the server refuses (409); anything else counts as removed
+  if (!HOSTED) return null;
+  try { await api('/observations/' + encodeURIComponent(ref), {method: 'DELETE'}); return null; }
+  catch (e) { if (e.status === 404) return null; if (e.status === 409) return e;
+    const l = obsDelList(); if (!l.includes(ref)) { l.push(ref); save('misty.obsDel', l); } return null; }
+}
+async function flushObsDel() {
+  const mine = obsDelList().filter(r => r.split('-')[1] === S.staff.code); if (!mine.length) return;
+  let left = obsDelList();
+  for (const ref of mine) {
+    try { await api('/observations/' + encodeURIComponent(ref), {method: 'DELETE'}); }
+    catch (e) { if (e.status !== 404 && e.status !== 409) { save('misty.obsDel', left); throw e; } }
+    left = left.filter(x => x !== ref);
+  }
+  save('misty.obsDel', left);
+}
+let syncing = false, syncAgain = false;
 async function sync() {
-  if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired || syncing) return;
-  const todo = unsynced().filter(e => !e.syncError), audio = S.events.filter(e => e.synced && e.audio === 'local');
-  if (!todo.length && !audio.length) return;
+  if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
+  if (syncing) { syncAgain = true; return; }
+  const todo = unsynced().filter(e => !e.syncError && e.ref.slice(0, 4) === S.staff.code), audio = S.events.filter(e => e.synced && e.audio === 'local'), todoO = obsUnsynced().filter(o => !o.syncError && o.ref.split('-')[1] === S.staff.code), tombs = obsDelList().some(r => r.split('-')[1] === S.staff.code);
+  if (!todo.length && !audio.length && !todoO.length && !tombs) return;
   syncing = true;
+  let already = null, obsErr = '', sentObs = false;
   try {
+    await flushObsDel(); // undone observations first, so a ghost never comes back
+    if (todoO.length) { // observations first: an event may point at one of them
+      try { await syncObs(todoO); sentObs = true; } catch (e) { if (e.offline || e.status === 401) throw e; obsErr = e.message; }
+    }
     if (todo.length) {
       const r = await api('/events', {method: 'POST', body: {events: todo.map(wire)}});
       r.saved.forEach(ref => { const e = S.events.find(x => x.ref === ref); if (e) e.synced = new Date().toISOString(); });
       r.errors.forEach(x => { const e = S.events.find(y => y.ref === x.ref); if (e) e.syncError = x.error; });
       save('misty.events', S.events);
+      already = (r.alreadyStarted || []).find(x => S.events.some(e => e.ref === x.ref)) || null;
     }
     for (const e of S.events.filter(e => e.synced && e.audio === 'local')) {
       const blob = await idbGet(e.ref).catch(() => null);
       if (blob) await api('/events/' + encodeURIComponent(e.ref) + '/audio', {method: 'PUT', raw: blob});
       e.audio = blob ? 'sent' : null; save('misty.events', S.events); idbDel(e.ref).catch(() => {});
     }
-    S.syncMsg = '';
+    S.syncMsg = obsErr ? 'Sync problem: ' + obsErr : already ? 'Already started by ' + already.by + '. Your event is saved too.' : '';
   } catch (err) {
     if (err.status === 401) { S.syncMsg = 'Your sign-in has expired. Sign in again to send the queue.'; S.staff.expired = true; save('misty.staff', S.staff); }
-    else S.syncMsg = err.offline ? 'No connection. Events are kept on this phone and sent when you are back online.' : 'Sync problem: ' + err.message;
-  } finally { syncing = false; if (!S.ev && S.screen !== 'login') render(); }
+    else S.syncMsg = err.offline ? 'No connection. Events and observations are kept on this phone and sent when you are back online.' : 'Sync problem: ' + err.message;
+  } finally {
+    syncing = false;
+    const qc = document.querySelector('.chip.q'); if (qc) qc.textContent = HOSTED ? (queuedN() ? queuedN() + ' queued' : 'synced') : qc.textContent;
+    if (!S.ev && !['login', 'newobs', 'skiout', 'pin', 'obsview'].includes(S.screen)) render();
+    if (sentObs) fetchWatch(true);
+    if (syncAgain) { syncAgain = false; sync(); }
+  }
 }
 if (HOSTED) { window.addEventListener('online', sync); setInterval(sync, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); }
 // 1.9 Wet weather mode (replaces 3.2's tips switch). The admin sets the default (cached like the zones, default off);
@@ -1105,6 +1202,7 @@ function mapPanel() {
 // Every screen in an event has a Back button: S.nav remembers where the user came from.
 function go(screen, isBack) {
   if (!isBack && S.screen !== screen && S.ev) (S.nav = S.nav || []).push(S.screen);
+  if (screen === 'home' && !S.ev && !S.ski && GPS.status !== 'off') stopGps();
   S.screen = screen; render(); window.scrollTo(0, 0);
 }
 function goBack() {
@@ -1160,13 +1258,19 @@ install: () => {
 home: () => {
   const mine = S.events.slice().reverse().slice(0, 8);
   const st = e => e.sample ? ' · sample record' : !HOSTED ? ' · queued to sync' : e.synced ? ' · synced' : e.syncError ? ' · not accepted: ' + esc(e.syncError) : ' · queued to sync';
-  const lock = workLocked(), dis = lock ? ' disabled aria-describedby="lockWhy"' : '';
-  return `<section class="pad">${S.syncMsg ? `<div class="alert">${esc(S.syncMsg)}${S.staff && S.staff.expired ? '<button class="btn small" data-act="relogin" style="margin-top:8px">Sign in again</button>' : ''}</div>` : ''}
+  const lock = workLocked(), dis = lock ? ' disabled aria-describedby="lockWhy"' : '', cards = watchCards();
+  return `<section class="pad">${S.syncMsg ? `<div class="alert">${esc(S.syncMsg)}${S.staff && S.staff.expired ? '<button class="btn small" data-act="relogin" style="margin-top:8px">Sign in again</button>' : ''}</div>` : ''}${S.homeNote ? `<div class="alert" role="status">${esc(S.homeNote)}</div>` : ''}
   ${mapPanel()}
-  <button class="btn go${lock ? ' locked' : ''}" style="min-height:38vh;font-size:40px" data-act="new"${dis}>New event</button>
+  <button class="btn go big${lock ? ' locked' : ''}" data-act="new"${dis}><span class="bt">New event<small>You are talking with the guest</small></span></button>
+  <button class="btn obsb${lock ? ' locked' : ''}" data-act="newObs"${dis}><span class="bt">New observation<small>Guest seen, not spoken to yet</small></span></button>
+  <button class="btn skib${lock ? ' locked' : ''}" data-act="skiStart"${dis}><span class="bt">Ski out<small>Same place and category for every guest</small></span></button>
   <button class="btn small${lock ? ' locked' : ''}" data-act="newLater"${dis}>Log an event from notes</button>
   ${lock ? '<p class="note" id="lockWhy">Available when the map is on this phone.</p>' : ''}
   ${wet() ? '<button class="btn small" data-act="goto" data-v="taps">Tapping tips</button>' : ''}
+  <h2 style="margin-top:8px">Watch for</h2><p class="note" style="margin-top:-8px">Today · all staff, ${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}</p>
+  ${HOSTED && S.watch.offline ? '<p class="note">No connection: showing only observations saved on this phone.</p>' : ''}
+  <div class="list" id="watch">${cards.map(watchCard).join('') || '<p class="note">Nothing to watch for.</p>'}</div>
+  <p class="note">Tap a guest when you stop them to start an event with these details.</p>
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
     <small>${when(e.start)} · ${esc(outName(e.out))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${HOSTED && !INSTALLED() ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}</section>`;
@@ -1201,13 +1305,14 @@ loc: () => {
   <p class="note">The guest is often stopped somewhere else; the logged location comes from GPS at the end.</p></section>`;
 },
 
-pin: () => `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Tap where it happened</h2>
+pin: () => { const P = pinTarget(), ob = !!S.pinObs;
+  return `<section class="pad">${ob ? '<button class="btn backbtn" data-act="pinBack">↑ Back</button>' : stepHead(2, 'Where was it observed?')}<h2>Tap where it happened</h2>
   <div class="mapwrap"><div id="lmap" role="application" aria-label="Map of the Blackcomb base area. Tap to drop a pin."></div><button type="button" class="locate" data-act="locate">Show me</button>${mapReady() ? '' : '<span class="nomap">Map not on this phone</span>'}</div>
   <p class="note" id="uphillNote" hidden>Map opens on you and the slope above you. Tap + to read run names.</p>
-  <button class="btn go" data-act="pinDone" ${S.ev.pin ? '' : 'disabled'}>Use this pin</button>
-  <p class="note" id="pinNote">${S.ev.pin ? 'Pin at ' + S.ev.pin.lat.toFixed(5) + ', ' + S.ev.pin.lng.toFixed(5) + '. Tap again to move it.' : 'Tap the map to drop a pin. Pinch to zoom. The blue dot is you; the circle is the GPS accuracy.'}</p>
-  <button class="btn back small" data-act="goto" data-v="loc">Back to zones</button>
-  ${gpsPanel()}</section>`,
+  <button class="btn go" data-act="pinDone" ${P.pin ? '' : 'disabled'}>Use this pin</button>
+  <p class="note" id="pinNote">${P.pin ? 'Pin at ' + P.pin.lat.toFixed(5) + ', ' + P.pin.lng.toFixed(5) + '. Tap again to move it.' : 'Tap the map to drop a pin. Pinch to zoom. The blue dot is you; the circle is the GPS accuracy.'}</p>
+  ${ob ? '<button class="btn back small" data-act="pinBack">Back to the form</button>' : '<button class="btn back small" data-act="goto" data-v="loc">Back to zones</button>'}
+  ${gpsPanel()}</section>`; },
 
 guest: () => {
   const g = S.ev.guest || {};
@@ -1251,6 +1356,66 @@ desc: () => {
     return `<div class="part">${partIconFor(p, d)}<div class="pbody"><span>${lab}${d[p] ? ': ' + d[p] : ''}</span><div class="sw">${COLS.map(([n, h]) => `<button aria-label="${lab} ${n}" title="${n}" class="${d[p] === n ? 'on' : ''}" style="background:${h}" data-act="dset" data-f="${p}" data-v="${n}"></button>`).join('')}</div></div></div>`; }).join('')}</div>
   <div class="figure" aria-live="polite">${sketch(d)}<small>Dots = not chosen yet. Tap again to clear.</small></div></div>
   <button class="btn go" data-act="descDone">Use this description</button></section>`;
+},
+
+obsview: () => {
+  const v = S.vobs, o = v && v.o, back = '<button class="btn backbtn" data-act="goto" data-v="home">↑ Back</button>';
+  if (!o) return `<section class="pad">${back}<p class="note">This observation is not on this phone.</p></section>`;
+  const d = obsDesc(o), lock = workLocked(), mine = S.staff && o.staff === S.staff.code, local = obsUnsynced().some(x => x.ref === o.ref);
+  const fts = o.fts || [], passes = o.passes || [], cats = o.categories || [], row = (t, x) => `<div class="rv"><dt>${t}</dt><dd>${x}</dd></div>`;
+  const ob = o.observed || {}, where = ob.zone ? esc(ob.zone) : ob.lat != null ? `Pin ${(+ob.lat).toFixed(5)}, ${(+ob.lng).toFixed(5)}` : '—';
+  const acts = o.eventRef ? `<div class="infobox" role="status">Event started by ${esc(o.eventBy || 'another staff member')}</div>` : v.gone ? '' :
+    `<button class="btn go xl" data-act="obsStart"${lock ? ' disabled' : ''}>Stopped · start event</button>
+    ${lock ? '<p class="note">Available when the map is on this phone.</p>' : ''}
+    <div class="row"><button class="btn" data-act="obsFts"${local ? ' disabled' : ''}>Failure to stop</button><button class="btn" data-act="obsHide"${local ? ' disabled' : ''}>Not this run</button></div>
+    ${local ? '<p class="note">Saved on this phone. It can be tagged or hidden once it has synced.</p>' : ''}`;
+  const cancel = mine && !fts.length && !o.eventRef && !v.gone ? (v.confirm
+    ? `<div class="infobox" role="alert"><b>Cancel it? It is removed completely.</b><div class="row" style="margin-top:8px"><button class="btn small red" data-act="obsCancelYes">Yes, remove it</button><button class="btn small" data-act="obsCancelNo">Keep it</button></div></div>`
+    : '<button class="link" data-act="obsCancel">Cancel this observation</button>') : '';
+  return `<section class="pad evd">${back}<span class="olabel">Observation · not spoken to yet</span>
+  ${d ? `<div class="bigpic" style="width:300px;max-width:100%">${guestThumb(d, 300, 600).replace(/ width="300" height="600"/, '')}</div><p class="who">${esc(guestText(d) || d.type || 'Guest')}</p>` : '<p class="who">No description</p>'}
+  <div>${obsTags(o)}</div>${v.msg ? `<p class="alert" role="alert">${esc(v.msg)}</p>` : ''}${acts}
+  <dl>${row(cats.length > 1 ? cats.length + ' categories' : 'Category', cats.map(esc).join('<br>'))}${row('Where', where + (o.exit ? ' · exit ' + esc(o.exit === 'Not seen' ? 'not seen' : o.exit) : ''))}
+  ${row('Seen', hm(o.seenAt) + ' · ' + ageMin(o) + ' min ago')}${row('Who saw it', esc(o.staff) + ' · ' + esc(WHO[o.reportedBy] || WHO.me))}${row('Notes', esc(o.notes) || '—')}
+  ${passes.length ? row('Seen again', passes.map(p => `${hm(p.at)} · ${esc(p.zone || '—')} · ${esc(p.staff)}`).join('<br>')) : ''}
+  ${fts.length ? row('Failure to stop', fts.map(f => `${hm(f.at)} · ${esc(f.staff)}`).join('<br>')) : ''}</dl>
+  <p class="ref">${esc(o.ref)}</p>
+  <div class="infobox">Starting an event copies the category, place and description, and links the two records. The event then carries on from step 3.</div>${cancel}</section>`;
+},
+
+newobs: () => {
+  const n = S.no, lock = workLocked();
+  return `<section class="pad nsc"><button class="btn backbtn" data-act="noBack">↑ Back</button>
+  <h2>New observation</h2><p class="note">For a guest you have seen but not spoken to. Saved straight away and shown to other staff under Watch for.</p>
+  <span class="step">Category</span>
+  <div class="tiles">${catTiles(n.cats, 'noCat', 'noCatRm')}<button class="tile c${n.otherOpen ? ' zon' : ''}" data-act="noOther" aria-expanded="${!!n.otherOpen}">Other (type it in)</button></div>
+  ${n.otherOpen ? `<div class="otherbox"><label for="otherIn">Type the category</label><textarea id="otherIn" rows="3" maxlength="180" placeholder="For example: skiing inside a closed run"></textarea>
+    <p class="note" id="otherMsg" role="alert"></p><button class="btn go small" data-act="noOtherAdd">Add this category</button></div>` : ''}
+  <span class="step">Where</span>
+  <div class="tiles two">${zoneTiles(n.where === 'zone' ? n.zsel : null, 'noZone')}<button class="tile c${n.where === 'pin' ? ' zon' : ''}" data-act="noPin" aria-pressed="${n.where === 'pin'}">Drop a pin${n.where === 'pin' && n.pin ? '<span class="tick">✓</span>' : ''}</button></div>
+  ${n.where === 'pin' && n.pin ? `<p class="note">Pin at ${n.pin.lat.toFixed(5)}, ${n.pin.lng.toFixed(5)}.</p>` : ''}
+  <span class="step">Who saw it</span>
+  <div class="who">${[['me', 'Me'], ['safety', 'Another safety staff'], ['other_dept', 'Staff, other department'], ['guest', 'A guest']].map(([k, t]) => `<button class="tile c${n.who === k ? ' on' : ''}" data-act="noWho" data-v="${k}" aria-pressed="${n.who === k}">${t}</button>`).join('')}</div>
+  <span class="step">Describe the guest</span>
+  <div class="qd" id="qd">${qdInner()}</div>
+  ${n.err ? `<p class="alert" role="alert" id="noErr">${esc(n.err)}</p>` : ''}
+  <button class="btn go xl" data-act="noSave"${lock ? ' disabled' : ''} style="${wet() ? 'min-height:120px' : ''}">Save observation</button>
+  <p class="note">Time and GPS are added for you. No pass, severity or outcome: nobody has spoken to the guest yet.</p></section>`;
+},
+
+skiout: () => {
+  const k = S.ski, cat = k.cat;
+  const head = `<div class="skihead"><div><b>SKI OUT · ${esc(k.zone || 'choose a zone')}</b><span>${esc(cat)} · seen by me · <button class="link" data-act="skiChange">change</button></span></div><button class="btn" data-act="skiEnd">End</button></div>`;
+  if (k.pick) return `<section class="pad nsc">${head}<h2>Place and category</h2><p class="note">Every guest you save in this ski-out gets this place and category.</p>
+    <span class="step">Where</span><div class="tiles two">${zoneTiles(k.zone, 'skiZone')}</div>
+    <span class="step">Category</span><div class="tiles">${OBS.map((o, i) => `<button class="tile c${cat === o ? ' on' : ''}" data-act="skiCat" data-i="${i}" aria-pressed="${cat === o}">${esc(o)}${cat === o ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
+    <button class="btn go xl" data-act="skiPicked"${k.zone ? '' : ' disabled'}>${k.zone ? 'Start with ' + esc(k.zone) : 'Choose a zone first'}</button></section>`;
+  const hasLast = !!k.hist.length;
+  return `<section class="pad nsc">${head}
+  <div class="qd" id="qd">${qdInner()}</div>
+  <div class="skiact${wet() ? ' wet' : ''}"><button class="btn" data-act="skiSame"${hasLast ? '' : ' disabled'}>Same as last</button><button class="btn" data-act="skiPlus"${hasLast ? '' : ' disabled'}>+1 with last</button><button class="btn go" data-act="skiSave">Save</button></div>
+  <p class="note" id="skiNote"><span id="skiGrp">${S.qd.group ? 'This guest will be grouped with the last one. ' : ''}</span><span id="skiCount">${k.count} saved this ski-out</span>. Save clears the screen for the next guest; place and category stay until you tap End.</p>
+  <div id="skitoast" style="position:sticky;bottom:8px;z-index:5">${skiToastHtml()}</div></section>`;
 },
 
 hist: () => {
@@ -1335,13 +1500,14 @@ confirm: () => `<section class="confirm"><button class="btn back" data-act="cbac
   <button class="btn go" data-act="cnext">Continue ↓</button></section>`
 };
 
+const gpsOn = () => (S.ev && S.screen !== 'saved') || S.screen === 'newobs' || S.screen === 'skiout' || (S.screen === 'pin' && S.pinObs);
 function render() {
   const signed = S.staff && S.screen !== 'login';
   bar.innerHTML = `<b>Misty</b>${signed ? `<span class="chip">${esc(S.staff.code)}</span><span class="chip" title="${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}">${S.mountain === 'B' ? 'BC' : 'WH'}</span>` : ''}<span class="sp"></span>
    ${HOSTED && !INSTALLED() && !mistyInstall.state('misty.install.staff').never && !mistyInstall.state('misty.install.staff').done ? '<button class="chip instchip" data-act="instOpen">Install</button>' : ''}
    ${signed ? `<button class="chip wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet weather mode: ${wet() ? 'on' : 'off'} on this phone"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z" fill="currentColor"/></svg>Wet weather</button>` : ''}
-   ${S.ev && S.screen !== 'saved' ? gpsChip() : ''}
-   ${signed && !(S.ev && S.screen !== 'saved') ? `<span class="chip q">${HOSTED ? (unsynced().length ? unsynced().length + ' queued' : 'synced') : S.events.filter(e => !e.sample).length + ' queued'}</span>` : ''}
+   ${gpsOn() ? gpsChip() : ''}
+   ${signed && !(S.ev && S.screen !== 'saved') ? `<span class="chip q">${HOSTED ? (queuedN() ? queuedN() + ' queued' : 'synced') : S.events.filter(e => !e.sample).length + ' queued'}</span>` : ''}
    ${S.ev && S.screen !== 'saved' ? '<button class="link" data-act="cancel">Cancel</button>' : signed ? '<button class="link" data-act="logout">Sign out</button>' : ''}`;
   if (mmap) { mmap.remove(); mmap = null; mmLayer = null; }
   if (cmap) { cmap.remove(); cmap = null; }
@@ -1351,6 +1517,7 @@ function render() {
   if (S.screen === 'read' && HOSTED) startReader();
   if (S.screen === 'sev') bindSlider();
   if (S.screen === 'pin') initMap();
+  if (S.screen === 'home') { S.watch.min = Math.floor(Date.now() / 60000); fetchWatch(); }
   if (S.screen === 'loc') initMini();
   if (S.screen === 'confirm' && S.conf && S.conf.map) initCmap(S.conf.map);
   const cal = document.getElementById('cal'); if (cal) cal.onchange = () => { S.showCal = cal.checked; render(); };
@@ -1379,6 +1546,7 @@ function gpsUpdate(fix) {
   if (!GPS.best || fix.acc <= GPS.best.acc || Date.now() - GPS.best.ts > 120000) GPS.best = Object.assign({ sats: GPS.sats }, fix);
   if (S.ev) S.ev.logged = { lat: +GPS.best.lat.toFixed(6), lng: +GPS.best.lng.toFixed(6), acc: Math.round(GPS.best.acc), ts: GPS.best.ts, sats: GPS.best.sats || null, source: GPS.source };
   paintGps(); if (lmap) showMe(false);
+  if (S.ski) skiGps();
 }
 function simulate(why) {
   GPS.source = 'simulated'; GPS.msg = why; let t = 0; const base = [50.10955, -122.93098];
@@ -1449,6 +1617,8 @@ function showMe(center) {
   if (center) lmap.setView(ll, 17);
 }
 let lmap = null, lmarker = null, tileIndex = null;
+// The pin screen serves the event flow (S.ev) and, from New observation, the observation form (S.no).
+const pinTarget = () => S.pinObs ? S.no : S.ev;
 const PIN_ZOOM = 16.5;
 const packCache = {};
 const getPack = name => packCache[name] || (packCache[name] = fetch('tiles/' + name + '.jpg').then(r => { if (!r.ok) throw new Error('pack ' + r.status); return r.arrayBuffer(); }));
@@ -1469,7 +1639,7 @@ function clearUphill() {
 // frame the staff member plus the fall line above them. Returns false to keep the normal view.
 function frameUphill(map, fix) {
   return getDem().then(dem => {
-    if (!dem || map !== lmap || S.ev.pin) return false;
+    if (!dem || map !== lmap || pinTarget().pin) return false;
     const u = MistyUphill.frame(map, dem, { lat: fix.lat, lng: fix.lng }, { bounds: MAP_BOUNDS });
     if (!u) return false;
     clearUphill();
@@ -1553,19 +1723,19 @@ function initMap() {
   // Open zoomed in far enough to read run and lift names: on the existing pin, else on the selected zone's geofence,
   // else on the GPS fix, else mid-mountain. With a fix and no pin or zone, reframe on the fix plus the likely event area uphill.
   const fix = GPS.best || GPS.fix, inMap = f => f && L.latLngBounds(MAP_BOUNDS).contains([f.lat, f.lng]);
-  const zp = S.ev.zsel && (zoneBy(S.ev.zsel) || {}).polygon;
+  const P = pinTarget(), zp = P.zsel && (zoneBy(P.zsel) || {}).polygon;
   if (zp) L.polygon(zp, ZONE_STYLE).addTo(lmap);
-  if (S.ev.pin) { lmarker = L.marker(S.ev.pin, { icon }).addTo(lmap); lmap.setView(S.ev.pin, PIN_ZOOM); }
+  if (P.pin) { lmarker = L.marker(P.pin, { icon }).addTo(lmap); lmap.setView(P.pin, PIN_ZOOM); }
   else if (zp) lmap.fitBounds(L.latLngBounds(zp), { maxZoom: 17, padding: [24, 24] });
   else if (inMap(fix)) { lmap.setView([fix.lat, fix.lng], PIN_ZOOM); frameUphill(lmap, fix); }
   else lmap.setView(L.latLngBounds(MAP_BOUNDS).getCenter(), PIN_ZOOM);
   showMe(false);
   lmap.on('click', e => {
     clearUphill();
-    S.ev.pin = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
+    P.pin = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
     if (lmarker) lmarker.setLatLng(e.latlng); else lmarker = L.marker(e.latlng, { icon }).addTo(lmap);
     const btn = document.querySelector('[data-act=pinDone]'); if (btn) btn.disabled = false;
-    const note = document.getElementById('pinNote'); if (note) note.textContent = 'Pin at ' + S.ev.pin.lat.toFixed(5) + ', ' + S.ev.pin.lng.toFixed(5) + '. Tap again to move it.';
+    const note = document.getElementById('pinNote'); if (note) note.textContent = 'Pin at ' + P.pin.lat.toFixed(5) + ', ' + P.pin.lng.toFixed(5) + '. Tap again to move it.';
   });
 }
 function setSev(v) {
@@ -1586,11 +1756,20 @@ function bindSlider() {
 }
 
 function setGuest(patch) { S.ev.guest = Object.assign({}, S.ev.guest, patch); if (patch.cred) fetchHistory(patch.cred); }
-async function newEvent(later) { S.otherOpen = false;
+async function newEvent(later, from) { S.otherOpen = false;
   S.ev = {start: new Date(), obs: [], observed: null, guest: null, sev: null, out: null, notes: '', later: !!later, logged: null};
   const clash = () => S.events.some(e => e.ref && e.ref.startsWith(S.ev.prefix + '-'));
   await makeRef(S.ev); while (clash()) { S.ev.start = new Date(S.ev.start.getTime() + 1000); await makeRef(S.ev); }
-  S.ret = null; S.nav = []; startGps(); go('obs');
+  S.ret = null; S.nav = []; startGps();
+  if (from) { // 1.9 part 2: 'Stopped · start event' copies the observation, links the two records and carries on from step 3
+    const ob = from.observed || {};
+    S.ev.obs = (from.categories || []).slice();
+    if (ob.zone) { S.ev.observed = {zone: ob.zone}; S.ev.zsel = ob.zone; } else if (ob.lat != null) { S.ev.observed = {lat: +ob.lat, lng: +ob.lng}; S.ev.pin = {lat: +ob.lat, lng: +ob.lng}; }
+    if (obsDesc(from)) S.ev.guest = {desc: JSON.parse(JSON.stringify(from.desc))};
+    S.ev.observation_ref = from.ref;
+    S.screen = 'loc'; S.nav = ['obs']; go('guest'); return; // Back still reaches steps 2 and 1
+  }
+  go('obs');
 }
 // ---- pass reading (hosted): camera barcode + NFC at the same time ----
 const READER = {stream: null, timer: null, nfc: null};
@@ -1667,13 +1846,290 @@ const alertNote = t => { const n = document.querySelector('.rec, [data-act=recSt
 function afterGuest() { return S.ev.guest && history(S.ev.guest.cred).length ? 'hist' : 'sev'; }
 function afterSev() { return {fb:'notes', inc:'inc', qs:'qs', san:'san'}[S.ev.out]; }
 
+// ---------- 1.9 part 2: Watch for ----------
+const REPORT = {safety: ' · seen by other safety staff', other_dept: ' · seen by staff, other department', guest: ' · reported by a guest'};
+const WHO = {me: 'Saw it themselves', safety: 'Seen by other safety staff', other_dept: 'Seen by staff, other department', guest: 'Reported by a guest'};
+const ageMin = o => Math.max(0, Math.floor((Date.now() - new Date(o.seenAt)) / 60000));
+const hm = iso => { const p = tparts(new Date(iso)); return p.hour + ':' + p.minute; };
+const obsWhere = o => !o.observed ? '—' : o.observed.zone ? o.observed.zone : 'Pin';
+const obsDesc = o => o && o.desc && Object.keys(o.desc).length ? o.desc : null;
+function obsTags(o) {
+  const t = [];
+  if (o.priority) t.push('<span class="tag p">PRIORITY</span>');
+  if ((o.passes || []).length) t.push(`<span class="tag s">SEEN ${o.passes.length + 1}×</span>`);
+  if ((o.fts || []).length) t.push(`<span class="tag f">FAILED TO STOP ×${o.fts.length}</span>`);
+  return t.join('');
+}
+// Server list for this mountain plus this phone's own not-yet-synced observations (only those when offline), newest first.
+function watchCards() {
+  const w = S.watch, list = w.offline || !w.list || w.mtn !== S.mountain ? [] : w.list.slice(), have = new Set(list.map(o => o.ref));
+  const own = obsUnsynced().filter(o => o.mountain === S.mountain && !o.eventRef && !have.has(o.ref)).map(o => Object.assign({passes: [], fts: []}, o)).sort((a, b) => new Date(b.seenAt) - new Date(a.seenAt));
+  return own.concat(list);
+}
+function watchCard(o) {
+  const d = obsDesc(o), tags = obsTags(o), n = ageMin(o);
+  return `<button class="wf${o.priority ? ' pri' : ''}${n > 30 ? ' old' : ''}" data-act="openObs" data-ref="${esc(o.ref)}"><span class="gt">${d ? guestThumb(d, 56, 112) : '<span class="ph"></span>'}</span>
+    <b>${esc((o.categories || []).join(' + '))}</b>${tags ? `<span class="tags">${tags}</span>` : ''}<span class="wh">${esc(obsWhere(o))}${REPORT[o.reportedBy] || ''}</span>
+    <small>${hm(o.seenAt)} · ${n} min ago · ${esc(o.staff)}</small><span class="chev" aria-hidden="true">›</span></button>`;
+}
+async function fetchWatch(force) {
+  const w = S.watch;
+  if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired || w.busy || (!force && Date.now() - w.at < 3000)) return;
+  w.busy = true; w.at = Date.now();
+  let changed = false;
+  try {
+    const mtn = S.mountain, r = await api('/observations?mountain=' + mtn), j = JSON.stringify(r.observations);
+    changed = j !== w.json || w.offline || w.mtn !== mtn; w.json = j; w.list = r.observations; w.mtn = mtn; w.offline = false;
+  } catch (e) { changed = !w.offline; w.offline = true; }
+  w.busy = false;
+  if (S.screen === 'home' && idle() && (changed || w.min !== Math.floor(Date.now() / 60000))) render();
+}
+setInterval(() => { if (S.screen === 'home') fetchWatch(true); }, 15000);
+const dropWatch = ref => { const w = S.watch; if (w.list) { w.list = w.list.filter(x => x.ref !== ref); w.json = ''; } };
+const patchWatch = o => { const w = S.watch; if (w.list) { const i = w.list.findIndex(x => x.ref === o.ref); if (i >= 0) { w.list[i] = o; w.json = ''; } } };
+let homeNoteT = 0;
+function flashHome(t) { S.homeNote = t; clearTimeout(homeNoteT); homeNoteT = setTimeout(() => { S.homeNote = ''; if (S.screen === 'home' && idle()) render(); }, 20000); }
+const keepY = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+
+// ---------- Quick describe (used by New observation and Ski out; state in S.qd) ----------
+const TITLE_PART = {Helmet: 'Helmet', Toque: 'Helmet', 'No helmet': 'Helmet', Goggles: 'Goggles', Sunglasses: 'Goggles', 'No goggles': 'Goggles', 'Goggle straps': 'Goggle straps',
+  Hood: 'Upper clothing', Jacket: 'Upper clothing', Hoodie: 'Upper clothing', 'T-shirt': 'Upper clothing', Gloves: 'Gloves', Shorts: 'Lower clothing', Pants: 'Lower clothing',
+  Poles: 'Poles', Skis: 'Skis/board', Snowboard: 'Skis/board', 'Ski boots': 'Boots', 'Snowboard boots': 'Boots'};
+const qdParts = d => partsFor(d).filter(p => !(p === 'Goggle straps' && wearOf(d, 'Goggles') !== 'Goggles'));
+const qdZone = () => S.screen === 'skiout' ? S.ski && S.ski.zone : S.no && S.no.where === 'zone' ? S.no.zsel : null;
+const exitsFor = z => (z && (zoneBy(z) || {}).exits) || [];
+function qdInit(d) { S.qd = {d: d || {type: SESS.type}, sel: 'Helmet', rf: null, more: false, notes: '', exit: '', pri: false, group: null}; }
+function qdFix() {
+  const q = S.qd, d = q.d, ps = qdParts(d);
+  if (!ps.includes(q.sel)) q.sel = ps[0];
+  if (q.rf && (q.rf.part !== q.sel || !patOf(d, q.rf.part))) q.rf = null;
+  if (d.pat) { Object.keys(d.pat).forEach(p => { if (!patOf(d, p)) delete d.pat[p]; }); if (!Object.keys(d.pat).length) delete d.pat; }
+}
+// The description as saved: only what was chosen.
+function qdClean(d) { const c = JSON.parse(JSON.stringify(d)); if (c.pat) { Object.keys(c.pat).forEach(p => { if (!patOf(c, p)) delete c.pat[p]; }); if (!Object.keys(c.pat).length) delete c.pat; } return c; }
+function qdNext() {
+  const d = S.qd.d, all = qdParts(d), i = all.indexOf(S.qd.sel), n = all.slice(i + 1).find(p => wearOf(d, p) !== 'None');
+  if (n) S.qd.sel = n;
+}
+function qdPaint() { qdFix(); const el = document.getElementById('qd'); if (el) el.innerHTML = qdInner(); }
+const setPat = (part, o) => { const d = S.qd.d; d.pat = Object.assign({}, d.pat); if (o) d.pat[part] = o; else delete d.pat[part]; if (!Object.keys(d.pat).length) delete d.pat; };
+const rememberPat = (part, fam) => { const o = S.qd.d.pat && S.qd.d.pat[part]; if (o) SESS.pat[fam] = JSON.parse(JSON.stringify(o)); };
+function qdInner() {
+  const q = S.qd, d = q.d, sel = q.sel, parts = qdParts(d), w = wet(), selNone = wearOf(d, sel) === 'None';
+  const lab = p => { const n = partName(p, d.type, d); return n[0].toUpperCase() + n.slice(1); };
+  const val = p => { if (wearOf(d, p) === 'None') return 'None'; const o = patOf(d, p); if (o) return o.fam + (PAT_STYLES[o.fam].length ? ' · ' + o.style : ''); return COLHEX[d[p]] ? d[p] : 'not chosen'; };
+  const rf = q.rf && q.rf.part === sel && patOf(d, sel) ? q.rf : null, ro = rf ? patOf(d, sel) : null, rc = rf ? ((d.pat && d.pat[sel] && d.pat[sel].cols) || []) : [];
+  const names = COLS.map(c => c[0]).concat(PATTERNS);
+  const grid = names.map(n => { const isPat = PATTERNS.includes(n), on = isPat ? d[sel] === n : rf ? rc[rf.slot] === n : d[sel] === n;
+    return `<button class="qsw${on ? ' on' : ''}" data-act="qdCol" data-n="${esc(n)}" aria-pressed="${on}" aria-label="${esc(n)}"${selNone ? ' disabled' : ''}>${swatch(n, w ? 72 : 36)}<span>${esc(n)}</span></button>`; }).join('');
+  let panel = '';
+  if (rf) {
+    const fam = ro.fam, c = (d.pat && d.pat[sel]) || {};
+    panel = `<div class="rf" role="group" aria-label="Refine ${esc(fam)}"><h3>Refine ${esc(fam)} (optional)<button data-act="qdRfDone">Done</button></h3>
+      ${PAT_STYLES[fam].length ? `<div class="sty">${PAT_STYLES[fam].map(s => `<button class="${ro.style === s ? 'on' : ''}" data-act="qdStyle" data-v="${esc(s)}" aria-pressed="${ro.style === s}">${swatch(fam, 28, Object.assign({}, c, {style: s}))}${esc(s)}</button>`).join('')}</div>` : ''}
+      ${fam === 'Stripes' ? `<div class="seg">${['Horizontal', 'Vertical', 'Diagonal'].map(v => `<button class="tile${ro.dir === v ? ' on' : ''}" data-act="qdDir" data-v="${v}" aria-pressed="${ro.dir === v}">${v}</button>`).join('')}</div>
+        <div class="seg">${['Thin', 'Wide'].map(v => `<button class="tile${ro.width === v ? ' on' : ''}" data-act="qdWidth" data-v="${v}" aria-pressed="${ro.width === v}">${v}</button>`).join('')}</div>` : ''}
+      <div class="slots">${PAT_SLOTS[fam].map((s, i) => `<button class="${rf.slot === i ? 'on' : ''}" data-act="qdSlot" data-i="${i}" aria-pressed="${rf.slot === i}"><i style="background:${ro.hex[i]}"></i>${esc(s)}</button>`).join('')}</div>
+      <p class="note">Tap a colour in the grid above to set the selected colour. Tap it again to reset it.</p></div>`;
+  }
+  const exits = exitsFor(qdZone()), age = ageOf(d).split('–').filter(Boolean);
+  const more = q.more ? `<div class="qd">
+    ${exits.length >= 2 ? `<span class="step">Exit</span><div class="seg s">${exits.concat(['Not seen']).map(x => `<button class="tile${q.exit === x ? ' on' : ''}" data-act="qdExit" data-v="${esc(x)}" aria-pressed="${q.exit === x}">${esc(x)}</button>`).join('')}</div>` : ''}
+    <span class="step">Sex</span><div class="seg s">${SEXES.map(x => `<button class="tile${d.sex === x ? ' on' : ''}" data-act="qdSex" data-v="${esc(x)}" aria-pressed="${d.sex === x}">${esc(x)}</button>`).join('')}</div>
+    <span class="step">Age · tap one band, or two next to each other for a range</span><div class="qage">${AGE_BANDS.map(([n, r]) => `<button class="tile${age.includes(n) ? ' on' : ''}" data-act="qdAge" data-v="${n}" aria-pressed="${age.includes(n)}">${n}<small>${r}</small></button>`).join('')}</div>
+    <label>Notes<input id="qdNotes" maxlength="200" autocomplete="off" placeholder="Optional, one line" value="${esc(q.notes)}"></label></div>` : '';
+  return `<div class="qdrow"><button class="tile${d.type === 'Skier' ? ' on' : ''}" data-act="qdType" data-v="Skier" aria-pressed="${d.type === 'Skier'}">Skier</button>
+    <button class="tile${d.type === 'Snowboarder' ? ' on' : ''}" data-act="qdType" data-v="Snowboarder" aria-pressed="${d.type === 'Snowboarder'}">Snowboarder</button>
+    <button class="tile${q.pri ? ' zon' : ''}" data-act="qdPri" aria-pressed="${q.pri}">Priority</button></div>
+  <div class="qdmain"><button class="qfig" data-act="qdFig" aria-label="Sketch of the guest. Tap a part to select it.">${sketch(d)}</button>
+    <div class="qdparts">${parts.map(p => `<button class="qdp${p === sel ? ' on' : ''}" data-act="qdPart" data-p="${esc(p)}" aria-pressed="${p === sel}">${partIconFor(p, d)}<span><b>${esc(lab(p))}</b><small>${esc(val(p))}</small></span></button>`).join('')}</div></div>
+  ${WEAR[sel] ? `<span class="step">What it is · ${esc(lab(sel).toLowerCase())}</span><div class="seg s">${WEAR[sel].map(v => `<button class="tile${wearOf(d, sel) === v ? ' on' : ''}" data-act="qdWear" data-v="${esc(v)}" aria-pressed="${wearOf(d, sel) === v}">${esc(v)}</button>`).join('')}</div>` : ''}
+  <span class="step">${selNone ? 'Nothing to colour: it is set to None' : 'Colour or pattern · ' + esc(lab(sel).toLowerCase())}</span>
+  <div class="qsws${w ? ' wet' : ''}">${grid}</div>${panel}
+  <button class="qmore" data-act="qdMore" aria-expanded="${q.more}"><span>More (optional)</span><span aria-hidden="true">${q.more ? '▴' : '▾'}</span></button>${more}`;
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'qdNotes' && S.qd) S.qd.notes = e.target.value; });
+
+// Build an observation from the Quick describe state.
+function obsRef() {
+  const p = tparts(new Date()); let r = ''; for (let i = 0; i < 4; i++) r += Math.floor(Math.random() * 36).toString(36).toUpperCase();
+  return `OBS-${S.staff.code}-${p.day}${p.month}${p.year}-${p.hour}${p.minute}${p.second}-${r}`;
+}
+function buildObs(o) {
+  const q = S.qd, ex = o.observed.zone && exitsFor(o.observed.zone);
+  const obs = {ref: obsRef(), mountain: S.mountain, seenAt: new Date().toISOString(), categories: o.categories, observed: o.observed, desc: qdClean(q.d), reportedBy: o.reportedBy,
+    notes: (q.notes || '').trim().slice(0, 200), priority: !!q.pri, staff: S.staff.code};
+  if (q.exit && ex && ex.length >= 2 && (q.exit === 'Not seen' || ex.includes(q.exit))) obs.exit = q.exit;
+  if (q.group) obs.groupId = q.group;
+  const b = GPS.best || GPS.fix; if (b) obs.logged = {lat: +b.lat.toFixed(6), lng: +b.lng.toFixed(6), acc: Math.round(b.acc)};
+  if (HOSTED && !mapReady()) obs.map = false;
+  return obs;
+}
+function pushObs(o) {
+  S.obsq.push(o); saveObsq();
+  if (o.observed.zone) { SESS.lastZone = o.observed.zone; save('misty.lastZone', SESS.lastZone); }
+  sync();
+}
+
+// ---------- New observation ----------
+const catTiles = (sel, act, rm) => OBS.map((o, i) => { const on = sel.includes(o); return `<button class="tile c${on ? ' on' : ''}" data-act="${act}" data-i="${i}" aria-pressed="${on}">${esc(o)}${on ? '<span class="tick">✓</span>' : ''}</button>`; }).join('')
+  + sel.filter(o => !OBS.includes(o)).map(o => `<button class="tile c on" data-act="${rm}" data-v="${esc(o)}" aria-pressed="true">${esc(o)}<span class="tick">✓</span></button>`).join('');
+const zoneTiles = (sel, act) => ZONES.map((z, i) => { const on = sel === z.name; return `<button class="tile c${on ? ' zon' : ''}" data-act="${act}" data-i="${i}" aria-pressed="${on}">${esc(z.name)}${on ? '<span class="tick">✓</span>' : ''}</button>`; }).join('');
+// ---------- Ski out ----------
+function inPoly(pt, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i], [yj, xj] = poly[j];
+    if ((xi > pt.lng) !== (xj > pt.lng) && pt.lat < (yj - yi) * (pt.lng - xi) / (xj - xi) + yi) c = !c;
+  }
+  return c;
+}
+function zoneAtFix() {
+  const f = GPS.fix; if (!f) return null;
+  const z = ZONES.find(z => Array.isArray(z.polygon) && z.polygon.length > 2 && (!z.mountain || z.mountain === S.mountain) && inPoly(f, z.polygon));
+  return z ? z.name : null;
+}
+function skiGps() {
+  const k = S.ski; if (!k || k.zoneSet) return;
+  const z = zoneAtFix(); if (!z || z === k.zone) return;
+  k.zone = z; k.pick = false; if (S.qd) S.qd.exit = '';
+  if (S.screen === 'skiout' && idle()) render();
+}
+const skiShort = d => { const t = guestText(d) || d.type || 'guest'; return t.length > 44 ? t.slice(0, 43) + '…' : t; };
+const skiBtns = () => { const k = S.ski; if (!k) return; const b = document.querySelector('[data-act=skiSame]'), p = document.querySelector('[data-act=skiPlus]'); if (b) b.disabled = !k.hist.length; if (p) p.disabled = !k.hist.length; };
+const skiToastHtml = () => { const t = S.ski && S.ski.toast; return t && t.err ? `<div class="toast" role="alert"><span>${esc(t.err)}</span></div>` : t ? `<div class="toast" role="status"><span>Saved ${esc(t.at)} · ${esc(t.text)}</span><button data-act="skiUndo">Undo</button></div>` : ''; };
+const skiToastPaint = () => { const el = document.getElementById('skitoast'); if (el) el.innerHTML = skiToastHtml(); };
+function skiEnd(why) {
+  const k = S.ski; if (!k) return;
+  clearTimeout(k.tt); S.ski = null; S.qd = null; stopGps();
+  if (why === 'timeout') flashHome('Ski out ended: 30 minutes without a save.');
+  if (S.screen === 'skiout') go('home');
+}
+setInterval(() => { if (S.ski && Date.now() - S.ski.at > 30 * 60000) skiEnd('timeout'); }, 20000);
+// A phone that signs out or goes quiet ends the session too (see ACT.logout).
+
+// ---------- Starting an event from an observation ----------
+let lastTap = null; // the element under the finger, for taps on the guest sketch
 const ACT = {
+  // ---- 1.9 part 2: observations ----
+  newObs: () => { if (workLocked()) return; S.ev = null; S.no = {cats: [], where: null, zsel: null, pin: null, who: 'me', err: '', otherOpen: false}; qdInit(); startGps(); go('newobs'); },
+  noBack: () => { S.no = null; S.qd = null; stopGps(); go('home'); },
+  noCat: el => { const o = OBS[el.dataset.i], a = S.no.cats; if (a.includes(o)) a.splice(a.indexOf(o), 1); else a.push(o); S.no.err = ''; keepY(); },
+  noCatRm: el => { const a = S.no.cats; a.splice(a.indexOf(el.dataset.v), 1); keepY(); },
+  noOther: () => { S.no.otherOpen = !S.no.otherOpen; keepY(); if (S.no.otherOpen) { const t = document.getElementById('otherIn'); if (t) { t.focus(); t.scrollIntoView({block: 'center'}); } } },
+  noOtherAdd: () => { const t = document.getElementById('otherIn'), v = t.value.replace(/\s+/g, ' ').trim(), m = document.getElementById('otherMsg');
+    if (v.length < 3) { m.textContent = 'Type the category first.'; t.focus(); return; }
+    const o = 'Other: ' + v; S.no.otherOpen = false; if (!S.no.cats.includes(o)) S.no.cats.push(o); S.no.err = ''; keepY(); },
+  noZone: el => { const z = ZONES[el.dataset.i]; if (!z) return; const n = S.no; if (n.where === 'zone' && n.zsel === z.name) { n.where = null; n.zsel = null; } else { n.where = 'zone'; n.zsel = z.name; } S.qd.exit = ''; n.err = ''; keepY(); },
+  noPin: () => { S.pinObs = true; go('pin'); },
+  noWho: el => { S.no.who = el.dataset.v; keepY(); },
+  noSave: () => {
+    const n = S.no, where = n.where === 'pin' && n.pin ? {lat: n.pin.lat, lng: n.pin.lng} : n.where === 'zone' && n.zsel ? {zone: n.zsel} : null, miss = [];
+    if (!n.cats.length) miss.push('a category'); if (!where) miss.push('where it was seen (a zone or a pin)');
+    if (miss.length) { n.err = 'Choose ' + miss.join(' and ') + ' before you save.'; keepY(); const e = document.getElementById('noErr'); if (e) e.scrollIntoView({block: 'center'}); return; }
+    S.qd.rf = null; qdFix();
+    pushObs(buildObs({categories: n.cats.slice(), observed: where, reportedBy: n.who}));
+    S.no = null; S.qd = null; stopGps(); go('home'); },
+  pinBack: () => { S.pinObs = false; go('newobs'); },
+  // Quick describe
+  qdType: el => { const d = S.qd.d, v = el.dataset.v; if (d.type === v) return; d.type = v; SESS.type = v; if (v === 'Snowboarder') { delete d.Poles; if (d.pat) setPat('Poles', null); } qdPaint(); },
+  qdPri: () => { S.qd.pri = !S.qd.pri; qdPaint(); },
+  qdPart: el => { S.qd.sel = el.dataset.p; S.qd.rf = null; qdPaint(); },
+  qdFig: () => {
+    let n = lastTap, title = '';
+    while (n && n.tagName && n.tagName.toLowerCase() !== 'svg') { const c = [...n.children].find(x => x.tagName.toLowerCase() === 'title'); if (c) { title = c.textContent; break; } n = n.parentNode; }
+    const p = TITLE_PART[title]; if (p && qdParts(S.qd.d).includes(p)) { S.qd.sel = p; S.qd.rf = null; qdPaint(); } },
+  qdWear: el => { const q = S.qd, d = q.d, p = q.sel, v = el.dataset.v; d.wear = Object.assign({}, d.wear, {[p]: v});
+    if (v === 'None') { delete d[p]; if (d.pat) setPat(p, null); q.rf = null; }
+    if (p === 'Goggles' && v !== 'Goggles') { delete d['Goggle straps']; if (d.pat) setPat('Goggle straps', null); }
+    qdPaint(); },
+  qdCol: el => {
+    const q = S.qd, d = q.d, p = q.sel, n = el.dataset.n; if (wearOf(d, p) === 'None') return;
+    if (PATTERNS.includes(n)) {
+      if (d[p] === n) { delete d[p]; setPat(p, null); q.rf = null; qdPaint(); return; }
+      d[p] = n; setPat(p, SESS.pat[n] ? JSON.parse(JSON.stringify(SESS.pat[n])) : null); q.rf = {part: p, slot: 0}; qdPaint(); return;
+    }
+    if (q.rf && q.rf.part === p && patOf(d, p)) { // refining: the colour goes to the selected slot
+      const fam = patOf(d, p).fam, c = Object.assign({}, d.pat && d.pat[p]), cols = (c.cols || []).slice();
+      while (cols.length < PAT_SLOTS[fam].length) cols.push(null);
+      cols[q.rf.slot] = cols[q.rf.slot] === n ? null : n;
+      if (cols.some(Boolean)) c.cols = cols; else delete c.cols;
+      setPat(p, c); rememberPat(p, fam); qdPaint(); return;
+    }
+    if (d[p] === n) { delete d[p]; setPat(p, null); } else { d[p] = n; setPat(p, null); qdNext(); }
+    qdPaint(); },
+  qdRfDone: () => { S.qd.rf = null; qdNext(); qdPaint(); },
+  qdStyle: el => { const q = S.qd, p = q.sel, fam = patOf(q.d, p).fam, c = Object.assign({}, q.d.pat && q.d.pat[p], {style: el.dataset.v}); setPat(p, c); rememberPat(p, fam); qdPaint(); },
+  qdDir: el => { const q = S.qd, p = q.sel, c = Object.assign({}, q.d.pat && q.d.pat[p], {dir: el.dataset.v}); setPat(p, c); rememberPat(p, 'Stripes'); qdPaint(); },
+  qdWidth: el => { const q = S.qd, p = q.sel, c = Object.assign({}, q.d.pat && q.d.pat[p], {width: el.dataset.v}); setPat(p, c); rememberPat(p, 'Stripes'); qdPaint(); },
+  qdSlot: el => { S.qd.rf.slot = +el.dataset.i; qdPaint(); },
+  qdMore: () => { S.qd.more = !S.qd.more; qdPaint(); },
+  qdExit: el => { S.qd.exit = S.qd.exit === el.dataset.v ? '' : el.dataset.v; qdPaint(); },
+  qdSex: el => { const d = S.qd.d; if (d.sex === el.dataset.v) delete d.sex; else d.sex = el.dataset.v; qdPaint(); },
+  qdAge: el => { const d = S.qd.d, v = el.dataset.v, cur = ageOf(d).split('–').filter(Boolean), iv = AGE_NAMES.indexOf(v);
+    if (cur.includes(v)) delete d.age;
+    else if (cur.length === 1 && Math.abs(AGE_NAMES.indexOf(cur[0]) - iv) === 1) d.age = [cur[0], v].sort((a, b) => AGE_NAMES.indexOf(a) - AGE_NAMES.indexOf(b)).join('–');
+    else d.age = v;
+    qdPaint(); },
+  // Ski out
+  skiStart: () => { if (workLocked()) return; S.ev = null;
+    const k = S.ski = {zone: null, zoneSet: false, cat: OBS[0], pick: false, count: 0, hist: [], at: Date.now(), toast: null};
+    startGps(); k.zone = zoneAtFix() || (zoneBy(SESS.lastZone) ? SESS.lastZone : null); k.pick = !k.zone; qdInit(); go('skiout'); },
+  skiEnd: () => skiEnd(),
+  skiChange: () => { S.ski.pick = true; S.ski.zoneSet = true; render(); },
+  skiZone: el => { const z = ZONES[el.dataset.i]; if (!z) return; S.ski.zone = z.name; S.ski.zoneSet = true; S.qd.exit = ''; keepY(); },
+  skiCat: el => { S.ski.cat = OBS[el.dataset.i]; keepY(); },
+  skiPicked: () => { if (!S.ski.zone) return; S.ski.pick = false; S.ski.at = Date.now(); render(); },
+  skiSame: () => { const l = S.ski.hist[S.ski.hist.length - 1]; if (!l) return; S.qd.d = JSON.parse(JSON.stringify(l.desc)); S.qd.sel = 'Helmet'; S.qd.rf = null; S.qd.group = null; ACT.skiRefresh(); },
+  skiPlus: () => { const k = S.ski, l = k.hist[k.hist.length - 1]; if (!l) return;
+    const g = l.groupId || l.ref; // the group id is the first observation's ref; the server tags the first row
+        S.qd.d = JSON.parse(JSON.stringify(l.desc)); S.qd.sel = 'Helmet'; S.qd.rf = null; S.qd.group = g; ACT.skiRefresh(); },
+  skiRefresh: () => { qdPaint(); const n = document.getElementById('skiGrp'); if (n) n.textContent = S.qd.group ? 'This guest will be grouped with the last one. ' : ''; },
+  skiSave: () => {
+    const k = S.ski, q = S.qd; if (!k || !k.zone) return;
+    q.rf = null; qdFix();
+    const o = buildObs({categories: [k.cat], observed: {zone: k.zone}, reportedBy: 'me'}), d = qdClean(q.d);
+    pushObs(o); k.hist.push(o); k.count++; k.at = Date.now();
+    const t = {ref: o.ref, at: hms(Date.now()), text: skiShort(d)}; clearTimeout(k.tt); k.toast = t; k.tt = setTimeout(() => { if (S.ski === k && k.toast === t) { k.toast = null; skiToastPaint(); } }, 5000);
+    qdInit(); const more = q.more; S.qd.more = more; // type stays (qdInit reads the session type); the rest is cleared
+    qdPaint(); skiToastPaint(); ACT.skiRefresh(); skiBtns(); const c = document.getElementById('skiCount'); if (c) c.textContent = k.count + ' saved this ski-out'; window.scrollTo(0, 0); },
+  skiUndo: async () => {
+    const k = S.ski, t = k && k.toast; if (!t) return;
+    clearTimeout(k.tt); k.toast = null; skiToastPaint();
+    const er = await delObs(t.ref);
+    if (er) { k.toast = {ref: t.ref, at: t.at, text: t.text, err: er.message}; skiToastPaint(); k.tt = setTimeout(() => { if (S.ski === k) { k.toast = null; skiToastPaint(); } }, 6000); return; }
+    const i = S.obsq.findIndex(x => x.ref === t.ref); if (i >= 0) S.obsq.splice(i, 1);
+    saveObsq(); dropWatch(t.ref); k.hist = k.hist.filter(x => x.ref !== t.ref); k.count = Math.max(0, k.count - 1);
+    const c = document.getElementById('skiCount'); if (c) c.textContent = k.count + ' saved this ski-out';
+    skiBtns(); },
+  // Watch for and the observation screen
+  openObs: el => { const ref = el.dataset.ref, o = watchCards().find(x => x.ref === ref); if (!o) return;
+    S.vobs = {ref, o, msg: '', confirm: false, busy: false, gone: false}; go('obsview');
+    if (HOSTED && S.staff && S.staff.token && !obsUnsynced().some(x => x.ref === ref)) api('/observations/' + encodeURIComponent(ref)).then(r => { if (S.vobs && S.vobs.ref === ref) { S.vobs.o = r; if (S.screen === 'obsview') render(); } })
+      .catch(e => { if (S.vobs && S.vobs.ref === ref && e.status === 404) { S.vobs.gone = true; S.vobs.msg = 'This observation has been removed.'; dropWatch(ref); if (S.screen === 'obsview') render(); } }); },
+  obsFts: async () => { const v = S.vobs; if (!v || v.busy) return; v.busy = true;
+    try { v.o = await api('/observations/' + encodeURIComponent(v.ref) + '/fts', {method: 'POST'}); v.msg = 'Failure to stop recorded.'; patchWatch(v.o); }
+    catch (e) { v.msg = e.offline ? 'No connection. Try again when you have signal.' : e.message; }
+    v.busy = false; if (S.screen === 'obsview') render(); },
+  obsHide: async () => { const v = S.vobs; if (!v || v.busy) return; v.busy = true;
+    try { await api('/observations/' + encodeURIComponent(v.ref) + '/hide', {method: 'POST'}); dropWatch(v.ref); S.vobs = null; go('home'); }
+    catch (e) { v.busy = false; v.msg = e.offline ? 'No connection. Try again when you have signal.' : e.message; if (S.screen === 'obsview') render(); } },
+  obsStart: () => { if (workLocked() || !S.vobs) return; newEvent(false, S.vobs.o); },
+  obsCancel: () => { S.vobs.confirm = true; render(); },
+  obsCancelNo: () => { S.vobs.confirm = false; render(); },
+  obsCancelYes: async () => { const v = S.vobs; if (!v || v.busy) return; v.busy = true;
+    try {
+      const er = await delObs(v.ref);
+      if (er) { v.busy = false; v.confirm = false; v.msg = er.message; if (S.screen === 'obsview') render(); return; }
+      const j = S.obsq.findIndex(x => x.ref === v.ref); if (j >= 0) S.obsq.splice(j, 1);
+      saveObsq(); dropWatch(v.ref); S.vobs = null; go('home');
+    } catch (e) { v.busy = false; v.confirm = false; v.msg = e.offline ? 'No connection. Try again when you have signal.' : e.message; if (S.screen === 'obsview') render(); } },
   mtn: el => { S.mountain = el.dataset.v; save('misty.mtn', S.mountain); render(); },
   login: async () => { const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return;
     if (!HOSTED) { S.staff = {code: c}; save('misty.staff', S.staff); go(afterLogin()); return; }
     const msg = document.getElementById('loginMsg'), pin = document.getElementById('pin').value;
-    const waiting = unsynced().filter(e => e.ref.slice(0, 4) !== c);
-    if (waiting.length) { msg.textContent = waiting.length + ' queued event(s) belong to ' + waiting[0].ref.slice(0, 4) + '. Sign in with that code first so they can be sent.'; return; }
+    const waiting = unsynced().filter(e => e.ref.slice(0, 4) !== c).concat(obsUnsynced().filter(o => o.staff !== c));
+    if (waiting.length) { msg.textContent = waiting.length + ' queued item(s) belong to ' + waiting[0].ref.slice(0, 4) + '. Sign in with that code first so they can be sent.'; return; }
     msg.textContent = 'Signing in…';
     try { const r = await api('/auth/login', {method: 'POST', body: {code: c, pin}});
       S.staff = {code: r.staff.code, name: r.staff.name, role: r.staff.role, token: r.token}; save('misty.staff', S.staff); S.syncMsg = '';
@@ -1682,9 +2138,9 @@ const ACT = {
   relogin: () => go('login'),
   tapTry: () => { S.tries = (S.tries || 0) + 1; render(); },
   tapsDone: () => { save('misty.tapsSeen', true); S.tries = 0; go('home'); },
-  logout: () => { const n = HOSTED ? unsynced().length : 0;
-    if (n && !S.logoutArmed) { S.logoutArmed = true; S.syncMsg = n + ' event(s) have not synced yet. They stay on this phone and are sent when ' + S.staff.code + ' signs in again. Tap Sign out again to continue.'; render(); setTimeout(() => S.logoutArmed = false, 8000); return; }
-    S.logoutArmed = false; S.syncMsg = ''; save('misty.wetMine', null); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
+  logout: () => { const n = HOSTED ? queuedN() : 0;
+    if (n && !S.logoutArmed) { S.logoutArmed = true; S.syncMsg = n + ' event(s) or observation(s) have not synced yet. They stay on this phone and are sent when ' + S.staff.code + ' signs in again. Tap Sign out again to continue.'; render(); setTimeout(() => S.logoutArmed = false, 8000); return; }
+    S.logoutArmed = false; S.syncMsg = ''; skiEnd(); S.ski = null; S.pinObs = false; S.no = null; S.qd = null; S.vobs = null; S.homeNote = ''; S.watch.list = null; S.watch.json = ''; stopGps(); save('misty.wetMine', null); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
   mapDl: () => mapDownload(),
   mapSkip: () => { MAP.skip = true; render(); },
   iosBrowser: () => { save('misty.iosBrowserOk', true); mapDownload(); },
@@ -1722,7 +2178,8 @@ const ACT = {
   zoneGo: () => { if (!S.ev.zsel) return; S.ev.observed = {zone: S.ev.zsel}; const z = zoneBy(S.ev.zsel);
     S.conf = {label: 'Observed at', value: S.ev.zsel, map: z && z.polygon ? {poly: z.polygon} : null, back: 'loc', next: S.ret || 'guest'}; go('confirm'); },
   toPin: () => go('pin'),
-  pinDone: () => { const o = S.ev.observed = {lat: S.ev.pin.lat, lng: S.ev.pin.lng};
+  pinDone: () => { if (S.pinObs) { S.no.pin = {lat: S.no.pin.lat, lng: S.no.pin.lng}; S.no.where = 'pin'; S.no.err = ''; S.pinObs = false; go('newobs'); return; }
+    const o = S.ev.observed = {lat: S.ev.pin.lat, lng: S.ev.pin.lng};
     S.conf = {label: 'Observed at', value: o.lat.toFixed(5) + ', ' + o.lng.toFixed(5), map: o, back: 'pin', next: S.ret || 'guest'}; go('confirm'); },
   simRead: el => passRead(String(Math.floor(1e11 + Math.random() * 9e11)), el.dataset.by),
   simDemo: () => passRead(DEMO_PASS, 'nfc'),
@@ -1740,7 +2197,8 @@ const ACT = {
   gpsRestart: () => { startGps(); render(); },
   locate: () => { if (GPS.fix) showMe(true); },
   saveEv: () => { stopGps(); const e = Object.assign({}, S.ev, {staff: S.staff.code, mountain: S.mountain, start: S.ev.start.toISOString ? S.ev.start.toISOString() : S.ev.start}, HOSTED && !mapReady() ? {map: false} : {});
-    delete e.pin; delete e.audioUrl; S.events.push(e); save('misty.events', S.events); S.last = e; S.ev = null; go('saved');
+    delete e.pin; delete e.zsel; delete e.audioUrl; if (e.observation_ref) { dropWatch(e.observation_ref); const lo = S.obsq.find(x => x.ref === e.observation_ref); if (lo) { lo.eventRef = e.ref; saveObsq(); } }
+    S.events.push(e); save('misty.events', S.events); S.last = e; S.ev = null; go('saved');
     if (HOSTED) sync().then(() => { if (S.screen === 'saved') render(); }); },
   cback: () => { if (S.nav && S.nav[S.nav.length - 1] === S.conf.back) S.nav.pop(); go(S.conf.back, true); },
   back: () => goBack(),
@@ -1759,9 +2217,9 @@ document.addEventListener('pointerup', e => {
   const el = e.target.closest('[data-act]'); const d = down; down = null;
   if (!d || el !== d.el || el.disabled) return;
   if ((wet() && performance.now() - d.t < 50) || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 24) return; // the 50 ms hold only in wet weather
-  e.preventDefault(); run(el);
+  e.preventDefault(); lastTap = e.target; run(el);
 });
-document.addEventListener('click', e => { if (e.detail !== 0) return; const el = e.target.closest('[data-act]'); if (el && !el.disabled) run(el); }); // keyboard
+document.addEventListener('click', e => { if (e.detail !== 0) return; const el = e.target.closest('[data-act]'); if (el && !el.disabled) { lastTap = e.target; run(el); } }); // keyboard
 function run(el) { const f = ACT[el.dataset.act]; if (f) f(el); }
 
 if (HOSTED) {
