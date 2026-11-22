@@ -34,7 +34,7 @@ The two sides talk through JSON mailboxes stored on the canvas. Each mailbox has
 ## Session start (do this every time a session opens here)
 
 1. Arm the comment watch: `ArtifactComments` `action: "watch"` with the canvas link. This is the **real interrupt**: a canvas comment the user sends with **Send to Claude** wakes this session right away.
-2. Arm the poll: `CronCreate` recurring, cron `7,22,37,52 * * * *` (every 15 minutes), with the prompt in "Cheap bus check" below. Cron jobs are session-only and expire after 7 days, so re-arm them in each new session. Check `CronList` first so you don't create a duplicate.
+2. Arm the poll: `CronCreate` recurring, cron `7,37 * * * *` (every 30 minutes; the user cut it from 15 on 22 Nov), with the prompt in "Cheap bus check" below. Cron jobs are session-only and expire after 7 days, so re-arm them in each new session. Check `CronList` first so you don't create a duplicate.
 3. Run one bus check right away.
 
 ## On each bus check
@@ -61,9 +61,10 @@ Use the cheapest model that does the job well. The user has authorized subagents
 | Bus check, acks, 'nothing new' | haiku, low (the poll above) |
 | BACKLOG.md, SERVER.md, deploy logs, board text and pill edits with exact strings | haiku or sonnet, low |
 | Translations into the 5 guest languages, wording passes | sonnet, medium (flag for native review) |
-| Writing and running tests, fixing test scripts | sonnet, medium (reuse the saved harnesses; report failures only) |
+| Writing and running tests, fixing test scripts | sonnet, medium (reuse the saved harnesses; report failures only). Harnesses live in the session scratchpad and are lost between sessions: copy any worth keeping into deploy/tests/ (1.13: staff113.mjs) |
 | Code review before a bigger deploy | sonnet, medium |
-| Feature design, schema/API, security review, hard bugs | the main session (opus), high |
+| Building well-specified features (a Canvas spec with screens, API and tests) | sonnet, medium: it writes the code; the main session reviews the diff, then commits and deploys (user, 22 Nov) |
+| Feature design where the spec leaves choices open, schema/API decisions, security review, hard bugs | the main session (opus), high |
 
 Also:
 - Canvas publishes (bus files, boards) must come from the main session: the canvas refuses a publish from a session that didn't read the latest version, and subagents count as separate sessions. Subagents prepare the file; the main session reads the live copy and publishes it.
