@@ -1838,7 +1838,7 @@ function packLayer(opts) {
   });
   // minNativeZoom: the packs start at zoom 14. Zoomed out further (the whole-area overview on the small zone tile is
   // about zoom 13), scale the zoom-14 tiles down instead of asking for zoom-13 tiles that don't exist (blank tile bug).
-  return new PackLayer(Object.assign({ minZoom: 14, maxZoom: 19, minNativeZoom: 14, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps, used with permission' }, opts));
+  return new PackLayer(Object.assign({ minZoom: 14, maxZoom: 19, minNativeZoom: 14, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps · Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release' }, opts));
 }
 const ZONE_STYLE = { color: '#ff5f00', weight: 3, fillColor: '#ff5f00', fillOpacity: 0.15, interactive: false };
 // Zone tile on the 'loc' screen: a still mini-map, created once per visit and removed by render() on leaving.

@@ -509,7 +509,7 @@ function zPackLayer() {
       return pack(hit[0]).then(buf => { img.onload = () => { URL.revokeObjectURL(img.src); done(null, img); }; img.onerror = () => done(null, img);
         img.src = URL.createObjectURL(new Blob([new Uint8Array(buf, hit[1], hit[2])], {type: 'image/jpeg'})); }); }).catch(err => done(err, img));
     return img; } });
-  return new Layer({minZoom: 14, maxZoom: 19, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps, used with permission'});
+  return new Layer({minZoom: 14, maxZoom: 19, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps · Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release'});
 }
 function zMount() {
   const slot = document.getElementById('zmapSlot');

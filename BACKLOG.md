@@ -61,3 +61,7 @@ Removed by the user, 21 Nov: 2.5 (downhill alerts) and 6.4 (About tab).
 | 6.5 | Researched and cited. Generic reward pictures, with venue names in text only. The guest picks one of three rewards. The PROPOSAL watermark stays until approved. |
 | 7.1 Design review | Last in the queue, no timed run. |
 | 1.9 Cancel | Staff may cancel their own observation (while it has no Failure to stop tag and no event) with no audit line at all; it is removed completely. Only test mode's verbose log records cancels, with the cancelled content. (User, 21 Nov, confirming Canvas message 33.) |
+
+## Release checklist
+
+- ULLR map imagery, and the 1.14 place-name layer derived from it: every map-permission note reads 'Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release' (user, 22 Nov). Written permission is needed before release. Attribution changed in the staff and admin maps; ships with the next deploy.
