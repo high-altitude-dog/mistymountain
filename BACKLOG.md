@@ -71,4 +71,5 @@ Order (Canvas 54, user, 23 Nov): 1.16 B -> 4.3 -> 1.15 (with 1.16 A) -> 1.17 -> 
 
 ## Release checklist
 
+- Test PINs (user, 23 Nov): for testing, the 9 demo accounts have PINs set by Code, listed in `briefing/credentials.md` (git-ignored, shared with the Canvas chat for the tester briefing). The database only stores salted scrypt hashes. At go-live: reset every PIN, ADMN included, delete `briefing/credentials.md` and any copies (briefing PDF), and keep PINs only as hashes. Plain-text PINs must not be kept anywhere.
 - ULLR map imagery, and the 1.14 place-name layer derived from it: every map-permission note reads 'Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release' (user, 22 Nov). Written permission is needed before release. Attribution changed in the staff and admin maps (live 22 Nov).

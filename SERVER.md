@@ -71,3 +71,7 @@ Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountai
 `MISTY_NAMES` is `preuat` (default when unset) or `real`, read once at server start. In `preuat` the server shows Blackloam and Whisker instead of Blackcomb and Whistler: every text response (HTML, JS, CSS, JSON, CSV, webmanifest, static files, /api, exports) is rewritten on the way out, standalone words only (not inside URLs, hostnames or path segments), case-preserving. JSON bodies and query strings are mapped back on the way in, so the database keeps the real names. Images, video, audio, map packs and fonts are never rewritten. `GET /api/health` returns `names`. Code: `deploy/server/src/names.ts`; tests: `node deploy/tests/names.test.mjs`.
 
 Switch at UAT: add `MISTY_NAMES=real` to `~/misty/deploy/.env` and rerun `sudo ./deploy.sh` (deploy.sh sources `.env` and passes `-e MISTY_NAMES="${MISTY_NAMES:-preuat}"` to the container). Check `curl -s 127.0.0.1:8080/api/health` shows `"names":"real"`.
+
+## Test accounts
+
+PINs for the 9 demo accounts (all but ADMN) were reset on 2026-11-23 and are listed in `briefing/credentials.md` on the user's machine (git-ignored). ADMN's PIN is ADMIN_PIN in `~/misty/deploy/.env`. The database stores only salted scrypt hashes (`hashPin` in server.ts). Before go-live, reset all PINs and delete the file (BACKLOG release checklist).

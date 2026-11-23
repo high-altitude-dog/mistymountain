@@ -2,3 +2,4 @@
 deploy/tests/prof-*/
 deploy/tests/site/
 deploy/tests/dbg.mjs
+briefing/
