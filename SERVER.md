@@ -75,7 +75,7 @@ Switch at UAT: add `MISTY_NAMES=real` to `~/misty/deploy/.env` and rerun `sudo .
 
 ## Test accounts
 
-PINs for the 9 demo accounts (all but ADMN) were reset on 2026-11-23 and are listed in `briefing/credentials.md` on the user's machine (git-ignored). ADMN's PIN is ADMIN_PIN in `~/misty/deploy/.env`. The database stores only salted scrypt hashes (`hashPin` in server.ts). Before go-live, reset all PINs and delete the file (BACKLOG release checklist).
+PINs for all 10 accounts were set on 2026-11-23 and are listed in `briefing/credentials.md` on the user's machine (git-ignored). ADMN's PIN was chosen by the user. ADMIN_PIN in `~/misty/deploy/.env` is now stale: the server reads it only to create ADMN if that account is missing. The database stores only salted scrypt hashes (`hashPin` in server.ts). Before go-live, reset all PINs and delete the file (BACKLOG release checklist).
 
 ## Map download reports
 
