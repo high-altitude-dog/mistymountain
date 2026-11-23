@@ -63,6 +63,7 @@ As reported by Canvas on 2026-11-19:
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
 | 2026-11-22 20:12 UTC | e50f446 (1.13: staff bar, Wet mode + helper, severity readout, 3 outcome bands with quiz_incentive, pin map z15; staff SW v10; 68 'inc' events migrated to fb + quiz_incentive) | Image `misty-app:prev-20261122-2011`, database dump `~/misty/db-before-1.13-20261122-2011.sql.gz` |
 | 2026-11-22 21:13 UTC | 6d579f7 (hotfix: Feedback outcome one tile; map attribution 'Prototype only - Permission from Alex Hordal…'; staff SW v11) | Image `misty-app:prev-20261122-2112` |
+| 2026-11-23 17:00 UTC | 66e7c52 on branch deploy-1.16b (1.16 B alone: pre-UAT names Blackloam / Whisker, MISTY_NAMES=preuat; the rest is the live 6d579f7 code, staff SW v11) | Image `misty-app:prev-20261123-1700` |
 
 ## Pre-UAT names
 
