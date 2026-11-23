@@ -923,6 +923,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .msegs{display:flex;gap:3px}.msegs i{flex:1;height:10px;border-radius:3px;background:#d9dbde;overflow:hidden}.msegs b{display:block;height:100%;background:#1f5fbf}
 .mparts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:15px}.mparts li{display:flex;justify-content:space-between;gap:10px}.mparts li.cur{font-weight:700}.mparts li.todo{color:var(--mute)}
 .mapbox .btn.small{min-height:48px}
+.mmsg{margin:0;font-size:16px}.mapbox .mdetail{font-size:12px;word-break:break-all}.mnote{color:#946600;font-size:15px;font-weight:600}
 .sets{gap:14px}.sset{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:12px;padding:12px 14px}.sset h3{margin:0;font:700 22px 'Barlow Condensed',sans-serif}
 .srow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px}.srow b{font-weight:600;text-align:right}
 .swt{flex:none;position:relative;width:60px;height:44px;border:0;background:none;padding:0;cursor:pointer}.swt::before{content:"";position:absolute;left:0;top:8px;width:60px;height:28px;border-radius:14px;background:#b9bec4}.swt i{position:absolute;left:4px;top:12px;width:20px;height:20px;border-radius:50%;background:#fff}.swt.on::before{background:#1d5fa8}.swt.on i{left:36px}
@@ -1109,7 +1110,7 @@ async function sync() {
   } finally {
     syncing = false;
     const qc = document.getElementById('syncSpan'); if (qc && HOSTED) { qc.innerHTML = syncTxt(queuedN()); fitBar(); }
-    if (!S.ev && !['login', 'newobs', 'skiout', 'pin', 'obsview'].includes(S.screen)) render();
+    if (!S.ev && !['login', 'newobs', 'skiout', 'pin', 'obsview'].includes(S.screen)) renderBg();
     if (sentObs) fetchWatch(true);
     if (syncAgain) { syncAgain = false; sync(); }
   }
@@ -1300,8 +1301,8 @@ const afterLogin = () => 'home'; // 1.13: tips show in the Wet mode helper, not 
 async function fetchZones(quiet) {
   if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
   try { const r = await api('/zones'); const wv = typeof r.wetWeather === 'boolean' ? r.wetWeather : r.tapTips, wasWet = WET_ADMIN, wasTest = TESTMODE;
-    if (typeof r.testMode === 'boolean') { TESTMODE = r.testMode; save('misty.testMode', TESTMODE); if (TESTMODE !== wasTest) { testBarPaint(); S.watch.list = null; S.watch.json = ''; if (S.screen === 'home') render(); } }
-    if (typeof wv === 'boolean') { WET_ADMIN = wv; save('misty.wetWeather', wv); if (S.screen === 'home' && (!quiet || wv !== wasWet)) render(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
+    if (typeof r.testMode === 'boolean') { TESTMODE = r.testMode; save('misty.testMode', TESTMODE); if (TESTMODE !== wasTest) { testBarPaint(); S.watch.list = null; S.watch.json = ''; if (S.screen === 'home') renderBg(); } }
+    if (typeof wv === 'boolean') { WET_ADMIN = wv; save('misty.wetWeather', wv); if (S.screen === 'home' && (!quiet || wv !== wasWet)) renderBg(); } if (Array.isArray(r.zones) && r.zones.length) { ZONES = r.zones; save('misty.zones', ZONES); if (S.screen === 'loc') render(); } } catch (e) {}
 }
 fetchZones();
 if (HOSTED) setInterval(() => fetchZones(true), 60000); // picks up test mode being switched on or off
@@ -1310,7 +1311,7 @@ if (HOSTED) setInterval(() => fetchZones(true), 60000); // picks up test mode be
 // updates never clear. The start-up check uses only the cache and the stored sizes/hashes (no network); when online,
 // the server manifest says whether anything changed, and only changed or missing files are downloaded, with resume.
 // Workflows stay locked until the map is verified, unless the staff member chooses 'Continue without the map'.
-const MAP = {state: 'checking', meta: load('misty.mapMeta', null), prog: null, err: '', busy: false, skip: false, persisted: load('misty.persisted', null), needMB: 0, man: null, checked: load('misty.mapChecked', null), okMobile: false, ask: null, stop: '', pause: '', samples: [], t0: 0, wl: null, ac: null, kind: '', note: ''};
+const MAP = {state: 'checking', meta: load('misty.mapMeta', null), prog: null, err: '', busy: false, skip: false, persisted: load('misty.persisted', null), needMB: 0, man: null, checked: load('misty.mapChecked', null), okMobile: false, ask: null, stop: '', pause: '', samples: [], t0: 0, wl: null, ac: null, kind: '', note: '', go: false, fail: null, nrep: 0, dropRep: false};
 const mapCacheName = v => 'misty-map-' + v;
 const absUrl = f => new URL(f, location.href).href;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -1331,10 +1332,17 @@ function mapPaint() {
   if (sr && now - mapSrT >= 5000) { mapSrT = now; const P = MAP.prog; sr.textContent = 'Getting the map ready, ' + Math.floor(P.bytes / P.total * 100) + '%, ' + MB(P.bytes) + ' of ' + MB(P.total) + ' MB' + (etaText() ? ', ' + etaText() : ''); }
   return true;
 }
+// 4.x no flashing: while a download or update runs on Home or Settings, background callers (sync timer, zones, watch list) never rebuild the screen.
+const dlHold = () => MAP.busy && (S.screen === 'home' || S.screen === 'settings');
+const renderBg = () => { if (!dlHold()) render(); };
 const mapRender = () => { if (S.screen !== 'home' && S.screen !== 'settings') return; const now = Date.now();
-  if (MAP.busy) { if (now - mapRenderT < 250) return; mapRenderT = now; if (mapPaint()) return;
+  if (MAP.busy) {
+    if (MAP.state === 'downloading' && !document.getElementById('mapvis')) { mapRenderT = now; render(); return; } // the panel is built once; after that only #mapvis is patched
+    if (now - mapRenderT < 250) return; mapRenderT = now; if (mapPaint()) return;
     const st = S.screen === 'settings' && MAP.state !== 'downloading' && document.getElementById('mapStat'), P = MAP.prog; // update in the background: patch the status only, so Settings buttons keep their taps
-    if (st) { st.textContent = 'Updating ' + (P && P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0) + '%'; return; } } render(); };
+    if (st) st.textContent = 'Updating ' + (P && P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0) + '%';
+    return; }
+  render(); };
 async function mapVerifyLocal() {
   const m = MAP.meta; if (!m || !window.caches) return false;
   const c = await caches.open(mapCacheName(m.version));
@@ -1348,10 +1356,11 @@ async function mapStart() {
   if (!HOSTED) { MAP.state = 'ready'; return; }
   if (!window.caches || !window.crypto || !crypto.subtle) { MAP.state = 'failed'; MAP.err = 'unsupported'; mapRender(); return; }
   const ok = await mapVerifyLocal().catch(() => false);
-  MAP.state = ok ? 'ready' : 'missing'; if (!ok && MAP.meta) tlog('map_evicted', null, null, {version: MAP.meta.version}); mapRender();
+  const willAsk = !ok && !IOS_GATE() && S.staff && S.staff.token;
+  MAP.state = ok ? 'ready' : willAsk ? 'checking' : 'missing'; if (!ok && MAP.meta) tlog('map_evicted', null, null, {version: MAP.meta.version}); mapRender();
   if (S.staff && S.staff.token && !S.staff.expired) persistAsk().then(mapRender);
   if (!ok && IOS_GATE()) { MAP.state = 'iosgate'; mapRender(); return; } // iOS: download inside the installed app
-  if (!ok && S.staff && S.staff.token) return mapGate();
+  if (willAsk) return mapGate(); // always asks: never downloads without a tap
   if (ok && navigator.onLine) mapUpdateCheck(false);
 }
 // Online and ready: compare with the server manifest; download only what changed (the old version stays usable meanwhile).
@@ -1374,7 +1383,7 @@ async function reuseCached(it, name) {
   return null;
 }
 // ---------- 1.15 network check, download status, wake lock ----------
-const fetchManifest = () => fetch('/api/map/manifest', {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); });
+const fetchManifest = () => fetch('/api/map/manifest', {cache: 'no-store'}).then(async r => { if (!r.ok) { const j = await r.json().catch(() => ({})), e = new Error('manifest ' + r.status); e.status = r.status; e.srv = typeof j.error === 'string' ? j.error : typeof j.message === 'string' ? j.message : ''; throw e; } return r.json(); });
 // wifi / cell (mobile data, data saver, 2g) / unknown (no Network Information API, e.g. iOS Safari)
 const netKind = () => { const c = navigator.connection; if (!c) return 'unknown';
   if (c.type === 'cellular' || c.effectiveType === 'slow-2g' || c.effectiveType === '2g') return 'cell';
@@ -1397,16 +1406,28 @@ async function mapPlan(man) {
   }
   return {todo, need, left};
 }
-// Check the network, then either download at once (Wi-Fi, or the staff member said yes for this download) or ask first.
-async function mapGate(manIn) {
+// Check the network, then ask. A download only starts after a tap (MAP.go): Download the map, Try again, Update the map, or 'Wait for Wi-Fi' (the phone picks it up when Wi-Fi arrives).
+function mapGateFail(e, updating) {
+  const off = navigator.onLine === false;
+  MAP.ask = null;
+  if (updating) { MAP.note = off ? 'Couldn\'t check for a map update: no signal.' : 'Couldn\'t check for a map update: ' + (e && e.srv ? e.srv : 'couldn\'t reach the map server') + '.'; mapRender(); return; }
+  MAP.state = 'paused'; MAP.pause = off ? 'offline' : 'manifest'; tlog('map_pause', null, off ? 'offline' : 'manifest');
+  MAP.fail = {text: off ? (MAP.go ? 'No signal. The download carries on when you\'re back online.' : 'No signal. Connect to the internet to download the map.') : 'Couldn\'t reach the map server.' + (e && e.srv ? ' ' + e.srv : ''),
+    detail: 'manifest' + (e && e.status ? ' · HTTP ' + e.status : '') + (e && e.name ? ' · ' + e.name : ''), srv: ''};
+  mapRender();
+  if (!off) mapReport('manifest', e).then(r => { if (r && r.message && MAP.fail) { MAP.fail.srv = r.message; if (MAP.state === 'paused' && !MAP.busy) mapRender(); } });
+}
+async function mapGate(manIn, go) {
   if (MAP.busy || !HOSTED) return;
   const updating = MAP.state === 'ready'; let man = manIn, plan;
+  if (go) MAP.go = true;
+  if (!updating && MAP.state === 'missing') { MAP.state = 'checking'; mapRender(); }
   try { man = man || await fetchManifest(); plan = await mapPlan(man); }
-  catch (e) { if (updating) { MAP.note = 'Couldn\'t check for a map update: no signal.'; } else { MAP.state = 'paused'; MAP.pause = 'offline'; tlog('map_pause', null, 'offline'); } MAP.ask = null; mapRender(); return; }
+  catch (e) { return mapGateFail(e, updating); }
   if (!plan.todo.length) return mapDownload(man, plan);
-  const kind = netKind(); tlog('map_net', kind, MAP.okMobile ? 'mobile_ok' : 'ask', {left: plan.left, updating});
-  if (kind === 'wifi' || MAP.okMobile) return mapDownload(man, plan);
-  MAP.ask = {man, total: man.total, left: plan.left, resume: plan.left < plan.need, updating, kind, waiting: false};
+  const kind = netKind(); tlog('map_net', kind, MAP.okMobile ? 'mobile_ok' : 'ask', {left: plan.left, updating, go: MAP.go});
+  if (MAP.go && (kind === 'wifi' || MAP.okMobile)) return mapDownload(man, plan);
+  MAP.ask = {man, total: man.total, left: plan.left, resume: plan.left < plan.need, updating, kind, waiting: false, step: MAP.go ? 2 : 1};
   if (!updating) MAP.state = 'ask';
   mapRender();
 }
@@ -1415,11 +1436,11 @@ async function wlAcquire() {
 }
 function wlRelease() { const w = MAP.wl; MAP.wl = null; try { if (w) { w.release(); tlog('wake_lock', null, 'off'); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.hidden) wlRelease(); else if (MAP.busy && !MAP.stop) wlAcquire(); });
-window.addEventListener('online', () => { if (HOSTED && !MAP.busy && MAP.state === 'paused' && (MAP.pause === 'offline' || MAP.pause === 'wifi')) { tlog('map_resume', null, 'online'); mapGate(); } });
+window.addEventListener('online', () => { if (HOSTED && !MAP.busy && MAP.state === 'paused' && MAP.pause === 'offline') { tlog('map_resume', null, 'online'); mapGate(null, MAP.go); } }); // already tapped Download: carries on; otherwise asks
 if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => {
   const k = netKind(); tlog('map_net_change', k);
   if (MAP.busy && !MAP.okMobile && k !== 'wifi' && MAP.ac && !MAP.stop) { MAP.stop = 'net'; MAP.ac.abort(); }
-  else if (!MAP.busy && k === 'wifi' && (MAP.state === 'waitwifi' || (MAP.ask && MAP.ask.waiting))) { tlog('map_resume', null, 'wifi'); mapGate(MAP.ask && MAP.ask.man); }
+  else if (!MAP.busy && k === 'wifi' && (MAP.state === 'waitwifi' || (MAP.ask && MAP.ask.waiting))) { tlog('map_resume', null, 'wifi'); mapGate(MAP.ask && MAP.ask.man, true); }
 });
 // Time left: a 10 s moving average of throughput, shown only after 3 s of data.
 function mapRate() {
@@ -1431,61 +1452,133 @@ function etaText() {
   const r = mapRate(), P = MAP.prog; if (!r || !P) return '';
   const secs = (P.total - P.bytes) / r; return secs < 60 ? 'less than a minute left' : 'about ' + Math.round(secs / 60) + ' min left';
 }
-// Download one file, resuming a part saved by an earlier, interrupted attempt with a Range request.
+// Download one file, resuming a part saved by an earlier, interrupted attempt with a Range request. Saves the partial every 2 MB.
+const MAPT = window.__mapTimings || {retry: [2000, 5000, 10000], stall: 30000};
 async function fetchResumable(it, onBytes, signal) {
   const pc = await caches.open('misty-map-partial'), key = absUrl(it.file) + '?partial';
   let parts = [], have = 0;
   const old = await pc.match(key);
   if (old && old.headers.get('x-misty-sha256') === it.sha256) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length < it.size) { parts.push(b); have = b.length; MAP.resumed = (MAP.resumed || 0) + 1; tlog('map_resume', it.file, null, {have}); } }
-  const keep = () => have ? pc.put(key, new Response(new Blob(parts), {headers: {'x-misty-sha256': it.sha256, 'x-misty-have': String(have)}})) : Promise.resolve();
+  const keep = async () => { if (!have) return; try { await pc.put(key, new Response(new Blob(parts), {headers: {'x-misty-sha256': it.sha256, 'x-misty-have': String(have)}})); } catch (e) { e.stage = 'save'; throw e; } };
+  const lac = new AbortController(), onAbort = () => lac.abort(); let stalled = false, tm = 0;
+  signal.addEventListener('abort', onAbort);
+  const arm = () => { clearTimeout(tm); tm = setTimeout(() => { if (document.hidden) return arm(); stalled = true; lac.abort(); }, MAPT.stall); }; // 30 s without bytes = a drop (a hidden tab doesn't count)
   try {
-    const r = await fetch(absUrl(it.file) + '?dl=' + it.sha256.slice(0, 12), {cache: 'no-store', signal, headers: have ? {Range: `bytes=${have}-`} : {}});
-    if (!r.ok) throw new Error('http ' + r.status);
+    arm();
+    const r = await fetch(absUrl(it.file) + '?dl=' + it.sha256.slice(0, 12), {cache: 'no-store', signal: lac.signal, headers: have ? {Range: `bytes=${have}-`} : {}});
+    if (!r.ok) { const e = new Error('http ' + r.status); e.status = r.status; try { e.body = (await r.text()).slice(0, 500); } catch (x) {} throw e; }
     if (have && r.status !== 206) { parts = []; have = 0; }
-    const rd = r.body.getReader(); let since = 0; onBytes(have, true);
-    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); have += value.length; since += value.length; onBytes(have);
-      if (since > 8 << 20) { since = 0; await keep(); } }
-  } catch (e) { await keep().catch(() => {}); throw e; }
+    const rd = r.body.getReader(); let since = 0; arm(); onBytes(have, true);
+    for (;;) { const {done, value} = await rd.read(); if (done) break; arm(); parts.push(value); have += value.length; since += value.length; onBytes(have);
+      if (since > 2 << 20) { since = 0; await keep(); } }
+  } catch (e) {
+    await keep().catch(() => {});
+    if (e && typeof e === 'object') e.have = have;
+    if (stalled && !signal.aborted) { const t = new TypeError('stalled'); t.have = have; throw t; }
+    throw e;
+  } finally { clearTimeout(tm); signal.removeEventListener('abort', onAbort); }
   const buf = await new Blob(parts).arrayBuffer();
-  if (buf.byteLength !== it.size || await sha256hex(buf) !== it.sha256) { await pc.delete(key); throw new Error('verify'); }
+  if (buf.byteLength !== it.size || await sha256hex(buf) !== it.sha256) { await pc.delete(key); const e = new Error('verify'); e.have = buf.byteLength; throw e; }
   await pc.delete(key);
   return buf;
+}
+// What kind of failure is this? offline / drop (network) / http / verify (checksum) / storage / manifest
+function mapClass(e) {
+  const n = (e && e.name) || '', m = (e && e.message) || '';
+  if ((e && e.stage === 'save') || n === 'QuotaExceededError' || m === 'quota') return 'storage';
+  if (/^http /.test(m)) return 'http';
+  if (m === 'verify') return 'verify';
+  if (/^manifest/.test(m)) return 'manifest';
+  return navigator.onLine === false ? 'offline' : 'drop';
+}
+const waitA = ms => new Promise(res => { const t = setTimeout(res, ms); MAP.ac.signal.addEventListener('abort', () => { clearTimeout(t); res(); }, {once: true}); });
+const visibleA = () => new Promise(res => { if (!document.hidden) return res(); const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); res(); } };
+  document.addEventListener('visibilitychange', f); MAP.ac.signal.addEventListener('abort', () => { document.removeEventListener('visibilitychange', f); res(); }, {once: true}); });
+// Fire and forget: tells the server what failed and gets its view of the file back. At most 5 per download.
+function mapReport(stage, e, it, extra) {
+  if (MAP.nrep >= 5) return Promise.resolve(null); MAP.nrep++;
+  const o = Object.assign({stage, file: it ? it.file : undefined, size: it ? it.size : undefined, have: e && typeof e.have === 'number' ? e.have : undefined, errName: e && e.name, errMsg: e && String(e.message || '').slice(0, 300),
+    status: e && e.status, net: netKind(), online: navigator.onLine, visible: !document.hidden, appVer: APP_VER, phone: PHONE}, extra || {});
+  const h = {'content-type': 'application/json'}; if (S.staff && S.staff.token) h.authorization = 'Bearer ' + S.staff.token;
+  const est = navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(() => null) : Promise.resolve(null); // storage figures help tell space problems from drops
+  try { return est.then(q => { if (q) { o.usageMB = Math.round((q.usage || 0) / 1048576); o.quotaMB = Math.round((q.quota || 0) / 1048576); } o.persisted = MAP.persisted;
+    return fetch('/api/map/report', {method: 'POST', headers: h, body: JSON.stringify(o)}); }).then(r => r && r.ok ? r.json() : null).catch(() => null); } catch (x) { return Promise.resolve(null); }
+}
+// One part, with automatic resume after a network drop (3 retries, waiting 2, 5, 10 s) and one re-download after a checksum failure.
+async function fetchPart(it, i, onBytes) {
+  const P = MAP.prog; let tries = 0, vfix = 0;
+  for (;;) {
+    try { return await fetchResumable(it, onBytes, MAP.ac.signal); }
+    catch (e) {
+      if (MAP.stop || MAP.ac.signal.aborted) throw e;
+      const cls = mapClass(e);
+      if (cls === 'verify' && vfix++ < 1) { tlog('map_verify_retry', it.file); P.items[i].got = 0; onBytes(0, true); continue; }
+      if (cls !== 'drop' || tries >= MAPT.retry.length) throw e;
+      if (!MAP.dropRep) { MAP.dropRep = true; mapReport('part', e, it, {tries: 0}); }
+      tries++; P.note = `Connection dropped, carrying on… (try ${tries} of ${MAPT.retry.length})`; tlog('map_drop', it.file, tries, {have: e.have});
+      mapRenderT = 0; mapRender();
+      if (document.hidden) await visibleA(); else await waitA(MAPT.retry[tries - 1]);
+      if (MAP.stop || MAP.ac.signal.aborted) throw e;
+      if (navigator.onLine === false) throw e;
+    }
+  }
+}
+function mapFailInfo(cls, e, P, cur) {
+  const x = cur ? cur.x : 1, y = cur ? cur.y : 1, saved = `${MB(P.bytes)} of ${MB(P.total)} MB`; let text = '';
+  if (cls === 'offline') text = 'No signal. The download carries on when you\'re back online.';
+  else if (cls === 'drop') text = `The connection kept dropping while downloading part ${x} of ${y}. Move to better signal or Wi-Fi and tap Try again. ${saved} are saved, so it carries on from there.`;
+  else if (cls === 'http') { let t = ''; try { const j = JSON.parse(e.body); t = j && (typeof j.error === 'string' ? j.error : typeof j.message === 'string' ? j.message : ''); } catch (z) {}
+    text = t ? 'The server said: ' + t : 'The server answered ' + e.status + '.'; }
+  else if (cls === 'verify') text = `Part ${x} arrived damaged, so it will download again. Tap Try again.`;
+  else if (cls === 'storage') text = `This phone ran out of space for the map. Free about ${MAP.needMB} MB and tap Try again.`;
+  const hv = e && typeof e.have === 'number' ? e.have : cur ? cur.got : 0;
+  const detail = (cur ? `${cur.it.file} · ${MBF(hv)} of ${MBF(cur.it.size)} MB · ` : '') + ((e && e.name) || 'Error') + (e && e.message ? ': ' + String(e.message).slice(0, 120) : '');
+  return {text, detail, srv: ''};
 }
 async function mapDownload(man, plan) {
   if (MAP.busy || !HOSTED) return;
   const updating = MAP.state === 'ready', t0 = Date.now();
-  MAP.busy = true; MAP.err = ''; MAP.stop = ''; MAP.pause = ''; MAP.ask = null; MAP.ac = new AbortController(); MAP.kind = netKind(); MAP.samples = []; MAP.t0 = 0; mapSrT = 0;
+  MAP.busy = true; MAP.err = ''; MAP.stop = ''; MAP.pause = ''; MAP.fail = null; MAP.ask = null; MAP.ac = new AbortController(); MAP.kind = netKind(); MAP.samples = []; MAP.t0 = 0; mapSrT = 0; MAP.nrep = 0; MAP.dropRep = false;
   tlog('map_download_start', MAP.kind, MAP.okMobile ? 'mobile_ok' : '', {updating, leftMB: MB(plan.left), resumed: plan.left < plan.need});
   if (updating) MAP.note = 'Updating the map…'; else MAP.state = 'downloading';
-  const todo = plan.todo, P = MAP.prog = {n: man.items.length, bytes: 0, total: man.total, cur: -1, items: man.items.map(it => ({file: it.file, size: it.size, kind: it.kind || (it.file.startsWith('dem/') ? 'dem' : /^tiles\/p/.test(it.file) ? 'pack' : 'index'), got: todo.includes(it) ? 0 : it.size}))};
+  const todo = plan.todo, P = MAP.prog = {n: man.items.length, bytes: 0, total: man.total, cur: -1, note: '', items: man.items.map(it => ({file: it.file, size: it.size, kind: it.kind || (it.file.startsWith('dem/') ? 'dem' : /^tiles\/p/.test(it.file) ? 'pack' : 'index'), got: todo.includes(it) ? 0 : it.size}))};
   const sum = () => { P.bytes = P.items.reduce((a, x) => a + x.got, 0); };
   sum(); wlAcquire(); mapRender();
+  let cur = null;
   try {
     await persistAsk();
     const name = mapCacheName(man.version), c = await caches.open(name);
     if (plan.need && navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota && e.quota - (e.usage || 0) < plan.need * 1.1) { MAP.needMB = Math.ceil(plan.need * 1.1 / 1048576); throw new Error('quota'); } }
     for (let i = 0; i < man.items.length; i++) {
       const it = man.items[i]; if (!todo.includes(it)) continue;
-      P.cur = i; mapRender();
-      const buf = (await reuseCached(it, name)) || await fetchResumable(it, (b, init) => { P.items[i].got = b; sum(); const now = Date.now();
-        if (!MAP.t0) { MAP.samples = [[now, P.bytes]]; MAP.t0 = now; } else MAP.samples.push([now, P.bytes]); mapRender(); }, MAP.ac.signal);
+      cur = {it, i, x: todo.indexOf(it) + 1, y: todo.length, got: 0}; P.cur = i; mapRender();
+      const onB = (b, init) => { P.items[i].got = b; cur.got = b; sum(); P.note = ''; const now = Date.now();
+        if (!MAP.t0) { MAP.samples = [[now, P.bytes]]; MAP.t0 = now; } else MAP.samples.push([now, P.bytes]); mapRender(); };
+      const buf = (await reuseCached(it, name)) || await fetchPart(it, i, onB);
       const type = it.file.endsWith('.jpg') ? 'image/jpeg' : it.file.endsWith('.json') ? 'application/json' : 'application/octet-stream';
-      await c.put(absUrl(it.file), new Response(buf, {headers: {'content-type': type, 'x-misty-size': String(it.size), 'x-misty-sha256': it.sha256}}));
+      try { await c.put(absUrl(it.file), new Response(buf, {headers: {'content-type': type, 'x-misty-size': String(it.size), 'x-misty-sha256': it.sha256}})); } catch (e) { e.stage = 'save'; throw e; }
       P.items[i].got = it.size; sum();
     }
     MAP.meta = {version: man.version, date: man.date, total: man.total, items: man.items.map(({file, size, sha256}) => ({file, size, sha256}))};
     save('misty.mapMeta', MAP.meta); MAP.checked = new Date().toISOString(); save('misty.mapChecked', MAP.checked);
     for (const k of await caches.keys()) if (k.startsWith('misty-map') && k !== name && k !== 'misty-map-partial') await caches.delete(k); // old version only after the new one is verified
-    MAP.state = 'ready'; MAP.skip = false; MAP.okMobile = false; const secs = Math.round((Date.now() - t0) / 1000);
+    MAP.state = 'ready'; MAP.skip = false; MAP.okMobile = false; MAP.go = false; MAP.fail = null; const secs = Math.round((Date.now() - t0) / 1000);
     tlog('map_download_done', null, MAP.meta.version, {total: man.total, updating, seconds: secs, avgMBps: secs ? +(plan.left / 1048576 / secs).toFixed(2) : null});
     toast(updating ? 'Map updated' : 'Map ready'); if (updating) MAP.note = 'Map updated.';
     for (const k in packCache) delete packCache[k];
   } catch (e) {
-    const stop = MAP.stop; tlog('map_pause', null, stop || e.message, {mbSaved: MB(P.bytes)});
-    if (stop === 'net') { MAP.busy = false; wlRelease(); MAP.note = ''; mapGate(man); return; }
-    if (updating) MAP.note = 'The map update stopped. The current map keeps working.';
-    else if (stop === 'user') { MAP.state = 'paused'; MAP.pause = 'user'; }
-    else { MAP.state = 'paused'; MAP.pause = e.message === 'quota' ? 'quota' : !navigator.onLine ? (MAP.kind === 'wifi' ? 'wifi' : 'offline') : /^(http|verify|manifest)/.test(e.message) ? 'error' : 'offline'; }
+    const stop = MAP.stop, cls = mapClass(e); tlog('map_pause', null, stop || (e && e.message), {mbSaved: MB(P.bytes), cls});
+    if (stop === 'net') { MAP.busy = false; wlRelease(); MAP.note = ''; mapGate(man, true); return; }
+    let fail = null;
+    if (stop !== 'user') {
+      if (cls === 'storage' && e.message !== 'quota') MAP.needMB = Math.max(1, Math.ceil((P.total - P.bytes + (cur ? cur.it.size : 0)) * 1.1 / 1048576));
+      fail = mapFailInfo(cls, e, P, cur);
+    }
+    if (updating) { MAP.go = false; MAP.note = stop === 'user' ? 'The map update stopped. The current map keeps working.' : (fail.text ? fail.text + ' ' : '') + 'The current map keeps working.'; }
+    else if (stop === 'user') { MAP.state = 'paused'; MAP.pause = 'user'; MAP.fail = null; }
+    else { MAP.state = 'paused'; MAP.pause = cls; MAP.fail = fail; }
+    if (fail && cls !== 'offline') mapReport(cls === 'verify' ? 'verify' : cls === 'storage' ? 'save' : cls === 'manifest' ? 'manifest' : 'part', e, cur && cur.it, {tries: cls === 'drop' ? MAPT.retry.length : undefined})
+      .then(r => { if (r && r.message && MAP.fail === fail) { fail.srv = r.message; if (MAP.state === 'paused' && !MAP.busy) mapRender(); } else if (r && r.message && updating) { MAP.note += ' ' + r.message; if (!MAP.busy) mapRender(); } });
   }
   MAP.busy = false; MAP.stop = ''; wlRelease(); render();
 }
@@ -1510,16 +1603,18 @@ function partRows() {
 function dlVis() {
   const P = MAP.prog, pct = P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0, eta = etaText();
   return `<div class="mhead"><b>Getting the map ready</b>${netChip(MAP.kind || netKind())}</div><div class="mpct">${pct}%</div>
-    <div class="mline">${MB(P.bytes)} of ${MB(P.total)} MB${eta ? ' · ' + eta : ''}</div>${bar9(P)}<ul class="mparts">${partRows()}</ul>`;
+    <div class="mline">${MB(P.bytes)} of ${MB(P.total)} MB${eta ? ' · ' + eta : ''}</div>${bar9(P)}${P.note ? `<div class="mnote">${esc(P.note)}</div>` : ''}<ul class="mparts">${partRows()}</ul>`;
 }
 const skipLink = () => MAP.skip ? '<p class="note">Continuing without the map (zones only).</p>' : '<button class="link" data-act="mapSkip">Continue without the map (zones only)</button>';
 function askPanel() {
-  const a = MAP.ask, mb = Math.max(1, MB(a.left)), chip = netChip(a.kind);
+  const a = MAP.ask, mb = Math.max(1, MB(a.left)), chip = netChip(a.kind), no = '<button class="btn small" data-act="mapAskNo">Not now</button>';
   const line = a.resume ? `About ${mb} MB left to download.` : a.kind === 'unknown' ? `This uses about ${mb} MB of data.` : `On mobile data this uses about ${mb} MB of your data plan.`;
   if (a.waiting) return `<div class="mapbox warn" role="status"><div class="mhead"><b>Waiting for Wi-Fi</b>${chip}</div><small>${line}</small>
-    <button class="btn small go" data-act="mapMobile">Download now anyway</button>${a.updating ? '<button class="link" data-act="mapAskNo">Not now</button>' : skipLink()}</div>`;
-  return `<div class="mapbox warn" role="alert"><div class="mhead">${chip}</div><b>Download the map now? It's ${MB(a.total)} MB</b><small>${line}</small>
-    <button class="btn small go" data-act="mapMobile">Download now on mobile data</button><button class="btn small" data-act="mapWait">Wait for Wi-Fi</button>${a.updating ? '<button class="link" data-act="mapAskNo">Not now</button>' : skipLink()}</div>`;
+    <button class="btn small go" data-act="mapMobile">Download now anyway</button>${no}</div>`;
+  if (a.step === 1) return `<div class="mapbox warn" role="alert"><div class="mhead">${chip}</div><b>${a.updating ? `Map update available · about ${mb} MB` : 'Download the map to this phone?'}</b><small>${a.updating ? 'The map on this phone keeps working.' : `About ${mb} MB${a.resume ? ' left to download' : ''}.`}</small>
+    <button class="btn small go" data-act="mapGo">${a.updating ? 'Update the map' : 'Download the map'}</button>${no}</div>`;
+  return `<div class="mapbox warn" role="alert"><div class="mhead">${chip}</div><b>${a.updating ? 'Update the map now?' : 'Download the map now?'} It's ${MB(a.total)} MB</b><small>${line}</small>
+    <button class="btn small go" data-act="mapMobile">Download now on mobile data</button><button class="btn small" data-act="mapWait">Wait for Wi-Fi</button>${no}</div>`;
 }
 function mapPanel() {
   if (!HOSTED) return '';
@@ -1530,10 +1625,11 @@ function mapPanel() {
   if (MAP.state === 'failed') return `<div class="mapbox warn" role="alert"><b>This browser can't save the map. Use Chrome or Safari.</b>${skipLink()}</div>`;
   if (MAP.state === 'ask' || MAP.state === 'waitwifi') { if (MAP.state === 'waitwifi' && MAP.ask) MAP.ask.waiting = true; return MAP.ask ? askPanel() : ''; }
   const P = MAP.prog || {bytes: 0, total: 0, items: []}, pct = P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0;
+  if (MAP.state === 'missing') return `<div class="mapbox warn" role="status"><b>The map isn't on this phone</b><small>Download it to use Misty with the map.</small><button class="btn small go" data-act="mapAsk">Download the map</button>${skipLink()}</div>`;
   if (MAP.state === 'paused') {
-    const why = {quota: `this phone needs about ${MAP.needMB} MB free`, wifi: 'Wi-Fi lost', user: 'paused by you', error: 'something went wrong'}[MAP.pause] || 'no signal';
-    return `<div class="mapbox warn" role="alert"><b>Download paused: ${esc(why)}</b>${P.items.length ? `<div class="mpct">${pct}%</div>${bar9(P)}<div class="mline">${MB(P.bytes)} of ${MB(P.total)} MB saved on this phone</div>` : ''}
-      <button class="btn small go" data-act="mapDl">${MAP.pause === 'user' ? 'Resume' : 'Try again'}</button>${skipLink()}</div>`;
+    const f = MAP.fail, user = MAP.pause === 'user';
+    return `<div class="mapbox warn" role="alert"><b>${user || !f ? 'Download paused: paused by you' : 'The map download stopped'}</b>${!user && f ? `<p class="mmsg">${esc(f.text)}</p>${f.srv ? `<p class="mmsg">${esc(f.srv)}</p>` : ''}<small class="mdetail">${esc(f.detail)}</small>` : ''}${P.items.length ? `<div class="mpct">${pct}%</div>${bar9(P)}<div class="mline">${MB(P.bytes)} of ${MB(P.total)} MB saved on this phone</div>` : ''}
+      <button class="btn small go" data-act="mapDl">${user ? 'Resume' : 'Try again'}</button>${skipLink()}</div>`;
   }
   if (!MAP.prog || !MAP.prog.items) return '<div class="mapbox" role="status"><b>Getting the map ready</b></div>';
   return `<div class="mapbox dl" id="mapdl" role="status"><span class="vh" id="mapSr" aria-live="polite">Getting the map ready</span><div id="mapvis" aria-hidden="true">${dlVis()}</div>
@@ -2298,7 +2394,7 @@ async function fetchWatch(force) {
     changed = j !== w.json || w.offline || w.mtn !== mtn || w.test !== tst; w.json = j; w.list = r.observations; w.mtn = mtn; w.test = tst; w.offline = false;
   } catch (e) { changed = !w.offline; w.offline = true; }
   w.busy = false;
-  if (S.screen === 'home' && idle() && (changed || w.min !== Math.floor(Date.now() / 60000))) render();
+  if (S.screen === 'home' && idle() && (changed || w.min !== Math.floor(Date.now() / 60000))) renderBg();
 }
 setInterval(() => { if (S.screen === 'home') fetchWatch(true); }, 15000);
 const dropWatch = ref => { const w = S.watch; if (w.list) { w.list = w.list.filter(x => x.ref !== ref); w.json = ''; } };
@@ -2591,18 +2687,20 @@ const ACT = {
   settingsDone: () => { S.logoutArmed = false; S.rmArmed = false; go(S.setFrom && S.setFrom !== 'settings' ? S.setFrom : 'home', true); },
   logoutCancel: () => { S.logoutArmed = false; render(); },
   mapPause: () => { if (MAP.busy && MAP.ac) { MAP.stop = 'user'; MAP.ac.abort(); } },
-  mapMobile: () => { MAP.okMobile = true; tlog('map_choice', null, 'mobile'); mapGate(MAP.ask && MAP.ask.man); },
+  mapGo: () => { const a = MAP.ask; if (!a) return; MAP.go = true; tlog('map_choice', null, 'go'); if (a.kind === 'wifi' || MAP.okMobile) mapGate(a.man, true); else { a.step = 2; render(); } }, // mobile data / unknown: one more confirmation
+  mapAsk: () => mapGate(),
+  mapMobile: () => { MAP.okMobile = true; tlog('map_choice', null, 'mobile'); mapGate(MAP.ask && MAP.ask.man, true); },
   mapWait: () => { tlog('map_choice', null, 'wifi'); if (MAP.ask) MAP.ask.waiting = true; if (MAP.state === 'ask') MAP.state = 'waitwifi'; render(); },
-  mapAskNo: () => { MAP.ask = null; render(); },
+  mapAskNo: () => { MAP.ask = null; MAP.go = false; tlog('map_choice', null, 'not_now'); if (MAP.state === 'ask' || MAP.state === 'waitwifi') MAP.state = 'missing'; render(); },
   mapRmAsk: () => { S.rmArmed = true; render(); },
   mapRmNo: () => { S.rmArmed = false; render(); },
   mapRmGo: async () => { S.rmArmed = false; if (MAP.busy) { render(); return; } // never remove under a running download or update
     try { for (const k of await caches.keys()) if (k.startsWith('misty-map')) await caches.delete(k); } catch (e) {}
-    MAP.meta = null; save('misty.mapMeta', null); MAP.state = 'missing'; MAP.skip = false; MAP.okMobile = false; MAP.ask = null; MAP.prog = null; MAP.note = ''; for (const k in packCache) delete packCache[k];
+    MAP.meta = null; save('misty.mapMeta', null); MAP.state = 'missing'; MAP.skip = false; MAP.okMobile = false; MAP.go = false; MAP.fail = null; MAP.ask = null; MAP.prog = null; MAP.note = ''; for (const k in packCache) delete packCache[k];
     tlog('map_removed'); toast('Map removed'); S.setFrom = 'home'; go('home'); if (S.staff && S.staff.token) mapGate(); },
   replayHelp: () => { try { for (const k of Object.keys(localStorage)) if (/^misty\.helper\..+\.v\d+$/.test(k)) localStorage.removeItem(k); } catch (e) {} toast('Screen helpers will show again'); },
   helperGot: () => helperClose(),
-  mapDl: () => mapGate(),
+  mapDl: () => { MAP.go = true; mapGate(null, true); }, // Resume / Try again: the tap is the consent
   mapSkip: () => { MAP.skip = true; MAP.okMobile = false; render(); },
   iosBrowser: () => { save('misty.iosBrowserOk', true); mapGate(); },
   instOpen: () => { S.instHelp = true; S.instFrom = S.screen; S.instOther = false; S.instTab = null; go('install'); },

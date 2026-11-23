@@ -504,6 +504,7 @@ app.get('/api/admin/export/:what', async (req, reply) => {
     (SELECT COALESCE(sum((x->'video'->>'ms')::int), 0)::int FROM jsonb_array_elements(answers) x WHERE x->'video' IS NOT NULL) video_ms,
     (SELECT COALESCE(sum((x->'video'->>'seeks')::int), 0)::int FROM jsonb_array_elements(answers) x WHERE x->'video' IS NOT NULL) blocked_seeks
     FROM attempts ORDER BY finished_at`)).rows;
+  else if (what === 'map_reports.csv') rows = (await q('SELECT at, staff_code, phone, data FROM map_reports ORDER BY at, id')).rows;
   else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
   else if (what === 'questions.csv') rows = (await q("SELECT id, status, topic, src, content->'en'->>'q' question, content->'en'->'a'->>0 correct, content->'en'->>'e' why, author, updated_at FROM questions ORDER BY id")).rows;
   else throw new HttpError(404, 'Unknown export');
@@ -1095,6 +1096,32 @@ app.get('/api/map/manifest', async (_req, reply) => {
   const m = buildMapManifest();
   if (!m) throw new HttpError(404, 'Map data is not installed on the server');
   return m;
+});
+// Map download failures reported by phones, with the server's view of the reported file (so the phone can say where the problem is).
+const mapFileCheck = (file: string): 'ok' | 'missing' | 'size' => {
+  const m = buildMapManifest(); const it = m && m.items.find((x: any) => x.file === file);
+  if (!it) return 'ok'; // not a manifest file: nothing to check
+  const f = path.join(WEB, 'staff', it.file);
+  if (!existsSync(f)) return 'missing';
+  return statSync(f).size === it.size ? 'ok' : 'size';
+};
+app.post('/api/map/report', async (req) => {
+  limit(req, 20);
+  const b = (req.body && typeof req.body === 'object' ? req.body : {}) as any;
+  const n = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null;
+  const bool = (v: unknown) => typeof v === 'boolean' ? v : null;
+  const stage = ['manifest', 'part', 'save', 'verify'].includes(b.stage) ? b.stage : 'part';
+  const file = b.file == null ? null : str(b.file, 120);
+  const data = { stage, file, have: n(b.have), size: n(b.size), tries: n(b.tries), errName: b.errName == null ? null : str(b.errName, 60), errMsg: b.errMsg == null ? null : str(b.errMsg, 300),
+    status: n(b.status), net: b.net == null ? null : str(b.net, 20), online: bool(b.online), visible: bool(b.visible), appVer: b.appVer == null ? null : str(b.appVer, 20),
+    usageMB: n(b.usageMB), quotaMB: n(b.quotaMB), persisted: bool(b.persisted) };
+  const phone = b.phone == null ? null : str(b.phone, 40), who = readToken(req);
+  await q('INSERT INTO map_reports(staff_code, phone, data) VALUES($1,$2,$3)', [who ? who.c : null, phone, JSON.stringify(data)]);
+  app.log.warn({ mapReport: data, staff: who ? who.c : null, phone }, 'map download problem reported by a phone');
+  const server = file ? mapFileCheck(file) : 'ok';
+  const message = server === 'ok' ? 'The map files on the server are fine; the problem is between the server and this phone.'
+    : `The map file ${file} is ${server === 'missing' ? 'missing' : 'damaged'} on the server. Tell an admin.`;
+  return { ok: true, server, message };
 });
 app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found' }));
 

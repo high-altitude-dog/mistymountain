@@ -3,3 +3,5 @@ deploy/tests/prof-*/
 deploy/tests/site/
 deploy/tests/dbg.mjs
 briefing/
+deploy/tests/site43/
+deploy/tests/prof43-*/

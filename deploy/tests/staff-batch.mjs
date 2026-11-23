@@ -186,7 +186,10 @@ try {
     Object.defineProperty(navigator,'connection',{value:window.__conn||undefined,configurable:true});
     window.__wl=[]; Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{const o=new EventTarget();o.released=false;o.release=async()=>{o.released=true;o.dispatchEvent(new Event('release'))};window.__wl.push(o);return o}}});
     window.__toasts=0; { let on=false; new MutationObserver(()=>{const t=document.getElementById('gtoast');const v=!!t&&!t.hidden&&t.textContent==='Map ready';if(v&&!on)window.__toasts++;on=v;}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']}); }
-    const cfg = window.__cfg = {chunk:102400, delay:60, fail:false}; window.__reqs=[]; window.__manifestHits=0;
+    const cfg = window.__cfg = {chunk:102400, delay:60, fail:false, drops:0, dropAt:300000, http:null, corrupt:0, srvMsg:null}; window.__reqs=[]; window.__reports=[]; window.__manifestHits=0;
+    window.__mapTimings={retry:[400,400,400],stall:30000};
+    Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>window.__on!==false});
+    { const op=Cache.prototype.put; Cache.prototype.put=function(...a){ if(window.__putFail) return Promise.reject(new DOMException('full','QuotaExceededError')); return op.apply(this,a); }; }
     const sleepP = ms => new Promise(r=>setTimeout(r,ms));
     const files=[['tiles/index.json',102400],['tiles/p-low.jpg',1572864],['tiles/p18-0.jpg',1572864],['tiles/p18-1.jpg',1572864],['tiles/p18-2.jpg',1572864],['tiles/p18-3.jpg',1572864],['tiles/p18-4.jpg',1572864],['dem/blackcomb-dem.json',400],['dem/blackcomb-dem.bin',102400]];
     const data={}; for(const [f,n] of files){const b=new Uint8Array(n);for(let i=0;i<n;i++)b[i]=(i*31+f.length*7+(i>>8))&255;data[f]=b;}
@@ -195,9 +198,11 @@ try {
     const realFetch=window.fetch.bind(window);
     window.fetch=async(input,init={})=>{ const u=typeof input==='string'?input:input.url;
       if(/\\/api\\/map\\/manifest/.test(u)){window.__manifestHits++;return new Response(JSON.stringify(await manP),{status:200,headers:{'content-type':'application/json'}});}
-      const m=u.match(/\\/((?:tiles|dem)\\/[^?]+)/); if(m&&data[m[1]]){ const full=data[m[1]]; let from=0; const rg=init.headers&&init.headers.Range; if(rg){from=+/bytes=(\\d+)-/.exec(rg)[1];}
+      if(/\\/api\\/map\\/report/.test(u)){ window.__reports.push(JSON.parse(init.body)); return new Response(JSON.stringify({ok:true,server:'ok',message:cfg.srvMsg||'The map files on the server are fine; the problem is between the server and this phone.'}),{status:200,headers:{'content-type':'application/json'}}); }
+      const m=u.match(/\\/((?:tiles|dem)\\/[^?]+)/); if(m&&data[m[1]]&&cfg.http){ window.__reqs.push({f:m[1],range:null,http:true}); return new Response(cfg.http.body,{status:cfg.http.status,headers:{'content-type':'application/json'}}); }
+      if(m&&data[m[1]]){ let full=data[m[1]]; if(cfg.corrupt>0&&!(init.headers&&init.headers.Range)){ cfg.corrupt--; full=full.slice(); full[0]^=255; } let from=0; const rg=init.headers&&init.headers.Range; if(rg){from=+/bytes=(\\d+)-/.exec(rg)[1];}
         window.__reqs.push({f:m[1],range:rg||null}); const sig=init.signal; if(sig&&sig.aborted)throw new DOMException('aborted','AbortError'); let pos=from;
-        const body=new ReadableStream({start(c){if(sig)sig.addEventListener('abort',()=>{try{c.error(new DOMException('aborted','AbortError'))}catch(e){}})},async pull(c){await sleepP(cfg.delay);if(cfg.fail){c.error(new TypeError('network'));return;}if(pos>=full.length){c.close();return;}const e=Math.min(full.length,pos+cfg.chunk);c.enqueue(full.slice(pos,e));pos=e;}});
+        const body=new ReadableStream({start(c){if(sig)sig.addEventListener('abort',()=>{try{c.error(new DOMException('aborted','AbortError'))}catch(e){}})},async pull(c){await sleepP(cfg.delay);if(cfg.fail||(cfg.drops>0&&pos-from>=cfg.dropAt)){if(!cfg.fail)cfg.drops--;c.error(new TypeError('network'));return;}if(pos>=full.length){c.close();return;}const e=Math.min(full.length,pos+cfg.chunk);c.enqueue(full.slice(pos,e));pos=e;}});
         return new Response(body,{status:from?206:200,headers:{'content-type':'application/octet-stream'}}); }
       if(/\\/api\\//.test(u))return new Response('{"error":"x"}',{status:404,headers:{'content-type':'application/json'}});
       return realFetch(input,init); };
@@ -209,6 +214,9 @@ try {
   const until = async (expr, ms = 20000) => { const t0 = Date.now(); for (;;) { let v = false; try { v = await T(expr); } catch (e) {} if (v) return true; if (Date.now() - t0 > ms) return false; await sleep(100); } };
   const txt = sel => ev(`const e=document.querySelector(${JSON.stringify(sel)});return e?e.innerText.replace(/\\s+/g,' ').trim():null`);
   const noHScroll = async name => { for (const w of [360, 375]) { await vp(w); await sleep(150); const r = await ev(`return [document.documentElement.scrollWidth, window.innerWidth]`); ck(`${name}: no horizontal scroll at ${w}`, r[0] <= r[1], r.join('>')); } await vp(375); };
+  const reports = () => ev(`return window.__reports`);
+  const reqN = () => ev(`return window.__reqs.length`);
+  const goDl = async (conn, delay, cfgJs = '') => { await hosted(conn); await until(`return T.MAP.state==='ask'`, 6000); if (delay != null) await ev(`window.__cfg.delay=${delay};${cfgJs}`); await tap('[data-act=mapGo]'); if (conn !== 'wifi') await tap('[data-act=mapMobile]'); };
   const wlState = () => ev(`return {n:window.__wl.length,open:window.__wl.filter(o=>!o.released).length}`);
 
   // --- static: removed strings (source) ---
@@ -277,7 +285,18 @@ try {
 
   // --- hosted map flows ---
   // Wi-Fi: starts at once, status panel, wake lock, time left, ready toast
-  await hosted('wifi'); ck('1.15 wifi: download starts without asking', await until(`return T.MAP.state==='downloading'`, 6000));
+  await hosted('wifi'); ck('1.15 wifi: asks first, nothing downloaded', await until(`return T.MAP.state==='ask'`, 6000) && await ev(`return window.__reqs.length===0`));
+  await sleep(1200); let wa = await ev(`const d=document.querySelector('.mapbox.warn');return d?{t:d.textContent.replace(/\\s+/g,' '),chip:(d.querySelector('.nchip')||{}).textContent,btns:[...d.querySelectorAll('button')].map(b=>b.textContent)}:null`);
+  ck('1.15 wifi ask: question, real size, network chip, two buttons', wa && /Download the map to this phone\?/.test(wa.t) && /About 9 MB/.test(wa.t) && wa.chip === 'On Wi-Fi' && JSON.stringify(wa.btns) === JSON.stringify(['Download the map', 'Not now']), JSON.stringify(wa));
+  ck('1.15 wifi: no download starts without a tap', await reqN() === 0 && await T(`return T.MAP.state==='ask'`));
+  await cdp('Page.navigate', {url: HURL}); await sleep(1200); await ev(TAPJS);
+  ck('1.15 wifi: after reload still asks, nothing downloaded', await until(`return T.MAP.state==='ask'`, 6000) && await reqN() === 0);
+  await tap('[data-act=mapAskNo]'); const nm1 = await txt('.mapbox.warn');
+  ck('1.15 Not now: not-on-this-phone state with Download the map and Continue without the map', await T(`return T.MAP.state==='missing'`) && /The map isn't on this phone/.test(nm1) && /Download the map/.test(nm1) && /Continue without the map \(zones only\)/.test(nm1), nm1);
+  await sleep(500); ck('1.15 Not now: still nothing downloaded', await reqN() === 0);
+  await cdp('Page.navigate', {url: HURL}); await sleep(1200); await ev(TAPJS);
+  ck('1.15 Not now then reload: asks again, nothing downloaded', await until(`return T.MAP.state==='ask'`, 6000) && await reqN() === 0);
+  await tap('[data-act=mapGo]'); ck('1.15 wifi: Download the map starts the download', await until(`return T.MAP.state==='downloading'`, 6000));
   await sleep(400); const p1 = await ev(`const d=document.getElementById('mapdl');return d?{role:d.getAttribute('role'),sr:document.getElementById('mapSr').getAttribute('aria-live'),chip:(d.querySelector('.nchip')||{}).textContent,pct:(d.querySelector('.mpct')||{}).textContent,line:(d.querySelector('.mline')||{}).textContent,segs:d.querySelectorAll('.msegs i').length,rows:[...d.querySelectorAll('.mparts li')].map(x=>x.innerText.replace(/\\s+/g,' ').trim()),pause:!!d.querySelector('[data-act=mapPause]'),h:d.querySelector('b').textContent,chipNowrap:getComputedStyle(d.querySelector('.nchip')).whiteSpace,pctSize:getComputedStyle(d.querySelector('.mpct')).fontSize}:null`);
   ck('1.15 wifi: panel role=status, title, "On Wi-Fi" chip nowrap', p1 && p1.role === 'status' && p1.h === 'Getting the map ready' && p1.chip === 'On Wi-Fi' && p1.chipNowrap === 'nowrap', JSON.stringify(p1));
   ck('1.15 live region is polite', p1 && p1.sr === 'polite'); ck('1.15 54 px percentage', p1 && p1.pctSize === '54px', p1 && p1.pctSize); ck('1.15 nine segments', p1 && p1.segs === 9, p1 && p1.segs);
@@ -307,10 +326,10 @@ try {
   // Remove the map (confirm), cache cleared, home shows state 1 again (wifi: restarts; so switch to cellular first)
   await tap('[data-act=mapRmAsk]'); ck('1.16 remove asks first', await ev(`return !!document.querySelector('[data-act=mapRmGo]')&&!!document.querySelector('[data-act=mapRmNo]')`) && (await ev(`return caches.keys()`)).some(k => k.startsWith('misty-map-')));
   await tap('[data-act=mapRmNo]'); ck('1.16 Keep it leaves the map', (await ev(`return caches.keys()`)).some(k => k.startsWith('misty-map-')));
-  await T(`window.__conn.type='cellular'`); await ev(`window.__conn.type='cellular'`);
-  await tap('[data-act=mapRmAsk]'); await tap('[data-act=mapRmGo]'); await sleep(500);
+  const reqBefore = await reqN();
+  await tap('[data-act=mapRmAsk]'); await tap('[data-act=mapRmGo]'); await sleep(900);
   ck('1.16 Remove the map clears the misty-map-* caches', !(await ev(`return caches.keys()`)).some(k => k.startsWith('misty-map-')), JSON.stringify(await ev(`return caches.keys()`)));
-  ck('1.16 after removal: home, map not ready, ask panel (state 1)', await T(`return T.S.screen==='home'&&T.MAP.state==='ask'`) && await ev(`return !!document.querySelector('[data-act=mapMobile]')`));
+  ck('1.16 after removal on Wi-Fi: home, map not ready, ask panel, nothing downloaded', await T(`return T.S.screen==='home'&&T.MAP.state==='ask'`) && await ev(`return !!document.querySelector('[data-act=mapGo]')`) && await reqN() === reqBefore);
   await noHScroll('1.15 ask panel');
   // sign out confirm with a non-empty queue
   await T(`T.S.events.push({ref:'JADO-B-01012026-000000-ABCDEFG',short:'',start:new Date().toISOString(),obs:['x'],staff:'JADO',synced:false});T.render()`);
@@ -323,9 +342,11 @@ try {
 
   // Cellular: asks first, no tiles requested, choices
   await hosted('cellular'); ck('1.15 cellular: state 1 (ask), nothing downloaded yet', await until(`return T.MAP.state==='ask'`, 6000) && await ev(`return window.__reqs.length===0`));
-  let ask = await ev(`const d=document.querySelector('.mapbox.warn');return d?{t:d.textContent.replace(/\\s+/g,' '),chip:(d.querySelector('.nchip')||{}).textContent,btns:[...d.querySelectorAll('button')].map(b=>b.textContent),role:d.getAttribute('role')}:null`);
+  const askQ = () => ev(`const d=document.querySelector('.mapbox.warn');return d?{t:d.textContent.replace(/\\s+/g,' '),chip:(d.querySelector('.nchip')||{}).textContent,btns:[...d.querySelectorAll('button')].map(b=>b.textContent),role:d.getAttribute('role')}:null`);
+  let ask = await askQ(); ck('1.15 cellular ask step 1: question, size, chip, two buttons', ask && ask.chip === 'On mobile data' && /Download the map to this phone\?/.test(ask.t) && /About 9 MB/.test(ask.t) && JSON.stringify(ask.btns) === JSON.stringify(['Download the map', 'Not now']), JSON.stringify(ask));
+  await tap('[data-act=mapGo]'); ask = await askQ();
   ck('1.15 ask: chip, question with total, data line', ask && ask.chip === 'On mobile data' && /Download the map now\? It's 9 MB/.test(ask.t) && /On mobile data this uses about 9 MB of your data plan\./.test(ask.t), JSON.stringify(ask));
-  ck('1.15 ask: three choices', ask && JSON.stringify(ask.btns) === JSON.stringify(['Download now on mobile data', 'Wait for Wi-Fi', 'Continue without the map (zones only)']), JSON.stringify(ask && ask.btns));
+  ck('1.15 ask step 2: three choices', ask && JSON.stringify(ask.btns) === JSON.stringify(['Download now on mobile data', 'Wait for Wi-Fi', 'Not now']), JSON.stringify(ask && ask.btns));
   ck('1.15 ask: workflow disabled', await ev(`return document.querySelector('[data-act=new]').disabled`)); await noHScroll('1.15 ask (cellular)');
   ck('1.15 ask: helper not shown over the panel', await T(`return T.helperWhich()`) === null);
   await tap('[data-act=mapWait]'); const wt = await txt('.mapbox.warn'); ck('1.15 Wait for Wi-Fi: "Waiting for Wi-Fi" + Download now anyway', /Waiting for Wi-Fi/.test(wt) && /Download now anyway/.test(wt), wt);
@@ -333,7 +354,7 @@ try {
   await ev(`window.__conn.type='wifi';window.__conn.dispatchEvent(new Event('change'))`); ck('1.15 connection change to Wi-Fi starts the download', await until(`return T.MAP.state==='downloading'`, 6000));
   ck('1.15 mobile-data check logged / chip on Wi-Fi', await txt('#mapdl .nchip') === 'On Wi-Fi'); await until(`return T.MAP.state==='ready'`, 25000);
   // Wi-Fi -> cellular mid-download pauses and asks with the remaining MB; Download now on mobile data resumes with Range
-  await hosted('wifi'); await ev(`window.__cfg.delay=110`); ck('1.15 mid-download: starts on wifi', await until(`return T.MAP.state==='downloading'&&T.MAP.prog.bytes>1500000`, 8000));
+  await goDl('wifi', 110); ck('1.15 mid-download: starts on wifi', await until(`return T.MAP.state==='downloading'&&T.MAP.prog.bytes>1500000`, 8000));
   await ev(`window.__conn.type='cellular';window.__conn.dispatchEvent(new Event('change'))`); ck('1.15 Wi-Fi to cellular mid-download pauses and asks', await until(`return T.MAP.state==='ask'`, 6000));
   const b1 = await T(`return T.MAP.prog.bytes`); await sleep(700); ck('1.15 bytes stop while asking', await T(`return T.MAP.prog.bytes`) === b1);
   ask = await txt('.mapbox.warn'); ck('1.15 resume ask says the remaining MB', /Download the map now\?/.test(ask) && /About \d+ MB left to download\./.test(ask), ask);
@@ -344,22 +365,66 @@ try {
   await hosted('absent'); ck('1.15 no connection API: asks first', await until(`return T.MAP.state==='ask'`, 6000));
   ck('1.15 chip "Network unknown"', await txt('.mapbox.warn .nchip') === 'Network unknown'); ck('1.15 no tile requests while asking (unknown)', await ev(`return window.__reqs.length===0`));
   await noHScroll('1.15 ask (unknown)');
+  await tap('[data-act=mapGo]'); ck('1.15 unknown: second confirmation says data use', /This uses about 9 MB of data\./.test(await txt('.mapbox.warn')));
   await ev(`window.__cfg.delay=5`); await tap('[data-act=mapMobile]'); ck('1.15 unknown: Download now on mobile data works', await until(`return T.MAP.state==='ready'`, 25000));
   // Data saver counts as ask even on Wi-Fi
   await hosted('wifi', `window.__pre=1;`); await ev(`window.__conn.saveData=true`); 
   // Pause / Resume, no signal, auto resume on 'online'
-  await hosted('wifi'); await ev(`window.__cfg.delay=100`); await until(`return T.MAP.state==='downloading'&&T.MAP.prog.bytes>800000`, 8000);
+  await goDl('wifi', 100); await until(`return T.MAP.state==='downloading'&&T.MAP.prog.bytes>800000`, 8000);
   await tap('[data-act=mapPause]'); ck('1.15 Pause leads to the paused panel (by you)', await until(`return T.MAP.state==='paused'`, 4000) && /Download paused: paused by you/.test(await txt('.mapbox.warn')));
   const pz = await txt('.mapbox.warn'); ck('1.15 paused: same percentage and "N of M MB saved on this phone"', /\d+%/.test(pz) && /\d+ of 9 MB saved on this phone/.test(pz) && /Resume/.test(pz) && /Continue without the map \(zones only\)/.test(pz), pz);
   w1 = await wlState(); ck('1.15 wake lock released when paused', w1.open === 0, JSON.stringify(w1)); await noHScroll('1.15 paused');
   await ev(`window.__cfg.delay=100`); await tap('[data-act=mapDl]'); ck('1.15 Resume continues (Wi-Fi)', await until(`return T.MAP.state==='downloading'`, 6000)); await sleep(500);
   w1 = await wlState(); ck('1.15 wake lock re-acquired on resume', w1.open >= 1, JSON.stringify(w1));
-  await ev(`window.__cfg.fail=true`); ck('1.15 a failed stream pauses: no signal', await until(`return T.MAP.state==='paused'&&T.MAP.pause==='offline'`, 6000) && /Download paused: no signal/.test(await txt('.mapbox.warn')));
+  // 3 drops: auto-resume 3 times, then the 'kept dropping' message, detail line, server message, one report
+  await ev(`window.__cfg.srvMsg='The map file tiles/p18-1.jpg is missing on the server. Tell an admin.';window.__cfg.fail=true`);
+  ck('1.15 drops: "Connection dropped, carrying on" shown while retrying', await until(`return !!document.querySelector('#mapvis .mnote')&&/Connection dropped, carrying on… \\(try \\d of 3\\)/.test(document.querySelector('#mapvis .mnote').textContent)`, 6000));
+  ck('1.15 3 drops lead to paused (drop)', await until(`return T.MAP.state==='paused'&&T.MAP.pause==='drop'`, 9000));
+  await until(`return !!T.MAP.fail&&!!T.MAP.fail.srv`, 4000);
+  const dz = await txt('.mapbox.warn');
+  ck('1.15 drop message: part X of Y, signal advice, MB saved', /The connection kept dropping while downloading part \d+ of \d+\. Move to better signal or Wi-Fi and tap Try again\. \d+ of 9 MB are saved, so it carries on from there\./.test(dz), dz);
+  ck('1.15 drop: grey detail line with part name, MB and error name', await ev(`const d=document.querySelector('.mapbox.warn .mdetail');return !!d&&/^(tiles|dem)\\/\\S+ · [\\d.]+ of [\\d.]+ MB · TypeError/.test(d.textContent)&&getComputedStyle(d).color!==getComputedStyle(document.body).color`), await txt('.mdetail'));
+  ck('1.15 the server message from /api/map/report appears under the error', /The map file tiles\/p18-1\.jpg is missing on the server\. Tell an admin\./.test(dz), dz);
+  let rp = await reports(); ck('1.15 drop: reports POSTed (first drop + final, stage part, final has 3 tries)', rp.length === 2 && rp.every(r => r.stage === 'part' && r.phone && r.appVer) && rp[0].tries === 0 && rp[1].tries === 3 && rp[1].errName === 'TypeError' && rp[1].online === true && /^(tiles|dem)\//.test(rp[1].file), JSON.stringify(rp));
   ck('1.15 paused panel offers Try again (orange)', await ev(`const b=document.querySelector('.mapbox.warn [data-act=mapDl]');return !!b&&/Try again/.test(b.textContent)&&getComputedStyle(b).backgroundColor==='rgb(255, 95, 0)'`));
-  await ev(`window.__cfg.fail=false;window.__cfg.delay=5;window.dispatchEvent(new Event('online'))`); ck('1.15 auto-resume on online event', await until(`return T.MAP.state==='ready'`, 25000));
+  await noHScroll('1.15 drop error');
+  await ev(`window.__cfg.fail=false;window.__cfg.delay=5;window.__reqs.length=0`); await tap('[data-act=mapDl]'); ck('1.15 Try again resumes from the saved partial and completes', await until(`return T.MAP.state==='ready'`, 25000) && await ev(`return window.__reqs.some(r=>r.range&&+/bytes=(\\d+)-/.exec(r.range)[1]>0)`));
+  // a single drop mid-part: automatic resume with Range from the saved bytes, no tap
+  await goDl('wifi', 20, 'window.__cfg.drops=1;window.__cfg.dropAt=300000');
+  ck('1.15 one drop: auto-resume completes without a tap', await until(`return T.MAP.state==='ready'`, 25000));
+  const rr = await ev(`return window.__reqs.filter(r=>r.range).map(r=>r.range)`); ck('1.15 auto-resume sent Range from the saved byte count', rr.length >= 1 && +/bytes=(\d+)-/.exec(rr[0])[1] > 0, JSON.stringify(rr));
+  rp = await reports(); ck('1.15 one drop: only the first-drop report (stage part, tries 0)', rp.length === 1 && rp[0].stage === 'part' && rp[0].tries === 0, JSON.stringify(rp));
+  // HTTP 503 with a JSON error, then without
+  await hosted('wifi'); await until(`return T.MAP.state==='ask'`, 6000); await ev(`window.__cfg.http={status:503,body:'{"error":"Map server is busy"}'}`); await tap('[data-act=mapGo]');
+  ck('1.15 HTTP 503 shows "The server said: …"', await until(`return T.MAP.state==='paused'&&T.MAP.pause==='http'`, 6000) && /The server said: Map server is busy/.test(await txt('.mapbox.warn')), await txt('.mapbox.warn'));
+  await until(`return !!T.MAP.fail&&!!T.MAP.fail.srv`, 4000); ck('1.15 HTTP error: default server message shown when the server file is fine', /The map files on the server are fine; the problem is between the server and this phone\./.test(await txt('.mapbox.warn')));
+  await ev(`window.__cfg.http={status:503,body:'oops'}`); await tap('[data-act=mapDl]');
+  ck('1.15 HTTP 503 without JSON says "The server answered 503."', await until(`return T.MAP.state==='paused'&&T.MAP.pause==='http'`, 6000) && /The server answered 503\./.test(await txt('.mapbox.warn')), await txt('.mapbox.warn'));
+  // checksum mismatch: one automatic re-download, then a message
+  await hosted('wifi'); await until(`return T.MAP.state==='ask'`, 6000); await ev(`window.__cfg.corrupt=1;window.__cfg.delay=5`); await tap('[data-act=mapGo]');
+  ck('1.15 checksum mismatch re-downloads the part once and completes', await until(`return T.MAP.state==='ready'`, 25000) && await ev(`const q=window.__reqs.filter(r=>r.f==='tiles/index.json');return q.length===2&&!q[1].range`));
+  await hosted('wifi'); await until(`return T.MAP.state==='ask'`, 6000); await ev(`window.__cfg.corrupt=9;window.__cfg.delay=5`); await tap('[data-act=mapGo]');
+  ck('1.15 checksum mismatch twice shows "arrived damaged"', await until(`return T.MAP.state==='paused'&&T.MAP.pause==='verify'`, 8000) && /Part 1 arrived damaged, so it will download again\./.test(await txt('.mapbox.warn')) && await ev(`return window.__reqs.filter(r=>r.f==='tiles/index.json').length===2`));
+  rp = await reports(); ck('1.15 verify failure reported (stage verify)', rp.some(r => r.stage === 'verify'), JSON.stringify(rp));
+  // storage: QuotaExceededError from cache.put
+  await hosted('wifi'); await until(`return T.MAP.state==='ask'`, 6000); await ev(`window.__putFail=true;window.__cfg.delay=5`); await tap('[data-act=mapGo]');
+  ck('1.15 QuotaExceededError from cache.put shows the space message', await until(`return T.MAP.state==='paused'&&T.MAP.pause==='storage'`, 8000) && /This phone ran out of space for the map\. Free about \d+ MB and tap Try again\./.test(await txt('.mapbox.warn')), await txt('.mapbox.warn'));
+  rp = await reports(); ck('1.15 storage failure reported (stage save, QuotaExceededError)', rp.some(r => r.stage === 'save' && r.errName === 'QuotaExceededError'), JSON.stringify(rp));
+  // offline then online: auto-resume without asking again
+  await goDl('wifi', 60); await until(`return T.MAP.state==='downloading'&&T.MAP.prog.bytes>300000`, 8000);
+  await ev(`window.__on=false;window.__cfg.fail=true`); ck('1.15 offline: paused with the no-signal message', await until(`return T.MAP.state==='paused'&&T.MAP.pause==='offline'`, 6000) && /No signal\. The download carries on when you're back online\./.test(await txt('.mapbox.warn')));
+  await ev(`window.__on=true;window.__cfg.fail=false;window.__cfg.delay=5;window.dispatchEvent(new Event('online'))`); ck('1.15 auto-resume on online event without asking again', await until(`return T.MAP.state==='ready'`, 25000));
+  // no flashing: while downloading on home nothing outside #mapvis is rebuilt
+  await goDl('wifi', 40); await until(`return T.MAP.state==='downloading'&&T.MAP.prog.bytes>300000`, 8000);
+  await ev(`window.__pb=document.querySelector('[data-act=mapPause]');window.__mut=0;window.__mo=new MutationObserver(l=>{for(const m of l){if(m.type!=='childList')continue;const t=m.target;if(t.id==='mapSr'||(t.closest&&t.closest('#mapvis')))continue;window.__mut++;}});window.__mo.observe(document.getElementById('app'),{subtree:true,childList:true});`);
+  await ev(`window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'))`); await sleep(3200);
+  ck('1.15 no flash: 0 childList mutations on #app outside #mapvis in ~3 s of downloading', await ev(`return window.__mut`) === 0, await ev(`return window.__mut`));
+  ck('1.15 no flash: the Pause button is the same element', await ev(`return window.__pb===document.querySelector('[data-act=mapPause]')&&document.contains(window.__pb)`));
+  ck('1.15 no flash: progress still advances', await T(`return T.MAP.state==='downloading'&&T.MAP.prog.bytes>400000`) || await T(`return T.MAP.state==='ready'`));
+  await ev(`window.__mo.disconnect();window.__cfg.delay=2`); await until(`return T.MAP.state==='ready'`, 25000);
   // Visibility: wake lock re-acquired on visible
   // Helper not over the download panel (home, wifi download running)
-  await hosted('wifi'); await ev(`window.__cfg.delay=150`); await until(`return T.MAP.state==='downloading'`, 6000);
+  await goDl('wifi', 150); await until(`return T.MAP.state==='downloading'`, 6000);
   ck('1.17 helper not shown over the download panel', await T(`return T.helperWhich()`) === null && await ev(`return !document.getElementById('helper')`));
   await ev(`window.__cfg.delay=2`); await until(`return T.MAP.state==='ready'`, 25000);
   ck('1.17 home helper becomes eligible once the map is ready', await T(`return T.helperWhich()`) === 'home' || await ev(`return localStorage.getItem('misty.helper.home.v1')==='1'`));

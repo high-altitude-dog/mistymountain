@@ -182,3 +182,6 @@ UPDATE events SET outcome='fb', quiz_incentive=true WHERE outcome='inc';
 -- 4.3: an exam video would not load after 3 tries (shown on the Quick Sandbag List). Additive; no demo flag.
 CREATE TABLE IF NOT EXISTS video_failures (id bigserial PRIMARY KEY, pass_number text NOT NULL, question_id int NOT NULL, tries int NOT NULL, sandbag_id bigint REFERENCES sandbag(id) ON DELETE SET NULL, pending_id bigint REFERENCES sandbag_pending(id) ON DELETE SET NULL, at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS video_failures_pass ON video_failures(pass_number);
+
+-- 1.15: map download problems reported by staff phones (what failed, on which part, and the phone's network state). Additive; no demo flag.
+CREATE TABLE IF NOT EXISTS map_reports (id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), staff_code text, phone text, data jsonb NOT NULL);
