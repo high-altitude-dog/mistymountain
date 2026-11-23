@@ -223,7 +223,7 @@ try {
   const SRC_HTML = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
   const GONE = ['drag the bar, or use', 'Set the severity and tap an outcome', 'Kept until the end of the day', 'Map saved for offline use', 'Keep Misty open', 'For a guest you have seen', 'Tap a ticked category', 'The guest is often stopped', 'Tap a colour in the grid', 'Tap a colour slot', 'Save clears the screen', 'Sign in with your staff code', 'Map ready · saved on this phone', 'Download on Wi-Fi if you can', 'Available when the map is on this phone', 'Tap a guest when you stop them'];
   for (const g of GONE) ck('1.17 source has no "' + g + '"', !SRC_HTML.includes(g));
-  ck('sw.js cache v12', /misty-shell-v12/.test(fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8')));
+  ck('sw.js cache v13', /misty-shell-v13/.test(fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8')));
   // --- rendered screens (preview): zero hits ---
   await load(); await ev(`localStorage.clear()`); await load();
   const screensText = [];

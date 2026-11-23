@@ -1401,7 +1401,7 @@ async function mapPlan(man) {
     const h = c && await c.match(absUrl(it.file)); if (h && h.headers.get('x-misty-sha256') === it.sha256) continue;
     todo.push(it); need += it.size; let have = 0, adopt = false;
     for (const o of others) { const r = await o.match(absUrl(it.file)); if (r && r.headers.get('x-misty-sha256') === it.sha256) { adopt = true; break; } }
-    if (!adopt) { const p = pc && await pc.match(absUrl(it.file) + '?partial'); if (p && p.headers.get('x-misty-sha256') === it.sha256) have = Math.min(it.size, +p.headers.get('x-misty-have') || 0); }
+    if (!adopt && pc) have = Math.min(it.size, await partialHave(pc, it));
     left += adopt ? 0 : it.size - have;
   }
   return {todo, need, left};
@@ -1452,14 +1452,24 @@ function etaText() {
   const r = mapRate(), P = MAP.prog; if (!r || !P) return '';
   const secs = (P.total - P.bytes) / r; return secs < 60 ? 'less than a minute left' : 'about ' + Math.round(secs / 60) + ' min left';
 }
-// Download one file, resuming a part saved by an earlier, interrupted attempt with a Range request. Saves the partial every 2 MB.
+const segKey = (key, n) => key + '&s=' + n;
+async function clearSegs(pc, key, n) { for (let i = 0; i < n + 1; i++) await pc.delete(segKey(key, i)).catch(() => {}); }
+async function partialHave(pc, it) { const key = absUrl(it.file) + '?partial'; let h = 0;
+  for (let n = 0; ; n++) { const r = await pc.match(segKey(key, n)); if (!r || r.headers.get('x-misty-sha256') !== it.sha256) return h; h = +r.headers.get('x-misty-have') || h; } }
+// Download one file, resuming a part saved by an earlier, interrupted attempt with a Range request. Saves the new bytes every 2 MB.
 const MAPT = window.__mapTimings || {retry: [2000, 5000, 10000], stall: 30000};
 async function fetchResumable(it, onBytes, signal) {
+  // The partial is kept as numbered segments of about 2 MB, so each save writes only the new bytes (one big blob rewritten every
+  // 2 MB cost ~90 MB of copies per 19 MB part on low-memory phones).
   const pc = await caches.open('misty-map-partial'), key = absUrl(it.file) + '?partial';
-  let parts = [], have = 0;
-  const old = await pc.match(key);
-  if (old && old.headers.get('x-misty-sha256') === it.sha256) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length < it.size) { parts.push(b); have = b.length; MAP.resumed = (MAP.resumed || 0) + 1; tlog('map_resume', it.file, null, {have}); } }
-  const keep = async () => { if (!have) return; try { await pc.put(key, new Response(new Blob(parts), {headers: {'x-misty-sha256': it.sha256, 'x-misty-have': String(have)}})); } catch (e) { e.stage = 'save'; throw e; } };
+  let parts = [], have = 0, nseg = 0, saved = 0;
+  await pc.delete(key).catch(() => {}); // pre-segment partial from older app versions
+  for (;;) { const r = await pc.match(segKey(key, nseg)); if (!r || r.headers.get('x-misty-sha256') !== it.sha256) break; const b = new Uint8Array(await r.arrayBuffer()); parts.push(b); have += b.length; nseg++; }
+  saved = parts.length;
+  if (have >= it.size) { await clearSegs(pc, key, nseg); parts = []; have = 0; nseg = 0; saved = 0; }
+  else if (have) { MAP.resumed = (MAP.resumed || 0) + 1; tlog('map_resume', it.file, null, {have}); }
+  const keep = async () => { if (!have || saved >= parts.length) return;
+    try { await pc.put(segKey(key, nseg), new Response(new Blob(parts.slice(saved)), {headers: {'x-misty-sha256': it.sha256, 'x-misty-have': String(have)}})); nseg++; saved = parts.length; } catch (e) { e.stage = 'save'; throw e; } };
   const lac = new AbortController(), onAbort = () => lac.abort(); let stalled = false, tm = 0;
   signal.addEventListener('abort', onAbort);
   const arm = () => { clearTimeout(tm); tm = setTimeout(() => { if (document.hidden) return arm(); stalled = true; lac.abort(); }, MAPT.stall); }; // 30 s without bytes = a drop (a hidden tab doesn't count)
@@ -1467,19 +1477,20 @@ async function fetchResumable(it, onBytes, signal) {
     arm();
     const r = await fetch(absUrl(it.file) + '?dl=' + it.sha256.slice(0, 12), {cache: 'no-store', signal: lac.signal, headers: have ? {Range: `bytes=${have}-`} : {}});
     if (!r.ok) { const e = new Error('http ' + r.status); e.status = r.status; try { e.body = (await r.text()).slice(0, 500); } catch (x) {} throw e; }
-    if (have && r.status !== 206) { parts = []; have = 0; }
+    if (have && r.status !== 206) { await clearSegs(pc, key, nseg); parts = []; have = 0; nseg = 0; saved = 0; }
     const rd = r.body.getReader(); let since = 0; arm(); onBytes(have, true);
     for (;;) { const {done, value} = await rd.read(); if (done) break; arm(); parts.push(value); have += value.length; since += value.length; onBytes(have);
-      if (since > 2 << 20) { since = 0; await keep(); } }
+      if (since > 2 << 20) { since = 0; await keep().catch(e => { tlog('map_keep_failed', it.file, String(e && e.name)); }); } } // a failed partial save only loses resume, never the download
   } catch (e) {
     await keep().catch(() => {});
     if (e && typeof e === 'object') e.have = have;
     if (stalled && !signal.aborted) { const t = new TypeError('stalled'); t.have = have; throw t; }
     throw e;
   } finally { clearTimeout(tm); signal.removeEventListener('abort', onAbort); }
-  const buf = await new Blob(parts).arrayBuffer();
-  if (buf.byteLength !== it.size || await sha256hex(buf) !== it.sha256) { await pc.delete(key); const e = new Error('verify'); e.have = buf.byteLength; throw e; }
-  await pc.delete(key);
+  let blob = new Blob(parts); parts = null;          // drop the chunk list before the one full-size copy is made
+  const buf = await blob.arrayBuffer(); blob = null;
+  if (buf.byteLength !== it.size || await sha256hex(buf) !== it.sha256) { await clearSegs(pc, key, nseg); const e = new Error('verify'); e.have = buf.byteLength; throw e; }
+  await clearSegs(pc, key, nseg);
   return buf;
 }
 // What kind of failure is this? offline / drop (network) / http / verify (checksum) / storage / manifest
@@ -1964,7 +1975,7 @@ confirm: () => `<section class="confirm"><button class="btn back" data-act="cbac
 // 1.13 top bar: no app name; staff code (+ 'N to sync') over the full mountain name; Wet mode, GPS on flows, Cancel or Sign out.
 const syncTxt = n => n ? ` · <span class="q" id="syncN" data-n="${n}">${n} to sync</span>` : '';
 const wetBtn = () => `<button class="wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet mode: ${wet() ? 'on' : 'off'} on this phone"><span class="tg" aria-hidden="true"><i></i></span>Wet mode</button>`;
-const APP_VER = '1.17';
+const APP_VER = '1.17.1';
 const GEAR = '<button class="gear" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>';
 function renderBar() {
   const signed = S.staff && S.screen !== 'login', flow = S.ev && S.screen !== 'saved';
