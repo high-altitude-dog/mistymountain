@@ -65,6 +65,7 @@ Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountai
 | 2026-11-22 21:13 UTC | 6d579f7 (hotfix: Feedback outcome one tile; map attribution 'Prototype only - Permission from Alex Hordal…'; staff SW v11) | Image `misty-app:prev-20261122-2112` |
 | 2026-11-23 17:00 UTC | 66e7c52 on branch deploy-1.16b (1.16 B alone: pre-UAT names Blackloam / Whisker, MISTY_NAMES=preuat; the rest is the live 6d579f7 code, staff SW v11) | Image `misty-app:prev-20261123-1700` |
 | 2026-11-23 17:41 UTC | 998f320 on branch deploy-1.16b, the live line (4.3 guest /exam/ and /quiz/, exam video rules, video_failures table; resort links hidden under preuat, Canvas 56; staff still SW v11) | Image `misty-app:prev-20261123-1741`, database dump `~/misty/db-before-4.3-20261123-1741.sql.gz` |
+| 2026-11-23 18:04 UTC | bce27cf on master, now the live line (1.15 map download: always ask, auto-resume, specific errors, /api/map/report + map_reports table; 1.16 A staff Settings; 1.17 helpers; staff SW v12) | Image `misty-app:prev-20261123-1803`, database dump `~/misty/db-before-1.15-20261123-1803.sql.gz` |
 
 ## Pre-UAT names
 
@@ -75,3 +76,7 @@ Switch at UAT: add `MISTY_NAMES=real` to `~/misty/deploy/.env` and rerun `sudo .
 ## Test accounts
 
 PINs for the 9 demo accounts (all but ADMN) were reset on 2026-11-23 and are listed in `briefing/credentials.md` on the user's machine (git-ignored). ADMN's PIN is ADMIN_PIN in `~/misty/deploy/.env`. The database stores only salted scrypt hashes (`hashPin` in server.ts). Before go-live, reset all PINs and delete the file (BACKLOG release checklist).
+
+## Map download reports
+
+Phones POST failures to `/api/map/report` (first drop and each final failure, at most 5 per download). Read them with `sudo docker exec misty-db psql -U misty -d misty -c "SELECT at, staff_code, data FROM map_reports ORDER BY at DESC LIMIT 20"`, or from admin export `map_reports.csv`. `data` has the stage, the part, bytes, the error name and message, the network, online/visible, and the phone's storage usage and quota (MB).
