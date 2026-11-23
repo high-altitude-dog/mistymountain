@@ -66,6 +66,7 @@ Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountai
 | 2026-11-23 17:00 UTC | 66e7c52 on branch deploy-1.16b (1.16 B alone: pre-UAT names Blackloam / Whisker, MISTY_NAMES=preuat; the rest is the live 6d579f7 code, staff SW v11) | Image `misty-app:prev-20261123-1700` |
 | 2026-11-23 17:41 UTC | 998f320 on branch deploy-1.16b, the live line (4.3 guest /exam/ and /quiz/, exam video rules, video_failures table; resort links hidden under preuat, Canvas 56; staff still SW v11) | Image `misty-app:prev-20261123-1741`, database dump `~/misty/db-before-4.3-20261123-1741.sql.gz` |
 | 2026-11-23 18:04 UTC | bce27cf on master, now the live line (1.15 map download: always ask, auto-resume, specific errors, /api/map/report + map_reports table; 1.16 A staff Settings; 1.17 helpers; staff SW v12) | Image `misty-app:prev-20261123-1803`, database dump `~/misty/db-before-1.15-20261123-1803.sql.gz` |
+| 2026-11-23 18:23 UTC | e451f55 (map download: partials saved as 2 MB segments; a failed partial save no longer stops the download; app 1.17.1, staff SW v13). Cause from map_reports: Chrome on the user's Android failed Cache.put with UnknownError while rewriting the growing partial, at 12-17 MB of pack 3; storage 67 MB of a 10 GB quota, persisted | Image `misty-app:prev-20261123-1823` |
 
 ## Pre-UAT names
 
