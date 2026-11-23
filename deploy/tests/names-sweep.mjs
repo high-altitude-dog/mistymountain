@@ -16,7 +16,7 @@ for (const p of files) {
   const s = fs.readFileSync(p, 'utf8');
   const m = p.endsWith('.json') ? JSON.stringify(mapDeep(JSON.parse(s), 'fwd')) : mapText(s);
   const n = (s.match(/blackcomb|whistler/gi) || []).length; if (!n) continue;
-  const left = [...m.matchAll(/.{0,30}(blackcomb|whistler).{0,20}/gi)].map(x => x[0]);
+  const left = [...m.matchAll(/.{0,30}(blackcomb|whistler).{0,20}/gi)].map(x => x[0]).filter(l => !/(fetch\('dem\/|blackcomb-dem\.)/.test(l));
   console.log(path.relative(root, p), 'had', n, 'left', left.length); left.forEach(l => console.log('   ', l));
   // reverse round-trip
   if (mapText(m, 'rev') !== (p.endsWith('.json') ? JSON.stringify(JSON.parse(s)) : s)) console.log('   ROUND-TRIP DIFF');

@@ -34,11 +34,26 @@ function standalone(s: string, i: number, len: number): boolean {
   return true;
 }
 
+// Canvas 56: links to the real resort's site would name it, so outbound they become an opaque, reversible placeholder
+// (pages show 'resort source (hidden pre-UAT)' as plain text) and inbound they turn back into the URL, so saves keep it.
+// Matches with or without a scheme, and JSON/JS-escaped slashes (https:\/\/...).
+const RESORT_URL = /(?:https?:(?:\\?\/){2})?(?:[a-z0-9-]+\.)*whistlerblackcomb\.com(?:(?:\\?\/|[?#])[^\s"'<>\\`)]*)?/gi;
+export const HIDDEN = 'pre-uat-hidden:';
+const RE_HIDDEN = /pre-uat-hidden:([A-Za-z0-9_-]+)/g;
+export const hideResortUrls = (s: string) => s.replace(RESORT_URL, m => HIDDEN + Buffer.from(m, 'utf8').toString('base64url'));
+export const showResortUrls = (s: string) => s.replace(RE_HIDDEN, (m, b: string) => {
+  const u = Buffer.from(b, 'base64url').toString('utf8'); RESORT_URL.lastIndex = 0;
+  const hit = RESORT_URL.exec(u); RESORT_URL.lastIndex = 0;
+  return hit && hit[0] === u ? u : m;   // only restore what hideResortUrls made
+});
+
 export function mapText(s: string, dir: 'fwd' | 'rev' = 'fwd'): string {
   if (!s) return s;
+  if (dir === 'fwd') s = hideResortUrls(s);
   const re = dir === 'fwd' ? RE_FWD : RE_REV, tbl = dir === 'fwd' ? FWD : REV;
   re.lastIndex = 0;
-  return s.replace(re, (m, off: number, whole: string) => standalone(whole, off, m.length) ? caseLike(m, tbl[m.toLowerCase()]) : m);
+  const out = s.replace(re, (m, off: number, whole: string) => standalone(whole, off, m.length) ? caseLike(m, tbl[m.toLowerCase()]) : m);
+  return dir === 'rev' ? showResortUrls(out) : out;
 }
 
 // Deep map string values (not keys) in place.

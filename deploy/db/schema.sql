@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   score        int NOT NULL,
   total        int NOT NULL,
   passed       boolean NOT NULL,
-  answers      jsonb NOT NULL      -- [{id, ok}]
+  answers      jsonb NOT NULL      -- [{id, ok, video?}]
 );
 CREATE INDEX IF NOT EXISTS attempts_pass ON attempts(pass_number);
 
@@ -178,3 +178,7 @@ CREATE INDEX IF NOT EXISTS testlog_phone ON testlog(phone, at);
 -- The check constraint still allows 'inc', so that reversal needs no schema change.
 ALTER TABLE events ADD COLUMN IF NOT EXISTS quiz_incentive boolean NOT NULL DEFAULT false;
 UPDATE events SET outcome='fb', quiz_incentive=true WHERE outcome='inc';
+
+-- 4.3: an exam video would not load after 3 tries (shown on the Quick Sandbag List). Additive; no demo flag.
+CREATE TABLE IF NOT EXISTS video_failures (id bigserial PRIMARY KEY, pass_number text NOT NULL, question_id int NOT NULL, tries int NOT NULL, sandbag_id bigint REFERENCES sandbag(id) ON DELETE SET NULL, pending_id bigint REFERENCES sandbag_pending(id) ON DELETE SET NULL, at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS video_failures_pass ON video_failures(pass_number);

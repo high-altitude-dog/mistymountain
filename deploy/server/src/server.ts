@@ -380,7 +380,13 @@ app.post('/api/refresher/attempt', async (req) => {
   if (answers.length !== TEST_LEN || new Set(ids).size !== TEST_LEN) throw new HttpError(400, `A test has ${TEST_LEN} different questions`);
   const { rows: known } = await q('SELECT id FROM questions WHERE id = ANY($1)', [ids]);
   if (known.length !== TEST_LEN) throw new HttpError(400, 'Unknown question');
-  const marked = answers.map((a: any) => ({ id: +a.id, ok: +a.pick === 0 }));   // option 0 is always the correct one
+  // 4.3: optional per-answer video telemetry from the exam page, sanitized: full true/false/null, ms watched, blocked seeks.
+  const cleanVideo = (v: any) => {
+    if (!v || typeof v !== 'object') return undefined;
+    const n = (x: unknown, max: number) => { const k = Math.round(Number(x)); return Number.isFinite(k) ? Math.min(max, Math.max(0, k)) : 0; };
+    return { full: v.full === true ? true : v.full === false ? false : null, ms: n(v.ms, 3_600_000), seeks: n(v.seeks, 1000) };
+  };
+  const marked = answers.map((a: any) => { const video = cleanVideo(a.video); return { id: +a.id, ok: +a.pick === 0, ...(video ? { video } : {}) }; });   // option 0 is always the correct one
   const score = marked.filter((m: any) => m.ok).length, passed = score >= PASS_MARK;
   const lang = LANGS.includes(b.language) ? b.language : 'en';
   const started = isNaN(Date.parse(b.startedAt)) ? new Date() : new Date(b.startedAt);
@@ -403,6 +409,26 @@ app.post('/api/refresher/attempt', async (req) => {
     await client.query('COMMIT');
     return { recorded: true, attemptId: att.id, score, total: TEST_LEN, passed, listed: !passed, held: !!sb, holdFrom: pd ? pd.hold_from : null, history };
   } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
+});
+
+// 4.3: an exam video would not load after 3 tries; admin sees it on the Quick Sandbag List row. Unlisted passes record nothing.
+app.post('/api/refresher/video-fail', async (req) => {
+  limit(req, 10);
+  const b = (req.body as any) || {};
+  const pass = digits(b.pass), qid = Number(b.questionId), tries = Number(b.tries);
+  if (pass.length < 6) throw new HttpError(400, 'Pass number too short');
+  if (!Number.isInteger(tries) || tries < 1 || tries > 20) throw new HttpError(400, 'Bad tries');
+  if (!Number.isInteger(qid)) throw new HttpError(400, 'Unknown question');
+  const { rows: [kq] } = await q('SELECT id FROM questions WHERE id=$1', [qid]);
+  if (!kq) throw new HttpError(400, 'Unknown question');
+  const { rows: [sb] } = await q('SELECT id FROM sandbag WHERE pass_number=$1 AND cleared_at IS NULL AND hold_from <= now()', [pass]);
+  const { rows: [pd] } = sb ? { rows: [] as any[] } : await q('SELECT id FROM sandbag_pending WHERE pass_number=$1 AND closed_at IS NULL', [pass]);
+  if (!sb && !pd) return { ok: true, recorded: false };
+  // Public endpoint: one row per pass and question in 12 h is enough for the admin note (repeats are dropped).
+  const { rows: [dup] } = await q("SELECT 1 FROM video_failures WHERE pass_number=$1 AND question_id=$2 AND at > now() - interval '12 hours'", [pass, qid]);
+  if (dup) return { ok: true, recorded: true };
+  await q('INSERT INTO video_failures(pass_number,question_id,tries,sandbag_id,pending_id) VALUES($1,$2,$3,$4,$5)', [pass, qid, tries, sb ? sb.id : null, pd ? pd.id : null]);
+  return { ok: true, recorded: true };
 });
 
 // Free-text comments from the end of the quiz or exam (no pass number is stored with them).
@@ -472,7 +498,12 @@ app.get('/api/admin/export/:what', async (req, reply) => {
   else if (what === 'observations.csv') rows = (await q("SELECT ref, staff_code, mountain, seen_at, array_to_string(categories,'; ') category, observed, guest_desc, reported_by, notes, priority, exit_route, group_id, jsonb_array_length(passes) + 1 seen_times, jsonb_array_length(fts_tags) failed_to_stop, event_ref, event_by, map_missing, received_at, demo FROM observations WHERE NOT test ORDER BY seen_at")).rows;
   else if (what === 'testlog.csv') rows = (await q('SELECT phone, session, staff, at, screen, action, target, value, ms_prev, ms_guest, guest_seq, extra FROM testlog ORDER BY phone, at, id')).rows;
   else if (what === 'pending.csv') rows = (await q('SELECT pass_number, first_ref, event_at, hold_from, added_at, added_by, closed_at, closed_how, closed_by, demo FROM sandbag_pending ORDER BY added_at')).rows;
-  else if (what === 'attempts.csv') rows = (await q("SELECT pass_number, started_at, finished_at, language, score, total, passed, CASE WHEN held IS NULL THEN '' WHEN held THEN 'while held' ELSE 'before the hold' END hold, demo FROM attempts ORDER BY finished_at")).rows;
+  else if (what === 'attempts.csv') rows = (await q(`SELECT pass_number, started_at, finished_at, language, score, total, passed, CASE WHEN held IS NULL THEN '' WHEN held THEN 'while held' ELSE 'before the hold' END hold, demo,
+    (SELECT count(*)::int FROM jsonb_array_elements(answers) x WHERE x->'video'->>'full' = 'true') videos_watched_full,
+    (SELECT count(*)::int FROM jsonb_array_elements(answers) x WHERE x->'video' IS NOT NULL) videos_total,
+    (SELECT COALESCE(sum((x->'video'->>'ms')::int), 0)::int FROM jsonb_array_elements(answers) x WHERE x->'video' IS NOT NULL) video_ms,
+    (SELECT COALESCE(sum((x->'video'->>'seeks')::int), 0)::int FROM jsonb_array_elements(answers) x WHERE x->'video' IS NOT NULL) blocked_seeks
+    FROM attempts ORDER BY finished_at`)).rows;
   else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
   else if (what === 'questions.csv') rows = (await q("SELECT id, status, topic, src, content->'en'->>'q' question, content->'en'->'a'->>0 correct, content->'en'->>'e' why, author, updated_at FROM questions ORDER BY id")).rows;
   else throw new HttpError(404, 'Unknown export');
@@ -537,12 +568,14 @@ app.get('/api/admin/sandbag', async (req) => {
   const { rows } = await q(`SELECT * FROM (
     SELECT 'held' kind, s.id, s.pass_number, s.first_ref, s.listed_at, s.hold_from, s.cleared_at, s.cleared_how, s.cleared_by, s.demo,
       (SELECT count(*)::int FROM attempts a WHERE a.sandbag_id=s.id) attempts, (SELECT max(score) FROM attempts a WHERE a.sandbag_id=s.id) best,
-      (SELECT count(*)::int FROM events e WHERE e.pass_number=s.pass_number) events, e.staff_code, e.mountain, e.observations, e.short_code
+      (SELECT count(*)::int FROM events e WHERE e.pass_number=s.pass_number) events, e.staff_code, e.mountain, e.observations, e.short_code,
+      (SELECT json_build_object('tries', f.tries, 'at', f.at) FROM video_failures f WHERE f.sandbag_id=s.id ORDER BY f.at DESC LIMIT 1) video_fail
     FROM sandbag s LEFT JOIN events e ON e.ref=s.first_ref WHERE ${open ? 's.cleared_at IS NULL' : 's.cleared_at IS NOT NULL'}
     UNION ALL
     SELECT 'pending', p.id, p.pass_number, p.first_ref, p.added_at, p.hold_from, p.closed_at, p.closed_how, p.closed_by, p.demo,
       (SELECT count(*)::int FROM attempts a WHERE a.pending_id=p.id), (SELECT max(score) FROM attempts a WHERE a.pending_id=p.id),
-      (SELECT count(*)::int FROM events e WHERE e.pass_number=p.pass_number), e.staff_code, e.mountain, e.observations, e.short_code
+      (SELECT count(*)::int FROM events e WHERE e.pass_number=p.pass_number), e.staff_code, e.mountain, e.observations, e.short_code,
+      (SELECT json_build_object('tries', f.tries, 'at', f.at) FROM video_failures f WHERE f.pending_id=p.id ORDER BY f.at DESC LIMIT 1) video_fail
     FROM sandbag_pending p LEFT JOIN events e ON e.ref=p.first_ref
     WHERE ${open ? 'p.closed_at IS NULL' : "p.closed_at IS NOT NULL AND p.closed_how NOT IN ('moved to list','already on list')"}
   ) x ORDER BY ${open ? 'listed_at DESC' : 'cleared_at DESC'} LIMIT 1000`);
@@ -584,7 +617,8 @@ app.get('/api/admin/pending', async (req) => {
   need(req, 'admin');
   await promotePending().catch(() => {});
   const { rows } = await q(`SELECT p.id, p.pass_number, p.first_ref, p.event_at, p.hold_from, p.added_at, p.added_by, p.demo, p.closed_at, p.closed_how, p.closed_by,
-      e.short_code, e.mountain, (SELECT count(*)::int FROM attempts a WHERE a.pending_id=p.id) attempts
+      e.short_code, e.mountain, (SELECT count(*)::int FROM attempts a WHERE a.pending_id=p.id) attempts,
+      (SELECT json_build_object('tries', f.tries, 'at', f.at) FROM video_failures f WHERE f.pending_id=p.id ORDER BY f.at DESC LIMIT 1) video_fail
     FROM sandbag_pending p LEFT JOIN events e ON e.ref=p.first_ref
     WHERE p.closed_at IS NULL OR p.closed_at > now() - interval '30 days' ORDER BY p.closed_at IS NOT NULL, p.hold_from, p.closed_at DESC LIMIT 1000`);
   return rows;
@@ -1071,6 +1105,11 @@ const setHeaders = (res: any, file: string) => {
   else res.setHeader('cache-control', 'public, max-age=3600');
 };
 app.register(fastifyStatic, { root: path.join(WEB, 'refresher'), prefix: '/', setHeaders });
+// 4.3: one page, three entry points: / (chooser), /exam/ (Safety Refresher) and /quiz/ (Mountain safety quiz).
+for (const p of ['exam', 'quiz']) {
+  app.get(`/${p}/`, async (_r, reply: FastifyReply) => reply.header('cache-control', 'no-cache').sendFile('index.html', { cacheControl: false }));
+  app.get(`/${p}`, async (_r, reply: FastifyReply) => reply.redirect(`/${p}/`, 301));
+}
 app.register(fastifyStatic, { root: path.join(WEB, 'staff'), prefix: '/staff/', decorateReply: false, setHeaders });
 app.register(fastifyStatic, { root: path.join(WEB, 'admin'), prefix: '/admin/', decorateReply: false, setHeaders });
 app.register(fastifyStatic, { root: path.join(WEB, 'shared'), prefix: '/shared/', decorateReply: false, setHeaders });

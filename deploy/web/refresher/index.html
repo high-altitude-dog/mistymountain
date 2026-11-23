@@ -110,13 +110,81 @@ h3{font:700 24px 'Barlow Condensed','Noto Sans JP',sans-serif;margin:0;display:f
 .flash{animation:flash 1.2s ease-out}@keyframes flash{0%{box-shadow:0 0 0 4px var(--go)}100%{box-shadow:0 0 0 4px transparent}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none;outline:3px solid var(--go)}}
 .foot{padding:0 18px 16px;color:var(--mute);font-size:13px}
+/* 4.3: /exam/ and /quiz/ pages. Phone as above; tablet 700-1099; desktop 1100+ (max 1280, two columns). */
+h1,h2,header b{overflow-wrap:anywhere}@media (max-width:420px){h1{font-size:36px}}
+header nav{display:none;gap:6px}header nav a{padding:8px 14px;border-radius:8px;text-decoration:none;font:600 18px 'Barlow Condensed','Noto Sans JP',sans-serif;color:var(--mute);min-height:44px;display:flex;align-items:center}
+header nav a.on{background:var(--ink);color:var(--bg)}
+.opt{min-height:72px}
+.lead{font-size:17px}
+.facts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.facts li{background:var(--card);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
+.facts b{font:700 30px/1 'Barlow Condensed','Noto Sans JP',sans-serif;overflow-wrap:anywhere}.facts span{font-size:14px;color:var(--mute)}
+.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.hl,.hr{display:flex;flex-direction:column;gap:14px}
+.sh,.keys{display:none}
+kbd{display:inline-block;padding:1px 7px;border:1.5px solid var(--mute);border-bottom-width:3px;border-radius:6px;font:600 14px ui-monospace,Menlo,monospace}
+.choice{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--card);text-decoration:none;color:inherit}
+.choice.go{border:2.5px solid var(--go)}
+.xf{padding:14px 18px;border-top:1px solid var(--line);font-size:15px;color:var(--mute);display:flex;gap:6px 16px;flex-wrap:wrap}.xf:empty{display:none}.xf a{color:var(--ink)}.xf .r{margin-left:auto}
+.player{border-radius:12px;overflow:hidden;background:#000;color:#fff}
+.player .screen{background:#000;max-height:min(60vh,460px);width:100%}.player.tall .screen{width:min(100%,34vh);margin:0 auto}
+.player video{display:block;width:100%;height:100%;object-fit:contain;cursor:pointer}
+.pbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#15181c}
+.pbar .pp{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--go);display:grid;place-items:center;cursor:pointer}
+.track{flex:1;height:12px;border-radius:6px;background:#3a3f46;overflow:hidden;cursor:pointer;touch-action:manipulation;position:relative}.track i{display:block;height:100%;width:0;background:var(--go)}
+.track::before{content:"";position:absolute;inset:-16px 0}
+.tm{font:600 14px Barlow,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.lock{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#fff3e0;color:#2b1d00;border-left:6px solid var(--go);font-size:15px}.lock svg{flex:none}.lock[hidden]{display:none}
+.lock.bad{background:#fdecea;color:#3a0b0b;border-left-color:var(--bad);flex-direction:column;align-items:flex-start;gap:8px}.lock.bad .btn{min-height:48px;font-size:20px}
+.dim{opacity:.38;filter:grayscale(1);pointer-events:none}
+#gate{display:flex;flex-direction:column;gap:12px}
+.qgrid,.qleft,.qright{display:flex;flex-direction:column;gap:14px}
+.qgrid .btn.go kbd{display:none}
+@media (min-width:700px){
+ .shell{max-width:1280px;box-shadow:none}
+ header{padding:14px 32px;gap:16px}header b{font-size:26px}header nav{display:flex}
+ main{padding:40px 56px;gap:22px}
+ #app[data-s=start],#app[data-s=intro],#app[data-s=notOn],#app[data-s=result]{max-width:760px;width:100%;margin:0 auto}
+ #app[data-p=home][data-s=start]{max-width:760px}
+ h1{font-size:60px}h2{font-size:34px}.lead{font-size:20px}
+ .facts{grid-template-columns:repeat(4,1fr);gap:10px}.facts li{padding:14px 16px}.facts b{font-size:38px}.facts span{font-size:15px}
+ .steps{padding-left:24px;gap:10px}
+ .hl,.hr{gap:22px}.hr{gap:16px}
+ .hr.panel{border:2.5px solid var(--ink);border-radius:16px;padding:28px;background:var(--bg)}
+ .btn{font-size:26px}input{font-size:26px}
+ .xf{padding:14px 32px}
+ .q{font-size:30px}
+ .opt{font-size:20px;padding:16px 18px;gap:14px}.opt b{width:32px;height:32px;font-size:16px}
+ .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .pbar{padding:10px 14px;gap:12px}.pbar .pp{width:48px;height:48px}
+ .qgrid{gap:16px}.qgrid .btn.go{max-width:320px;align-self:flex-end}
+ #app[data-s=q]{max-width:1280px;width:100%;margin:0 auto;padding:28px 56px}
+ .rail{gap:4px}.rail i{height:10px;border-radius:3px}
+ .choice{padding:24px}
+}
+@media (min-width:1100px){
+ header nav a{font-size:18px}
+ main{padding:48px 80px}
+ #app[data-s=start]:not([data-p=home]){max-width:1280px;width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:56px;align-items:start}
+ #app[data-p=quiz][data-s=start] .hr{margin-top:12px}
+ h1{font-size:72px}
+ .hr.panel{margin-top:12px}.sh,.keys{display:block}
+ #app[data-s=q]{padding:20px 80px 28px}
+ .qgrid.has-media{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:start}
+ .qgrid.has-media .qright{padding-top:34px}
+ .opts{grid-template-columns:1fr}
+ .qgrid .btn.go{max-width:none;align-self:stretch}.qgrid .btn.go kbd{display:inline-block;margin-left:8px}
+}
+@media (hover:none){.keys,.qgrid .btn.go kbd{display:none!important}}
+
 @media (prefers-reduced-motion:no-preference){main>*{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
 </style>
 </head>
 <body>
 <div class="shell">
-  <header><b id="hd">Safety Refresher</b><select id="lang" aria-label="Language"></select></header>
+  <header><b id="hd">Safety Refresher</b><nav id="nav" aria-label="Pages"></nav><select id="lang" aria-label="Language"></select></header>
   <main id="app"></main>
+  <div class="xf" id="xf"></div>
   <details><summary>Prototype controls</summary>
     <p>The Quick Sandbag list is simulated on this device. Demo pass on the list: <b>0043 9921 5507</b>. Any other number is treated as not on the list.</p>
     <button class="btn" id="reset">Reset demo data</button>
@@ -125,7 +193,13 @@ h3{font:700 24px 'Barlow Condensed','Noto Sans JP',sans-serif;margin:0;display:f
 </div>
 <script>
 {
-const app = document.getElementById('app'), hd = document.getElementById('hd'), langSel = document.getElementById('lang');
+const app = document.getElementById('app'), xf = document.getElementById('xf'), nav = document.getElementById('nav'), hd = document.getElementById('hd'), langSel = document.getElementById('lang');
+// Canvas 56: under MISTY_NAMES=preuat the server swaps links to the real resort's site for 'pre-uat-hidden:...' placeholders.
+// Show those as plain text (no href), wherever they appear on the page.
+const HIDDEN_SRC = 'resort source (hidden pre-UAT)';
+function unhideLinks(root) { (root || document).querySelectorAll('a[href^="pre-uat-hidden:"]').forEach(a => { const s = document.createElement('span'); s.className = 'hidden-src'; s.textContent = HIDDEN_SRC; a.replaceWith(s); }); }
+try { new MutationObserver(() => unhideLinks()).observe(document.documentElement, {childList: true, subtree: true}); } catch (e) {}
+document.addEventListener('DOMContentLoaded', () => unhideLinks());
 const SRC = {arc:'https://www.sunpeaksresort.com/node/1381', wb:'https://www.whistlerblackcomb.com/the-mountain/more-options/safety.aspx', dss:'https://deepsnowsafety.org/',
   dssP:'https://deepsnowsafety.org/sis-prevention-equipment/', dssW:'https://deepsnowsafety.org/what-to-do-in-a-snow-immersion-situation/'};
 const SRCNAME = {arc:'Alpine Responsibility Code', wb:'Whistler Blackcomb safety page', dss:'Deep Snow Safety', dssP:'Deep Snow Safety: prevention', dssW:'Deep Snow Safety: what to do'};
@@ -239,6 +313,77 @@ ru:{review:'Разбор',learn:'Что стоит запомнить',got:'Ве
  tn:{code:'Альпийский кодекс ответственности',slow:'Медленные зоны и скорость',slope:'Безопасность на склоне',park:'Сноупарки',lift:'Подъёмники',bounds:'Закрытые зоны и границы',prep:'Снаряжение, погода и помощь',sis:'Древесные ямы и глубокий снег'}}
 };
 for (const k in T2) Object.assign(T[k], T2[k]);
+// 4.3: strings for the chooser, the /exam/ and /quiz/ home pages and the exam video gate. The fr/es/ja/pt/ru texts are
+// DRAFT machine translations: NEEDS native review before the pages go to guests.
+// {AD} and {Enter} become keycap symbols. Guest Services stays a proper noun.
+const T3 = {
+en:{hdHome:'Mountain safety',chH:'What would you like to do?',chExP:'A member of the mountain safety team asked you to take this. Type your lift pass number to begin.',chQzP:'Twenty quick questions about riding safely, just for fun. Nothing is recorded.',navQz:'Quiz',
+ exIntro:"A member of the Whistler Blackcomb mountain safety team spoke with you and gave you a leaflet with this address. Your lift pass keeps working for the rest of that day, so you can finish your day and meet your group. From the next day it won't load a lift until you complete this refresher. You can take it now, or any time.",
+ fq:'questions',fp:'correct to pass',fm:'minutes',ft:'number of tries',fAny:'Any',
+ exS1:'Type the number printed on your lift pass.',exS2:'Answer 20 questions about riding safely. Some include a short video: watch it to the end, then the answers unlock.',exS3:"Pass before the next day and your lift pass is never put on hold. If it's already on hold, it works again within about a minute. You don't need to see anyone or do anything else.",
+ passL:'Lift pass number',startEx:'Start the refresher',privacy:"We only use your pass number to take it off hold. We don't ask for your name or contact details.",startHere:'Start here',
+ keys:'On a computer: {AD} choose an answer, {Enter} goes to the next question.',
+ xQuiz:'Not asked to do this? Try the mountain safety quiz instead.',xEx:'Asked to take the Safety Refresher? Go to the refresher.',gs:'Guest Services is at Whistler base and Blackcomb base.',
+ qzH:'How well do you know the mountain?',qzIntro:'Twenty quick questions about riding safely at Whistler Blackcomb: speed, slow zones, merging, tree wells and more. Good for a chairlift ride, a lunch break, or a friendly contest with your group.',
+ qzNote:'You see the right answer and why after every question, and you can skip ahead in any video. Nothing you answer is linked to you.',qzStart:'Start the quiz',fzI:'Instant',fzIL:'answer after each question',fzZ:'personal details asked',
+ vLock:'Watch the video to the end. The answers unlock when it finishes. You can pause, but not skip ahead.',vFail1:"The video didn't load. Try again.",
+ vFail3:"This video won't play on your phone right now. Please contact Guest Services: they have other ways for you to complete the Safety Refresher.",vPlay:'Play',vPause:'Pause',vVid:'Question video',vBar:'Video progress'},
+fr:{hdHome:'Sécurité en montagne',chH:'Que souhaitez-vous faire ?',chExP:"Un membre de l'équipe de sécurité en montagne vous a demandé de le faire. Saisissez le numéro de votre forfait de remontées pour commencer.",chQzP:"Vingt questions rapides sur la sécurité à ski et en snowboard, juste pour le plaisir. Rien n'est enregistré.",navQz:'Quiz',
+ exIntro:"Un membre de l'équipe de sécurité en montagne de Whistler Blackcomb vous a parlé et vous a remis un dépliant avec cette adresse. Votre forfait de remontées continue de fonctionner jusqu'à la fin de cette journée : vous pouvez finir votre journée et retrouver votre groupe. À partir du lendemain, il n'ouvrira plus aucune remontée tant que vous n'aurez pas terminé ce rappel. Vous pouvez le faire maintenant, ou à tout moment.",
+ fq:'questions',fp:'bonnes réponses pour réussir',fm:'minutes',ft:'essais',fAny:'Illimités',
+ exS1:'Saisissez le numéro imprimé sur votre forfait de remontées.',exS2:"Répondez à 20 questions sur la sécurité à ski et en snowboard. Certaines comportent une courte vidéo : regardez-la jusqu'au bout, puis les réponses se débloquent.",exS3:"Réussissez avant le lendemain et votre forfait ne sera jamais bloqué. S'il est déjà bloqué, il refonctionne en une minute environ. Vous n'avez à voir personne ni à faire autre chose.",
+ passL:'Numéro du forfait de remontées',startEx:'Commencer le rappel',privacy:"Nous n'utilisons votre numéro que pour débloquer votre forfait. Nous ne demandons ni votre nom ni vos coordonnées.",startHere:'Commencer ici',
+ keys:'Sur ordinateur : {AD} pour choisir une réponse, {Enter} pour passer à la question suivante.',
+ xQuiz:"On ne vous a pas demandé de le faire ? Essayez plutôt le quiz de sécurité en montagne.",xEx:'On vous a demandé de passer le rappel de sécurité ? Allez au rappel.',gs:"Guest Services se trouve à la base de Whistler et à la base de Blackcomb.",
+ qzH:'Connaissez-vous bien la montagne ?',qzIntro:"Vingt questions rapides sur la sécurité à Whistler Blackcomb : vitesse, zones lentes, jonctions de pistes, puits d'arbre et plus encore. Idéal pour une montée en télésiège, une pause déjeuner ou un défi amical avec votre groupe.",
+ qzNote:"Vous voyez la bonne réponse et son explication après chaque question, et vous pouvez avancer dans n'importe quelle vidéo. Rien de ce que vous répondez n'est lié à vous.",qzStart:'Commencer le quiz',fzI:'Immédiate',fzIL:'réponse après chaque question',fzZ:'donnée personnelle demandée',
+ vLock:"Regardez la vidéo jusqu'au bout. Les réponses se débloquent à la fin. Vous pouvez mettre en pause, mais pas avancer.",vFail1:"La vidéo ne s'est pas chargée. Réessayez.",
+ vFail3:"Cette vidéo ne peut pas être lue sur votre téléphone pour le moment. Veuillez contacter Guest Services : ils ont d'autres moyens de vous faire passer le rappel de sécurité.",vPlay:'Lire',vPause:'Pause',vVid:'Vidéo de la question',vBar:'Progression de la vidéo'},
+es:{hdHome:'Seguridad en la montaña',chH:'¿Qué quieres hacer?',chExP:'Un miembro del equipo de seguridad de la montaña te pidió hacerlo. Escribe el número de tu pase de remontes para empezar.',chQzP:'Veinte preguntas rápidas sobre cómo esquiar y hacer snowboard con seguridad, solo por diversión. No se registra nada.',navQz:'Quiz',
+ exIntro:'Un miembro del equipo de seguridad de la montaña de Whistler Blackcomb habló contigo y te dio un folleto con esta dirección. Tu pase de remontes sigue funcionando el resto de ese día, así que puedes terminar tu día y reunirte con tu grupo. Desde el día siguiente no abrirá ningún remonte hasta que completes este repaso. Puedes hacerlo ahora o en cualquier momento.',
+ fq:'preguntas',fp:'aciertos para aprobar',fm:'minutos',ft:'de intentos',fAny:'Sin límite',
+ exS1:'Escribe el número impreso en tu pase de remontes.',exS2:'Responde 20 preguntas sobre cómo moverte con seguridad. Algunas incluyen un video corto: míralo hasta el final y entonces se desbloquean las respuestas.',exS3:'Si apruebas antes del día siguiente, tu pase nunca se bloquea. Si ya está bloqueado, vuelve a funcionar en aproximadamente un minuto. No tienes que ver a nadie ni hacer nada más.',
+ passL:'Número del pase de remontes',startEx:'Empezar el repaso',privacy:'Solo usamos tu número de pase para quitar el bloqueo. No pedimos tu nombre ni tus datos de contacto.',startHere:'Empieza aquí',
+ keys:'En un ordenador: {AD} para elegir una respuesta, {Enter} para pasar a la siguiente pregunta.',
+ xQuiz:'¿No te pidieron hacer esto? Prueba mejor el quiz de seguridad en la montaña.',xEx:'¿Te pidieron hacer el repaso de seguridad? Ve al repaso.',gs:'Guest Services está en la base de Whistler y en la base de Blackcomb.',
+ qzH:'¿Cuánto conoces la montaña?',qzIntro:'Veinte preguntas rápidas sobre cómo moverte con seguridad en Whistler Blackcomb: velocidad, zonas lentas, incorporaciones, pozos de árbol y más. Ideal para un viaje en telesilla, un descanso para comer o un reto amistoso con tu grupo.',
+ qzNote:'Ves la respuesta correcta y el porqué después de cada pregunta, y puedes adelantar cualquier video. Nada de lo que respondas se vincula contigo.',qzStart:'Empezar el quiz',fzI:'Al instante',fzIL:'respuesta tras cada pregunta',fzZ:'datos personales pedidos',
+ vLock:'Mira el video hasta el final. Las respuestas se desbloquean cuando termina. Puedes pausar, pero no adelantar.',vFail1:'El video no se cargó. Inténtalo de nuevo.',
+ vFail3:'Este video no se puede reproducir en tu teléfono ahora mismo. Por favor, contacta con Guest Services: tienen otras formas de que completes el repaso de seguridad.',vPlay:'Reproducir',vPause:'Pausa',vVid:'Video de la pregunta',vBar:'Progreso del video'},
+ja:{hdHome:'山の安全',chH:'どちらを行いますか?',chExP:'山の安全チームのスタッフから受けるよう案内されました。リフト券の番号を入力して始めてください。',chQzP:'安全に滑るための簡単な20問。楽しみながらどうぞ。回答は記録されません。',navQz:'クイズ',
+ exIntro:'ウィスラー・ブラッコムの山岳安全チームのスタッフがお声がけし、このアドレスが書かれたリーフレットをお渡ししました。リフト券はその日の終わりまで使えますので、その日を楽しんでグループと合流できます。翌日からは、このリフレッシャーを完了するまでリフトに乗れなくなります。今すぐでも、いつでも受けられます。',
+ fq:'問',fp:'合格に必要な正解数',fm:'分',ft:'受験できます',fAny:'何度でも',
+ exS1:'リフト券に印刷されている番号を入力します。',exS2:'安全に滑るための20問に答えます。短い動画つきの問題もあります。最後まで見ると、選択肢が選べるようになります。',exS3:'翌日までに合格すれば、リフト券が停止されることはありません。すでに停止中でも、約1分で再び使えます。誰かに会う必要も、ほかの手続きも不要です。',
+ passL:'リフト券の番号',startEx:'リフレッシャーを始める',privacy:'番号は停止を解除するためだけに使います。お名前や連絡先はお聞きしません。',startHere:'ここから開始',
+ keys:'パソコンの場合: {AD} で答えを選び、{Enter} で次の問題へ進みます。',
+ xQuiz:'受けるよう案内されていませんか? 代わりに山の安全クイズをどうぞ。',xEx:'セーフティ・リフレッシャーを受けるよう案内されましたか? リフレッシャーはこちら。',gs:'Guest Services はウィスラーのベースとブラッコムのベースにあります。',
+ qzH:'この山のこと、どれくらい知っていますか?',qzIntro:'ウィスラー・ブラッコムで安全に楽しむための20問。スピード、スローゾーン、合流、ツリーウェルなど。リフトの待ち時間、ランチ休憩、グループ内の腕試しにどうぞ。',
+ qzNote:'各問のあとに正解と理由が表示され、どの動画も先へ飛ばせます。回答があなたと結びつくことはありません。',qzStart:'クイズを始める',fzI:'すぐ',fzIL:'各問のあとに答えを表示',fzZ:'個人情報の入力',
+ vLock:'動画を最後まで見てください。終わると選択肢が選べるようになります。一時停止はできますが、先へは飛ばせません。',vFail1:'動画を読み込めませんでした。もう一度お試しください。',
+ vFail3:'いま、この動画はお使いの端末で再生できません。Guest Services にお問い合わせください。セーフティ・リフレッシャーを完了する別の方法があります。',vPlay:'再生',vPause:'一時停止',vVid:'問題の動画',vBar:'動画の進行状況'},
+pt:{hdHome:'Segurança na montanha',chH:'O que você quer fazer?',chExP:'Um membro da equipe de segurança da montanha pediu que você fizesse isto. Digite o número do seu passe de teleférico para começar.',chQzP:'Vinte perguntas rápidas sobre como esquiar e andar de snowboard com segurança, só por diversão. Nada é registrado.',navQz:'Quiz',
+ exIntro:'Um membro da equipe de segurança da montanha de Whistler Blackcomb conversou com você e entregou um folheto com este endereço. Seu passe de teleférico continua funcionando pelo resto daquele dia, então você pode terminar o dia e encontrar seu grupo. A partir do dia seguinte, ele não libera nenhum teleférico até você concluir esta revisão. Você pode fazer agora ou a qualquer momento.',
+ fq:'perguntas',fp:'acertos para passar',fm:'minutos',ft:'de tentativas',fAny:'Sem limite',
+ exS1:'Digite o número impresso no seu passe de teleférico.',exS2:'Responda 20 perguntas sobre como andar com segurança. Algumas têm um vídeo curto: assista até o fim e então as respostas são liberadas.',exS3:'Passe antes do dia seguinte e seu passe nunca será bloqueado. Se já estiver bloqueado, volta a funcionar em cerca de um minuto. Você não precisa falar com ninguém nem fazer mais nada.',
+ passL:'Número do passe de teleférico',startEx:'Começar a revisão',privacy:'Só usamos o número do passe para tirar o bloqueio. Não pedimos seu nome nem dados de contato.',startHere:'Comece aqui',
+ keys:'No computador: {AD} para escolher uma resposta, {Enter} para ir à próxima pergunta.',
+ xQuiz:'Não pediram que você fizesse isto? Experimente o quiz de segurança na montanha.',xEx:'Pediram que você fizesse a Revisão de Segurança? Vá para a revisão.',gs:'O Guest Services fica na base de Whistler e na base de Blackcomb.',
+ qzH:'Quanto você conhece a montanha?',qzIntro:'Vinte perguntas rápidas sobre andar com segurança em Whistler Blackcomb: velocidade, zonas lentas, entradas em pistas, poços de árvore e mais. Bom para uma subida de teleférico, uma pausa para o almoço ou um desafio amistoso com seu grupo.',
+ qzNote:'Você vê a resposta certa e o porquê depois de cada pergunta, e pode avançar em qualquer vídeo. Nada que você responder é ligado a você.',qzStart:'Começar o quiz',fzI:'Na hora',fzIL:'resposta após cada pergunta',fzZ:'dados pessoais pedidos',
+ vLock:'Assista ao vídeo até o fim. As respostas são liberadas quando ele termina. Você pode pausar, mas não avançar.',vFail1:'O vídeo não carregou. Tente de novo.',
+ vFail3:'Este vídeo não pode ser reproduzido no seu celular agora. Fale com o Guest Services: eles têm outras formas de você concluir a Revisão de Segurança.',vPlay:'Reproduzir',vPause:'Pausar',vVid:'Vídeo da pergunta',vBar:'Progresso do vídeo'},
+ru:{hdHome:'Безопасность в горах',chH:'Что вы хотите сделать?',chExP:'Сотрудник службы безопасности попросил вас пройти это. Введите номер ски-пасса, чтобы начать.',chQzP:'Двадцать коротких вопросов о безопасном катании, просто для интереса. Ничего не записывается.',navQz:'Викторина',
+ exIntro:'Сотрудник службы горной безопасности Whistler Blackcomb поговорил с вами и дал листовку с этим адресом. Ваш ски-пасс работает до конца этого дня, так что вы можете закончить день и встретиться с группой. Со следующего дня он не откроет ни один подъёмник, пока вы не пройдёте это повторение. Пройти его можно сейчас или в любое время.',
+ fq:'вопросов',fp:'верных ответов для зачёта',fm:'минут',ft:'попыток',fAny:'Любое число',
+ exS1:'Введите номер, напечатанный на вашем ски-пассе.',exS2:'Ответьте на 20 вопросов о безопасном катании. К некоторым есть короткое видео: посмотрите его до конца, и ответы станут доступны.',exS3:'Пройдите до наступления следующего дня, и ваш ски-пасс не заблокируют. Если он уже заблокирован, он снова заработает примерно через минуту. Ни к кому подходить и ничего больше делать не нужно.',
+ passL:'Номер ски-пасса',startEx:'Начать повторение',privacy:'Мы используем номер пасса только для снятия блокировки. Мы не спрашиваем ваше имя и контактные данные.',startHere:'Начните здесь',
+ keys:'На компьютере: {AD} выбирают ответ, {Enter} переходит к следующему вопросу.',
+ xQuiz:'Вас не просили это проходить? Попробуйте вместо этого викторину по безопасности в горах.',xEx:'Вас попросили пройти повторение по безопасности? Перейдите к нему.',gs:'Guest Services находится на базе Whistler и на базе Blackcomb.',
+ qzH:'Как хорошо вы знаете гору?',qzIntro:'Двадцать коротких вопросов о безопасном катании на Whistler Blackcomb: скорость, медленные зоны, слияние трасс, снежные ямы у деревьев и другое. Подойдёт для поездки на подъёмнике, обеденного перерыва или дружеского состязания с группой.',
+ qzNote:'После каждого вопроса вы видите правильный ответ и объяснение, а в любом видео можно перематывать вперёд. Ваши ответы никак не связаны с вами.',qzStart:'Начать викторину',fzI:'Сразу',fzIL:'ответ после каждого вопроса',fzZ:'личных данных запрашивается',
+ vLock:'Посмотрите видео до конца. Ответы откроются, когда оно закончится. Можно ставить на паузу, но не перематывать вперёд.',vFail1:'Видео не загрузилось. Попробуйте ещё раз.',
+ vFail3:'Сейчас это видео не воспроизводится на вашем телефоне. Обратитесь в Guest Services: у них есть другие способы пройти повторение по безопасности.',vPlay:'Воспроизвести',vPause:'Пауза',vVid:'Видео к вопросу',vBar:'Ход видео'}};
+for (const k in T3) Object.assign(T[k], T3[k]);
 const topicName = k => ((T[L] || T.en).tn || T.en.tn)[k];
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -247,8 +392,118 @@ const fmtPass = p => String(p).replace(/(\d{4})(?=\d)/g, '$1 ');
 const fresh = () => ({list: {[DEMO]: {sandbaggedAt: new Date(Date.now() - 864e5).toISOString(), event: 'JADO-B-…'}}, attempts: {}, history: []});
 let DB = load('refresher.db', fresh());
 let L = load('refresher.lang', 'en');
-const S = {screen: 'start', mode: 'test', pass: null, qs: [], i: 0, picks: [], startedAt: null, result: null, copied: false};
+const PAGE = /^\/exam(\/|$)/.test(location.pathname) ? 'exam' : /^\/quiz(\/|$)/.test(location.pathname) ? 'quiz' : 'home';
+const S = {screen: 'start', mode: PAGE === 'quiz' ? 'quiz' : 'test', vs: [], pass: null, qs: [], i: 0, picks: [], startedAt: null, result: null, copied: false};
 const t = k => (T[L] || T.en)[k] || T.en[k];
+// ---------- 4.3: the three entry points and the exam video gate ----------
+const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const XKEY = p => 'refresher.exam.' + p + '.' + dayKey();
+const GATE_STALL_MS = 20000, GATE_TRIES = 3;
+const ICO_PLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#111" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+const ICO_PAUSE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#111" aria-hidden="true"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>';
+const ICO_LOCK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a33c00" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+// Exam only: an uploaded video gates the answers. Embedded YouTube/Vimeo videos can't be gated: PENDING the user: embeds in the exam.
+// They show as before and are recorded as {full: null}.
+const gated = q => S.mode === 'test' && !!q && !!q.v && q.v.up === true && q.v.kind !== 'image';
+const embedded = q => S.mode === 'test' && !!q && !!q.v && !q.v.up;
+const vsOf = i => S.vs[i] || (S.vs[i] = {ended: false, ms: 0, seeks: 0, fails: 0, failed: false, posted: false, max: 0});
+const locked = () => { const q = S.qs[S.i]; return S.screen === 'q' && gated(q) && !vsOf(S.i).ended; };
+const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const keysHint = () => esc(t('keys')).replace('{AD}', '<kbd>A</kbd>–<kbd>D</kbd>').replace('{Enter}', '<kbd>Enter</kbd>');
+const facts = a => `<ul class="facts">${a.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul>`;
+const failHTML = vs => vs.failed ? `<b>${esc(t('vFail3'))}</b><span class="mute small">${esc(t('gs'))}</span><button class="btn" type="button" data-act="vretry">${esc(t('retry'))}</button>`
+  : `<span>${esc(t('vFail1'))}</span><button class="btn" type="button" data-act="vretry">${esc(t('retry'))}</button>`;
+const player = (q, vs) => {
+  const v = q.v, src = '/media/' + encodeURIComponent(v.file), ar = +v.w && +v.h ? +v.w + '/' + +v.h : '16/9';
+  return `<div class="player${v.h > v.w ? ' tall' : ''}" role="group" aria-label="${esc(t('vVid'))}"><div class="screen" style="aspect-ratio:${ar}"><video src="${src}" playsinline preload="metadata" disablepictureinpicture disableremoteplayback></video></div>
+  <div class="pbar"><button type="button" class="pp" aria-label="${esc(t('vPlay'))}">${ICO_PLAY}</button><div class="track" role="progressbar" aria-label="${esc(t('vBar'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><span class="tm">0:00 / 0:00</span></div></div>`;
+};
+
+// Keep today's exam on the phone (pass, question order, answers, video telemetry, position, locked state); other days are dropped.
+function saveProg() {
+  if (!HOSTED || PAGE !== 'exam' || S.mode !== 'test' || S.screen !== 'q' || !S.pass) return;
+  save(XKEY(S.pass), {pass: S.pass, startedAt: S.startedAt, i: S.i, held: S.held, holdFrom: S.holdFrom,
+    qs: S.qs.map(q => ({id: IDS[q.k], opts: q.opts})), picks: S.qs.map((q, j) => S.picks[j] == null ? null : S.picks[j]), vs: S.qs.map((q, j) => S.vs[j] || null)});
+  save('refresher.exam.last', {pass: S.pass, day: dayKey()});
+}
+const clearProg = () => { try { localStorage.removeItem(XKEY(S.pass)); } catch (e) {} };
+(() => { try { const today = dayKey();
+  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /^refresher\.exam\.\d+\./.test(k) && !k.endsWith('.' + today)) localStorage.removeItem(k); }
+  const l = load('refresher.exam.last', null); if (l && l.day !== today) localStorage.removeItem('refresher.exam.last'); } catch (e) {} })();
+async function resumeProg(st) {
+  try { if (!IDS[0]) await loadBank(); } catch (e) { return false; }
+  const idx = id => Object.keys(IDS).find(k => IDS[k] === id);
+  if (!st || !Array.isArray(st.qs) || st.qs.length !== NQ) return false;
+  const qs = st.qs.map(x => { const k = idx(x.id); if (k == null || !Array.isArray(x.opts)) return null; const m = mk(+k); m.opts = x.opts; return m; });
+  if (qs.some(x => !x)) return false;
+  S.qs = qs; S.i = Math.min(Math.max(+st.i || 0, 0), NQ - 1); S.picks = st.picks.map(p => p == null ? undefined : p); S.vs = (st.vs || []).map(v => v || undefined);
+  S.startedAt = st.startedAt || new Date().toISOString(); S.mode = 'test'; S.copied = false; S.comSent = false; S.attemptId = null;
+  go('q'); return true;
+}
+
+// The video on screen (exam only): custom bar, no seeking ahead, telemetry, failure handling.
+let VC = null;
+function stopVideo() { if (VC) { clearInterval(VC.timer); VC = null; } }
+function syncNext() { const b = app.querySelector('[data-act=next]'); if (b) b.disabled = S.picks[S.i] == null || locked(); }
+function applyLock() {
+  const lk = locked(), g = app.querySelector('#gate'); if (!g) return;
+  g.classList.toggle('dim', lk); if (lk) g.setAttribute('aria-disabled', 'true'); else g.removeAttribute('aria-disabled');
+  g.querySelectorAll('.opt').forEach(b => { b.disabled = lk; });
+  const m = app.querySelector('#lockMsg'); if (m) m.hidden = !lk;
+  syncNext();
+}
+function wireVideo() {
+  const q = S.qs[S.i]; if (!gated(q)) return;
+  const i = S.i, vs = vsOf(i), el = app.querySelector('video'); if (!el) return;
+  const pp = app.querySelector('.pp'), bar = app.querySelector('.track i'), track = app.querySelector('.track'), tm = app.querySelector('.tm'), fb = app.querySelector('#failBox');
+  let last = 0, lastProg = Date.now(), errored = false;
+  const paint = () => {
+    const d = el.duration || 0, c = el.currentTime || 0;
+    bar.style.width = (d ? Math.min(100, c / d * 100) : 0) + '%'; track.setAttribute('aria-valuenow', Math.round(d ? c / d * 100 : 0));
+    tm.textContent = fmtT(c) + ' / ' + fmtT(d);
+    pp.innerHTML = el.paused || el.ended ? ICO_PLAY : ICO_PAUSE; pp.setAttribute('aria-label', t(el.paused || el.ended ? 'vPlay' : 'vPause'));
+  };
+  const failed = () => {
+    if (errored) return; errored = true; try { el.pause(); } catch (e) {}
+    vs.fails++;
+    if (vs.fails >= GATE_TRIES) { vs.failed = true; if (!vs.posted) { vs.posted = true; api('/refresher/video-fail', {pass: S.pass, questionId: IDS[q.k], tries: GATE_TRIES}).catch(() => { vs.posted = false; }); } }
+    fb.innerHTML = failHTML(vs); fb.hidden = false; saveProg(); paint();
+  };
+  let jumped = false;
+  const blocked = () => { vs.seeks++; saveProg(); };
+  el.addEventListener('loadedmetadata', paint);
+  el.addEventListener('timeupdate', () => {
+    const c = el.currentTime, dt = c - last;
+    if (!el.seeking && dt > 0 && dt <= 1.5) vs.ms += dt * 1000;
+    if (c > vs.max && !el.seeking && !jumped && c >= last) vs.max = c;   // continuous playback only (a slow phone may space timeupdates out)
+    jumped = false; last = c; lastProg = Date.now(); paint();
+  });
+  el.addEventListener('seeking', () => {
+    jumped = true;
+    if (el.currentTime > vs.max + 0.5) { blocked(); el.currentTime = vs.max; }
+    last = el.currentTime;
+  });
+  el.addEventListener('play', () => { lastProg = Date.now(); paint(); });
+  el.addEventListener('pause', paint);
+  el.addEventListener('playing', () => { lastProg = Date.now(); });
+  el.addEventListener('error', failed);
+  el.addEventListener('ended', () => { vs.ended = true; vs.max = el.duration || vs.max; fb.hidden = true; if (document.activeElement === pp) pp.blur(); applyLock(); saveProg(); paint(); });
+  const toggle = () => { if (el.paused || el.ended) { if (el.ended) el.currentTime = 0; const p = el.play(); if (p && p.catch) p.catch(() => {}); } else el.pause(); };
+  pp.addEventListener('click', toggle); el.addEventListener('click', toggle);
+  track.addEventListener('click', e => {
+    const r = track.getBoundingClientRect(), d = el.duration; if (!d || !r.width) return;
+    const to = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * d;
+    if (to > vs.max + 0.5) blocked(); else el.currentTime = to;
+  });
+  const retry = () => { errored = false; lastProg = Date.now(); fb.hidden = true; el.load(); const p = el.play(); if (p && p.catch) p.catch(() => {}); };
+  fb.innerHTML = failHTML(vs); fb.hidden = !vs.failed;
+  let n = 0;
+  VC = {timer: setInterval(() => {
+    if (!vs.ended && !errored && !el.paused && Date.now() - lastProg > GATE_STALL_MS) failed();   // a stall counts as a failed try
+    if (++n % 5 === 0) saveProg();
+  }, 1000), retry};
+  paint();
+}
 
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const mk = k => ({k, s: BANK[k][0], v: BANK[k][4], correct: 0, opts: BANK[k][5] ? [1, 2, 3, 0] : shuffle([0, 1, 2, 3]),
@@ -272,8 +527,8 @@ const video = (v, k) => {
   if (!v) return '';
   // 4.2: a picture or video uploaded in the question bank (same file for every language).
   if (v.up) {
-    const src = '/media/' + encodeURIComponent(v.file), ar = v.w && v.h ? ` style="aspect-ratio:${v.w}/${v.h}"` : '';
-    return v.kind === 'image' ? `<figure class="qpic"><img src="${src}" alt="${esc(v.alt || '')}"${v.w && v.h ? ` width="${v.w}" height="${v.h}"` : ''}></figure>`
+    const src = '/media/' + encodeURIComponent(v.file), ar = +v.w && +v.h ? ` style="aspect-ratio:${+v.w}/${+v.h}"` : '';
+    return v.kind === 'image' ? `<figure class="qpic"><img src="${src}" alt="${esc(v.alt || '')}"${+v.w && +v.h ? ` width="${+v.w}" height="${+v.h}"` : ''}></figure>`
       : `<div class="qvid${v.h > v.w ? ' tall' : ''}"${ar}><video src="${src}" controls playsinline preload="metadata"></video></div>`;
   }
   v = Object.assign({}, v, {title: (k != null && loc(k).vt) || v.title});
@@ -287,10 +542,24 @@ const video = (v, k) => {
 const note = () => L === 'en' ? '' : `<div class="mt" role="note"><p lang="en">${esc(T.en.mtNote)}</p><p>${esc(t('mtNote'))}</p></div>`;
 
 const V = {
-start: () => `<h1>${esc(t('title'))}</h1>${note()}<p>${esc(t('lead'))}</p><p class="mute">${esc(t('holdInfo'))}</p>
-  <label>${esc(t('pass'))}<input id="passIn" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000"></label>
-  <button class="btn go" data-act="startTest">${esc(t('start'))}</button><p class="mute" id="startMsg" role="alert"></p>
-  <button class="btn" data-act="startQuiz">${esc(t('tryQuiz'))}</button>`,
+start: () => PAGE === 'exam' ? V.exStart() : PAGE === 'quiz' ? V.qzStart() : V.chooser(),
+
+chooser: () => `<h1>${esc(t('chH'))}</h1>
+  <a class="choice go" href="/exam/"><h2>${esc(t('title'))}</h2><p>${esc(t('chExP'))}</p><span class="btn go">${esc(t('startEx'))}</span></a>
+  <a class="choice" href="/quiz/"><h2>${esc(t('quizH'))}</h2><p>${esc(t('chQzP'))}</p><span class="btn">${esc(t('qzStart'))}</span></a>`,
+
+exStart: () => { const last = load('refresher.exam.last', null), pre = last && last.day === dayKey() ? fmtPass(last.pass) : '';
+  return `<div class="hl"><h1>${esc(t('title'))}</h1>${note()}<p class="lead">${esc(t('exIntro'))}</p>
+  ${facts([['20', t('fq')], ['18', t('fp')], ['~15', t('fm')], [t('fAny'), t('ft')]])}
+  <ol class="steps"><li>${esc(t('exS1'))}</li><li>${esc(t('exS2'))}</li><li>${esc(t('exS3'))}</li></ol></div>
+  <div class="hr panel"><h2 class="sh">${esc(t('startHere'))}</h2>
+  <label>${esc(t('passL'))}<input id="passIn" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000" value="${esc(pre)}"></label>
+  <button class="btn go" data-act="startTest">${esc(t('startEx'))}</button><p class="mute" id="startMsg" role="alert"></p>
+  <p class="mute small">${esc(t('privacy'))}</p><p class="mute small keys">${keysHint()}</p></div>`; },
+
+qzStart: () => `<div class="hl"><h1>${esc(t('qzH'))}</h1>${note()}<p class="lead">${esc(t('qzIntro'))}</p>
+  ${facts([['20', t('fq')], ['~10', t('fm')], [t('fzI'), t('fzIL')], ['0', t('fzZ')]])}<p>${esc(t('qzNote'))}</p></div>
+  <div class="hr"><button class="btn go" data-act="beginQuiz">${esc(t('qzStart'))}</button><p class="mute small keys">${keysHint()}</p></div>`,
 
 notOn: () => `<h2>${esc(fmtPass(S.pass))}</h2><p>${esc(t('notOn'))}</p>
   <button class="btn go" data-act="startQuiz">${esc(t('tryQuiz'))}</button><button class="btn" data-act="home">${esc(t('home'))}</button>`,
@@ -301,19 +570,23 @@ intro: () => `<h2>${esc(S.mode !== 'test' ? t('quizH') : t('introH'))}</h2><p>${
 
 q: () => {
   const q = S.qs[S.i], pick = S.picks[S.i], quiz = S.mode !== 'test', shown = quiz && pick != null, n = S.qs.length;
+  const gate = gated(q), vs = gate ? vsOf(S.i) : null, lk = gate && !vs.ended;
   const rail = S.qs.map((x, j) => {
     let c = j < S.i ? 'd' : j === S.i ? 'c' : '';
     if (quiz && S.picks[j] != null && j <= S.i) c = S.picks[j] === S.qs[j].correct ? 'y' : 'n';
     return `<i class="${c}"></i>`; }).join('');
+  const media = !q.v ? '' : gate ? player(q, vs) : video(q.v, q.k);
+  const gateMsg = gate ? `<div class="lock" id="lockMsg" role="status" ${lk ? '' : 'hidden'}>${ICO_LOCK}<span>${esc(t('vLock'))}</span></div><div class="lock bad" id="failBox" role="alert" ${vs.failed ? '' : 'hidden'}>${failHTML(vs)}</div>` : '';
   return `<div class="rail" style="grid-template-columns:repeat(${n},1fr)" aria-hidden="true">${rail}</div>
-  <p class="qn">${esc(t('q'))} ${S.i + 1} ${esc(t('of'))} ${n}</p><p class="q">${dual(q.q, q.eq)}</p>${video(q.v, q.k)}
+  <div class="qgrid${q.v ? ' has-media' : ''}"><div class="qleft"><p class="qn">${esc(t('q'))} ${S.i + 1} ${esc(t('of'))} ${n}</p>${media}${gateMsg}</div>
+  <div class="qright"><div id="gate"${lk ? ' class="dim" aria-disabled="true"' : ''}><p class="q">${dual(q.q, q.eq)}</p>
   <div class="opts" role="radiogroup">${q.opts.map((o, j) => {
     let cls = '';
     if (shown) cls = o === q.correct ? 'right' : o === pick ? 'wrong' : '';
     else if (o === pick) cls = 'on';
-    return `<button class="opt ${cls}" role="radio" aria-checked="${o === pick}" data-act="pick" data-j="${j}" ${shown ? 'disabled' : ''}><b>${'ABCD'[j]}</b><span>${dual(q.txt(o), q.etxt(o))}</span></button>`; }).join('')}</div>
+    return `<button class="opt ${cls}" role="radio" aria-checked="${o === pick}" data-act="pick" data-j="${j}" ${shown || lk ? 'disabled' : ''}><b>${'ABCD'[j]}</b><span>${dual(q.txt(o), q.etxt(o))}</span></button>`; }).join('')}</div></div>
   ${shown ? `<div class="card"><strong>${esc(pick === q.correct ? t('right') : t('wrong'))}</strong><p>${dual(q.e, q.ee)}</p></div>` : ''}
-  <button class="btn go" data-act="next" ${pick == null ? 'disabled' : ''}>${esc(S.i === n - 1 ? t('finish') : t('next'))}</button>`;
+  <button class="btn go" data-act="next" ${pick == null || lk ? 'disabled' : ''}>${esc(S.i === n - 1 ? t('finish') : t('next'))}<kbd>Enter</kbd></button></div></div>`;
 },
 
 result: () => {
@@ -369,15 +642,22 @@ result: () => {
 
 function render() {
   document.documentElement.lang = L;
-  hd.textContent = t('title');
+  stopVideo();
+  hd.textContent = PAGE === 'exam' ? t('title') : PAGE === 'quiz' ? t('quizH') : t('hdHome'); document.title = hd.textContent;
+  nav.innerHTML = `<a href="/exam/"${PAGE === 'exam' ? ' class="on" aria-current="page"' : ''}>${esc(t('title'))}</a><a href="/quiz/"${PAGE === 'quiz' ? ' class="on" aria-current="page"' : ''}>${esc(t('navQz'))}</a>`;
   langSel.innerHTML = Object.entries(T).map(([k, v]) => `<option value="${k}" ${k === L ? 'selected' : ''}>${v.n}</option>`).join('');
+  app.dataset.s = S.screen; app.dataset.p = PAGE;
   app.innerHTML = V[S.screen]();
+  xf.innerHTML = PAGE === 'exam' ? `<span>${esc(t('gs'))}</span><span class="r"><a href="/quiz/">${esc(t('xQuiz'))}</a></span>`
+    : PAGE === 'quiz' ? `<span class="r"><a href="/exam/">${esc(t('xEx'))}</a></span>` : '';
+  if (S.screen === 'q') { wireVideo(); saveProg(); }
 }
 
 async function saveAttempt() {
   S.saveErr = null;
   try {
-    const r = await api('/refresher/attempt', {pass: S.pass, startedAt: S.startedAt, language: L, answers: S.qs.map((q, j) => ({id: IDS[q.k], pick: S.picks[j]}))});
+    const r = await api('/refresher/attempt', {pass: S.pass, startedAt: S.startedAt, language: L, answers: S.qs.map((q, j) => { const vs = S.vs[j], video = gated(q) ? {full: !!(vs && vs.ended), ms: Math.round(vs ? vs.ms : 0), seeks: vs ? vs.seeks : 0} : embedded(q) ? {full: null, ms: 0, seeks: 0} : undefined; return {id: IDS[q.k], pick: S.picks[j], video}; })});
+    clearProg();
     S.listed = r.listed; S.attemptId = r.attemptId; if (typeof r.held === 'boolean') { S.held = r.held; S.holdFrom = r.holdFrom || S.holdFrom; }
     S.hist = r.history ? {sandbaggedAt: r.history.listedAt, firstStartedAt: r.history.firstStartedAt, passedAt: r.history.passedAt, attempts: r.history.attempts} : null;
   } catch (e) { S.saveErr = e.message; S.listed = true; }
@@ -410,7 +690,11 @@ const ACT = {
     if (!HOSTED) { go(DB.list[n] ? 'intro' : 'notOn'); return; }
     const b = app.querySelector('[data-act=startTest]'), m = document.getElementById('startMsg');
     b.disabled = true; b.textContent = t('checking');
-    api('/refresher/check', {pass: n}).then(r => { S.held = r.listed ? !!r.held : null; S.holdFrom = r.holdFrom || null; go(r.listed ? 'intro' : 'notOn'); })
+    api('/refresher/check', {pass: n}).then(async r => { S.held = r.listed ? !!r.held : null; S.holdFrom = r.holdFrom || null;
+      if (!r.listed) return go('notOn');
+      const st = PAGE === 'exam' ? load(XKEY(n), null) : null;   // same pass, same day: pick up where the guest left off
+      if (st && st.held != null) { S.held = st.held; S.holdFrom = st.holdFrom || S.holdFrom; }
+      if (!(st && await resumeProg(st))) go('intro'); })
       .catch(e => { b.disabled = false; b.textContent = t('start'); if (m) m.textContent = e.message; });
   },
   resave: async () => { await saveAttempt(); render(); },
@@ -421,15 +705,19 @@ const ACT = {
     try { await api('/refresher/comment', {text, language: L, mode: S.mode, attemptId: S.attemptId || null}); S.comSent = true; S.comDraft = ''; render(); }
     catch (e) { if (m) m.textContent = t('comFail'); }
   },
-  startQuiz: () => { S.mode = 'quiz'; S.pass = null; go('intro'); },
+  startQuiz: () => { if (HOSTED) { location.assign('/quiz/'); return; } S.mode = 'quiz'; S.pass = null; go('intro'); },
+  beginQuiz: () => { S.mode = 'quiz'; S.pass = null; ACT.begin(); },
   begin: () => { S.comSent = false; S.comDraft = ''; S.attemptId = null; if (HOSTED && !IDS[0]) { loadBank().then(ACT.begin, () => { const b = app.querySelector('[data-act=begin]'); if (b) b.insertAdjacentHTML('afterend', `<p class="mute" role="alert">${esc(t('offline'))}</p>`); }); return; }
-    S.qs = draw(S.mode); S.i = 0; S.picks = []; S.startedAt = new Date().toISOString(); S.copied = false; go('q'); },
-  pick: el => { S.picks[S.i] = S.qs[S.i].opts[+el.dataset.j]; render(); },
-  next: () => { if (S.picks[S.i] == null) return; if (S.i < S.qs.length - 1) { S.i++; go('q'); } else finish(); },
+    S.qs = draw(S.mode); S.i = 0; S.picks = []; S.vs = []; S.startedAt = new Date().toISOString(); S.copied = false; go('q'); },
+  pick: el => { if (locked()) return; S.picks[S.i] = S.qs[S.i].opts[+el.dataset.j];
+    if (gated(S.qs[S.i])) { app.querySelectorAll('.opt').forEach((b, j) => { const on = S.qs[S.i].opts[j] === S.picks[S.i]; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); syncNext(); saveProg(); }   // keep the video element
+    else render(); },
+  vretry: () => { if (VC) VC.retry(); },
+  next: () => { if (S.picks[S.i] == null || locked()) return; if (S.i < S.qs.length - 1) { S.i++; go('q'); } else finish(); },
   practice: () => {
     const missed = S.qs.filter((q, j) => S.picks[j] !== q.correct);
     if (S.mode !== 'practice') S.base = S.mode;
-    S.mode = 'practice'; S.qs = shuffle(missed).map(q => mk(q.k)); S.i = 0; S.picks = []; go('q');
+    S.mode = 'practice'; S.qs = shuffle(missed).map(q => mk(q.k)); S.i = 0; S.picks = []; S.vs = []; go('q');
   },
   retest: () => { S.mode = 'test'; ACT.begin(); },
   jump: el => {
@@ -438,9 +726,9 @@ const ACT = {
     t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
     t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
   },
-  home: () => { history.replaceState(null, '', location.pathname); S.pass = null; go('start'); },
+  home: () => { history.replaceState(null, '', location.pathname); S.pass = null; S.mode = PAGE === 'quiz' ? 'quiz' : 'test'; go('start'); },
   copy: () => {
-    const msg = `Try this mountain safety quiz: ${location.href.split('#')[0]}#quiz`;
+    const msg = `Try this mountain safety quiz: ${location.origin}/quiz/`;
     try { navigator.clipboard.writeText(msg).then(() => { S.copied = true; render(); }, () => {}); } catch (e) {}
   }
 };
@@ -448,7 +736,17 @@ app.addEventListener('click', e => { const el = e.target.closest('[data-act]'); 
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'passIn') ACT.startTest(); });
 langSel.addEventListener('change', () => { L = langSel.value; save('refresher.lang', L); render(); });
 document.getElementById('reset').addEventListener('click', () => { DB = fresh(); save('refresher.db', DB); S.pass = null; go('start'); });
-const route = () => { if (location.hash === '#quiz') { S.mode = 'quiz'; S.pass = null; S.screen = 'intro'; } render(); };
+// Old links (/#quiz) go to /quiz/; the language choice is kept in localStorage.
+const route = () => { if (location.hash === '#quiz') { if (HOSTED) { location.replace('/quiz/'); return; } S.mode = 'quiz'; S.pass = null; S.screen = 'intro'; } render(); };
+// Keys (exam and quiz): A-D and 1-4 pick an option, Enter goes Next. Both are off while an exam video question is locked.
+document.addEventListener('keydown', e => {
+  if (S.screen !== 'q' || e.ctrlKey || e.metaKey || e.altKey || locked()) return;
+  const tg = e.target, tag = tg && tg.tagName; if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+  const k = String(e.key).toLowerCase(), j = k.length === 1 ? ('abcd'.indexOf(k) >= 0 ? 'abcd'.indexOf(k) : '1234'.indexOf(k)) : -1;
+  if (j >= 0) { const b = app.querySelectorAll('.opt')[j]; if (b && !b.disabled) { e.preventDefault(); ACT.pick(b); } return; }
+  if (e.key === 'Enter') { if ((tag === 'BUTTON' || tag === 'A') && !(tg.classList.contains('opt') && tg.getAttribute('aria-checked') === 'true')) return; e.preventDefault(); ACT.next(); }
+});
+window.addEventListener('pagehide', saveProg);
 document.addEventListener('securitypolicyviolation', e => {
   if (EMBED_VIDEO && /youtube|vimeo/.test(e.blockedURI || '')) { EMBED_VIDEO = false; render(); }
 });
