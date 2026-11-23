@@ -63,3 +63,9 @@ As reported by Canvas on 2026-11-19:
 Access from this machine: `~/google-cloud-sdk/bin/gcloud compute ssh alexmountain@michaelburnett-wp-vm --zone northamerica-northeast1-a` (key `~/.ssh/google_compute_engine`, in project metadata). `sudo` works without a password; plain `docker` needs `sudo`.
 | 2026-11-22 20:12 UTC | e50f446 (1.13: staff bar, Wet mode + helper, severity readout, 3 outcome bands with quiz_incentive, pin map z15; staff SW v10; 68 'inc' events migrated to fb + quiz_incentive) | Image `misty-app:prev-20261122-2011`, database dump `~/misty/db-before-1.13-20261122-2011.sql.gz` |
 | 2026-11-22 21:13 UTC | 6d579f7 (hotfix: Feedback outcome one tile; map attribution 'Prototype only - Permission from Alex Hordal…'; staff SW v11) | Image `misty-app:prev-20261122-2112` |
+
+## Pre-UAT names
+
+`MISTY_NAMES` is `preuat` (default when unset) or `real`, read once at server start. In `preuat` the server shows Blackloam and Whisker instead of Blackcomb and Whistler: every text response (HTML, JS, CSS, JSON, CSV, webmanifest, static files, /api, exports) is rewritten on the way out, standalone words only (not inside URLs, hostnames or path segments), case-preserving. JSON bodies and query strings are mapped back on the way in, so the database keeps the real names. Images, video, audio, map packs and fonts are never rewritten. `GET /api/health` returns `names`. Code: `deploy/server/src/names.ts`; tests: `node deploy/tests/names.test.mjs`.
+
+Switch at UAT: add `MISTY_NAMES=real` to `~/misty/deploy/.env` and rerun `sudo ./deploy.sh` (deploy.sh sources `.env` and passes `-e MISTY_NAMES="${MISTY_NAMES:-preuat}"` to the container). Check `curl -s 127.0.0.1:8080/api/health` shows `"names":"real"`.

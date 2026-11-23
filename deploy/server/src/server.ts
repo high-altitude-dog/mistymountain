@@ -8,6 +8,7 @@ import { writeFile, open as fopen, unlink, stat, rename } from 'node:fs/promises
 import { probeMedia, MEDIA_LIMITS } from './media.js';
 import path from 'node:path';
 import { addDemo } from './demo.js';
+import { namesMode, installNames } from './names.js';
 
 const env = (k: string, d?: string) => {
   const v = process.env[k] ?? d;
@@ -198,6 +199,8 @@ async function retention() {
 }
 
 const app = Fastify({ logger: { level: 'info' }, trustProxy: true, bodyLimit: 2 * 1024 * 1024 });
+const NAMES = namesMode(process.env.MISTY_NAMES); // 'preuat' (default) shows Blackloam/Whisker; 'real' shows Blackcomb/Whistler
+installNames(app, NAMES);
 app.setErrorHandler((err: any, _req, reply) => {
   const code = err instanceof HttpError ? err.code : err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
   if (code >= 500) app.log.error(err);
@@ -207,7 +210,7 @@ app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLi
 app.addContentTypeParser(/^audio\//, { parseAs: 'buffer', bodyLimit: 12 * 1024 * 1024 }, (_r, body, done) => done(null, body));
 
 // ---------- health and auth ----------
-app.get('/api/health', async () => { await q('SELECT 1'); return { ok: true, time: new Date().toISOString() }; });
+app.get('/api/health', async () => { await q('SELECT 1'); return { ok: true, names: NAMES, time: new Date().toISOString() }; });
 
 app.post('/api/auth/login', async (req) => {
   limit(req, 20);

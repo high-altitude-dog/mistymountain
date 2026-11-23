@@ -914,6 +914,24 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .toast.seen{flex-wrap:wrap;align-items:center;padding:10px}.toast.seen .gt{background:#fff;border-radius:6px;padding:2px;line-height:0}.toast.seen .sq{flex:1;display:flex;flex-direction:column;gap:2px}.toast.seen .sq small{font:500 16px 'Barlow Condensed',sans-serif;opacity:.85}
 .toast.seen .sb{display:flex;gap:10px;width:100%}.toast.seen .sb button{flex:1}
 .tlog{width:100%;border-collapse:collapse;font:500 12px/1.3 ui-monospace,monospace}.tlog td,.tlog th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top;word-break:break-word}
+/* 1.15 map download panels, 1.16 settings and gear, 1.17 first-time helper */
+.gear{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);cursor:pointer}
+.doneb{font:700 20px 'Barlow Condensed',sans-serif;color:var(--ink);padding:10px 8px}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nchip{flex:none;white-space:nowrap;padding:2px 10px;border-radius:12px;font:600 15px 'Barlow Condensed',sans-serif;color:#fff}.nchip.ok{background:#1f7a3e}.nchip.warn{background:#946600}
+.mpct{font:700 54px/1 'Barlow Condensed',sans-serif}.mline{color:var(--mute);font-size:15px}
+.msegs{display:flex;gap:3px}.msegs i{flex:1;height:10px;border-radius:3px;background:#d9dbde;overflow:hidden}.msegs b{display:block;height:100%;background:#1f5fbf}
+.mparts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:15px}.mparts li{display:flex;justify-content:space-between;gap:10px}.mparts li.cur{font-weight:700}.mparts li.todo{color:var(--mute)}
+.mapbox .btn.small{min-height:48px}
+.sets{gap:14px}.sset{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:12px;padding:12px 14px}.sset h3{margin:0;font:700 22px 'Barlow Condensed',sans-serif}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px}.srow b{font-weight:600;text-align:right}
+.swt{flex:none;position:relative;width:60px;height:44px;border:0;background:none;padding:0;cursor:pointer}.swt::before{content:"";position:absolute;left:0;top:8px;width:60px;height:28px;border-radius:14px;background:#b9bec4}.swt i{position:absolute;left:4px;top:12px;width:20px;height:20px;border-radius:50%;background:#fff}.swt.on::before{background:#1d5fa8}.swt.on i{left:36px}
+.helper{position:fixed;inset:0;z-index:2050;background:rgba(13,15,18,.5);overflow:hidden}
+.hand{position:absolute;left:0;top:0;width:48px;height:48px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.hand svg{width:100%;height:100%;display:block}.helper.wet .hand{width:72px;height:72px}
+.hdot{position:absolute;left:calc(46.9% - 20px);top:calc(6.25% - 20px);width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.55);opacity:0}
+.hring{position:absolute;border:3px solid #fff;border-radius:12px;opacity:0;pointer-events:none}
+.hrip{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.6);opacity:0;transform:translate(-50%,-50%);pointer-events:none}
+.hgot{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);min-width:180px;min-height:64px;padding:0 28px;border:0;border-radius:12px;background:#fff;color:#0d0f12;font:700 24px 'Barlow Condensed',sans-serif;cursor:pointer}
 </style>
 <script src="leaflet.js"></script>
 </head>
@@ -1213,6 +1231,71 @@ function toast(t) {
   if (!el) { el = document.createElement('div'); el.id = 'gtoast'; el.className = 'gtoast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2000);
 }
+// ---------- 1.17 first-time animated helper ----------
+// One component: a scrim and a hand that acts out a step script on the real controls. It only draws an overlay (never touches app state);
+// a tap anywhere, or Got it, closes it. Remembered per screen in localStorage 'misty.helper.<key>.v1' (bump v when the screen changes).
+// Step: {sel, act: 'tap' | 'press'} or {act: 'drag-to', to: {sel, fy, fx}} (fy/fx = fraction of the target's height/width).
+const HELPERS = {
+  sev: {steps: [{act: 'press', sel: '#track .thumb'}, {act: 'drag-to', to: {sel: '#track', fy: .12}}, {act: 'drag-to', to: {sel: '#track', fy: .62}}, {act: 'tap', sel: '#outs > :nth-child(2)'}]},
+  obs: {steps: [{act: 'tap', sel: '.tiles .tile'}]},
+  loc: {steps: [{act: 'tap', sel: '#zoneBtns .tile'}, {act: 'tap', sel: '.ztile'}]},
+  desc: {steps: [{act: 'tap', sel: '.parts .part:nth-child(2) .sw button:nth-child(3)'}]},
+  skiout: {steps: [{act: 'tap', sel: '.qdp:nth-child(2)'}, {act: 'tap', sel: '.qsw:nth-child(3)'}, {act: 'tap', sel: '[data-act=skiSame]'}]},
+  refine: {steps: [{act: 'tap', sel: '.rf .slots button:nth-child(2)'}, {act: 'tap', sel: '.qsw:nth-child(4)'}]},
+  confirm: {steps: [{act: 'tap', sel: '.zb[data-v="1"]'}, {act: 'tap', sel: '.zb[data-v="-1"]'}]},
+  home: {steps: [{act: 'tap', sel: '#watch .wf'}]}
+};
+const helperKey = n => 'misty.helper.' + n + '.v1';
+function helperWhich() {
+  if (!S.staff || document.getElementById('helper') || document.getElementById('wetov')) return null;
+  const sc = S.screen, hasRf = !!document.querySelector('.rf');
+  let k = null;
+  if (hasRf && ['skiout', 'newobs', 'desc'].includes(sc)) k = 'refine';
+  else if (sc === 'confirm') k = S.conf && S.conf.map ? 'confirm' : null;
+  else if (sc === 'home') k = (HOSTED && !mapReady() && !MAP.skip) || (HOSTED && MAP.state !== 'ready') || S.syncMsg || (S.staff && S.staff.expired) ? null : 'home';
+  else if (HELPERS[sc]) k = sc;
+  return k && rawGet(helperKey(k)) !== '1' ? k : null;
+}
+let helperT = 0;
+function helperCheck() {
+  clearTimeout(helperT); const sc = S.screen, h = document.getElementById('helper');
+  if (h && h.dataset.screen !== sc) { h.remove(); return; }
+  if (!helperWhich()) return;
+  helperT = setTimeout(() => { if (S.screen === sc) helperShow(helperWhich()); }, 150);
+}
+function helperClose() {
+  const h = document.getElementById('helper'); if (!h) return;
+  try { h.getAnimations({subtree: true}).forEach(a => a.cancel()); } catch (e) {}
+  rawSet(helperKey(h.dataset.key), '1'); tlog('helper', h.dataset.key, 'closed'); h.remove();
+}
+function helperShow(key) {
+  if (!key || document.getElementById('helper')) return;
+  const els = HELPERS[key].steps.map(s => { const to = s.to && document.querySelector(s.to.sel); return {s, el: s.sel ? document.querySelector(s.sel) : to, to}; }); // drag-to steps may name only their target
+  if (els.some(x => !x.el || (x.s.to && !x.to))) return;
+  els.forEach(x => { const r = x.el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 90) x.el.scrollIntoView({block: 'center'}); });
+  const pt = (el, fx = .5, fy = .5) => { const r = el.getBoundingClientRect(); return [r.left + r.width * fx, r.top + r.height * fy]; };
+  const pts = els.map(x => x.s.to ? pt(x.to, x.s.to.fx, x.s.to.fy) : pt(x.el)), n = pts.length, T = 6000, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const h = document.createElement('div'); h.id = 'helper'; h.className = 'helper' + (wet() ? ' wet' : ''); h.dataset.key = key; h.dataset.screen = S.screen; h.dataset.act = 'helperGot'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'How this screen works');
+  let html = ''; const hold = els.map(x => x.s.act !== 'tap');
+  els.forEach((x, i) => { if (x.s.act === 'tap') { const r = x.el.getBoundingClientRect(); html += `<i class="hring" data-i="${i}" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></i><i class="hrip" data-i="${i}" style="left:${pts[i][0]}px;top:${pts[i][1]}px"></i>`; } });
+  html += `<span class="hand"><i class="hdot"></i><svg viewBox="0 0 48 48" aria-hidden="true"><g fill="#fff" stroke="#0d0f12" stroke-width="2.5" stroke-linejoin="round"><rect x="17.5" y="3" width="10" height="26" rx="5"/><rect x="12" y="22" width="28" height="23" rx="9"/></g></svg></span><button class="hgot" data-act="helperGot">Got it</button>`;
+  h.innerHTML = html; document.querySelector('.shell').appendChild(h);
+  const hand = h.querySelector('.hand'), dot = h.querySelector('.hdot'), W = wet() ? 72 : 48, put = (p) => `translate(${p[0] - W * 22.5 / 48}px,${p[1] - W * 3 / 48}px)`;
+  const slot = i => [(i + .08) / n, (i + .55) / n, (i + .92) / n];
+  const lastTap = pts.map((p, i) => els[i].s.act === 'tap' ? i : -1).filter(i => i >= 0).pop();
+  if (still || !hand.animate) { hand.style.transform = put(pts[n - 1]); dot.style.opacity = hold[n - 1] ? .6 : 0; h.querySelectorAll('.hring').forEach(r => { r.style.opacity = +r.dataset.i === lastTap ? 1 : 0; }); h.querySelectorAll('.hrip').forEach(r => { r.style.opacity = +r.dataset.i === lastTap ? .5 : 0; }); }
+  else {
+    const hk = [{offset: 0, transform: put([pts[0][0] + 70, pts[0][1] + 90]), easing: 'ease-in-out'}], dk = [{offset: 0, opacity: 0}];
+    pts.forEach((p, i) => { const [a, b, c] = slot(i); hk.push({offset: b, transform: put(p), easing: 'ease-in-out'}, {offset: c, transform: put(p), easing: 'ease-in-out'}); dk.push({offset: b, opacity: hold[i] ? .6 : 0}, {offset: c, opacity: hold[i] ? .6 : 0}); });
+    hk.push({offset: 1, transform: put([pts[n - 1][0] + 70, pts[n - 1][1] + 90])}); dk.push({offset: 1, opacity: 0});
+    const op = {duration: T, iterations: Infinity};
+    hand.animate(hk, op); dot.animate(dk, op);
+    h.querySelectorAll('.hring').forEach(r => { const i = +r.dataset.i, [, b, c] = slot(i), rip = h.querySelector(`.hrip[data-i="${i}"]`);
+      r.animate([{offset: 0, opacity: 0}, {offset: b, opacity: 0}, {offset: b + .01, opacity: 1}, {offset: c, opacity: 1}, {offset: Math.min(1, c + .03), opacity: 0}, {offset: 1, opacity: 0}], op);
+      rip.animate([{offset: 0, opacity: 0, transform: 'translate(-50%,-50%) scale(.3)'}, {offset: b, opacity: 0, transform: 'translate(-50%,-50%) scale(.3)'}, {offset: b + .01, opacity: .7, transform: 'translate(-50%,-50%) scale(.4)'}, {offset: Math.min(1, b + .09), opacity: 0, transform: 'translate(-50%,-50%) scale(1.7)'}, {offset: 1, opacity: 0, transform: 'translate(-50%,-50%) scale(1.7)'}], op); });
+  }
+  tlog('helper', key, 'shown');
+}
 const afterLogin = () => 'home'; // 1.13: tips show in the Wet mode helper, not after sign-in
 async function fetchZones(quiet) {
   if (!HOSTED || !S.staff || !S.staff.token || S.staff.expired) return;
@@ -1227,7 +1310,7 @@ if (HOSTED) setInterval(() => fetchZones(true), 60000); // picks up test mode be
 // updates never clear. The start-up check uses only the cache and the stored sizes/hashes (no network); when online,
 // the server manifest says whether anything changed, and only changed or missing files are downloaded, with resume.
 // Workflows stay locked until the map is verified, unless the staff member chooses 'Continue without the map'.
-const MAP = {state: 'checking', meta: load('misty.mapMeta', null), prog: null, err: '', busy: false, skip: false, persisted: load('misty.persisted', null), needMB: 0, man: null};
+const MAP = {state: 'checking', meta: load('misty.mapMeta', null), prog: null, err: '', busy: false, skip: false, persisted: load('misty.persisted', null), needMB: 0, man: null, checked: load('misty.mapChecked', null), okMobile: false, ask: null, stop: '', pause: '', samples: [], t0: 0, wl: null, ac: null, kind: '', note: ''};
 const mapCacheName = v => 'misty-map-' + v;
 const absUrl = f => new URL(f, location.href).href;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -1239,8 +1322,19 @@ const IOS_GATE = () => IOS && !STANDALONE && !load('misty.iosBrowserOk', false);
 const workLocked = () => HOSTED && !mapReady() && !MAP.skip;
 const MB = n => Math.round(n / 1048576);
 const sha256hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
-let mapRenderT = 0;
-const mapRender = () => { if (S.screen !== 'home') return; const now = Date.now(); if (now - mapRenderT < 250 && MAP.state === 'downloading') return; mapRenderT = now; render(); };
+// 1.15: the throttled repaint. While downloading, only the visual part of the panel is replaced (the screen-reader line is kept
+// and updated at most every 5 s); other states re-render the screen.
+let mapRenderT = 0, mapSrT = 0;
+function mapPaint() {
+  const v = document.getElementById('mapvis'); if (!v || MAP.state !== 'downloading' || !MAP.prog || !MAP.prog.items) return false;
+  v.innerHTML = dlVis(); const now = Date.now(), sr = document.getElementById('mapSr');
+  if (sr && now - mapSrT >= 5000) { mapSrT = now; const P = MAP.prog; sr.textContent = 'Getting the map ready, ' + Math.floor(P.bytes / P.total * 100) + '%, ' + MB(P.bytes) + ' of ' + MB(P.total) + ' MB' + (etaText() ? ', ' + etaText() : ''); }
+  return true;
+}
+const mapRender = () => { if (S.screen !== 'home' && S.screen !== 'settings') return; const now = Date.now();
+  if (MAP.busy) { if (now - mapRenderT < 250) return; mapRenderT = now; if (mapPaint()) return;
+    const st = S.screen === 'settings' && MAP.state !== 'downloading' && document.getElementById('mapStat'), P = MAP.prog; // update in the background: patch the status only, so Settings buttons keep their taps
+    if (st) { st.textContent = 'Updating ' + (P && P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0) + '%'; return; } } render(); };
 async function mapVerifyLocal() {
   const m = MAP.meta; if (!m || !window.caches) return false;
   const c = await caches.open(mapCacheName(m.version));
@@ -1257,15 +1351,16 @@ async function mapStart() {
   MAP.state = ok ? 'ready' : 'missing'; if (!ok && MAP.meta) tlog('map_evicted', null, null, {version: MAP.meta.version}); mapRender();
   if (S.staff && S.staff.token && !S.staff.expired) persistAsk().then(mapRender);
   if (!ok && IOS_GATE()) { MAP.state = 'iosgate'; mapRender(); return; } // iOS: download inside the installed app
-  if (!ok && S.staff && S.staff.token) return mapDownload();
+  if (!ok && S.staff && S.staff.token) return mapGate();
   if (ok && navigator.onLine) mapUpdateCheck(false);
 }
 // Online and ready: compare with the server manifest; download only what changed (the old version stays usable meanwhile).
 async function mapUpdateCheck(manual) {
   try {
-    const man = await fetch('/api/map/manifest', {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); });
-    if (MAP.meta && man.version === MAP.meta.version) { if (manual) { MAP.note = 'The map on this phone is up to date.'; mapRender(); } return; }
-    MAP.note = 'A map update is downloading. The current map keeps working.'; mapDownload(man);
+    const man = await fetchManifest();
+    MAP.checked = new Date().toISOString(); save('misty.mapChecked', MAP.checked);
+    if (MAP.meta && man.version === MAP.meta.version) { if (manual) MAP.note = 'The map on this phone is up to date.'; mapRender(); return; }
+    MAP.note = ''; mapGate(man);
   } catch (e) { if (manual) { MAP.note = 'Couldn\'t check for a map update: no signal.'; mapRender(); } }
 }
 async function reuseCached(it, name) {
@@ -1278,18 +1373,76 @@ async function reuseCached(it, name) {
   }
   return null;
 }
+// ---------- 1.15 network check, download status, wake lock ----------
+const fetchManifest = () => fetch('/api/map/manifest', {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); });
+// wifi / cell (mobile data, data saver, 2g) / unknown (no Network Information API, e.g. iOS Safari)
+const netKind = () => { const c = navigator.connection; if (!c) return 'unknown';
+  if (c.type === 'cellular' || c.effectiveType === 'slow-2g' || c.effectiveType === '2g') return 'cell';
+  if (c.saveData === true) return 'saver';
+  return c.type === 'wifi' || c.type === 'ethernet' ? 'wifi' : 'unknown'; };
+const NETCHIP = {wifi: ['On Wi-Fi', 'ok'], cell: ['On mobile data', 'warn'], saver: ['Data saver is on', 'warn'], unknown: ['Network unknown', 'warn']};
+const netChip = k => `<span class="nchip ${NETCHIP[k][1]}">${NETCHIP[k][0]}</span>`;
+const MBF = n => n < 1048576 ? (n / 1048576).toFixed(1) : String(Math.round(n / 1048576));
+// Which parts the cache lacks and how many bytes are still to come (parts held by an older map version or a saved partial don't count).
+async function mapPlan(man) {
+  const name = mapCacheName(man.version), peek = async n => (await caches.has(n)) ? caches.open(n) : null, c = await peek(name), pc = await peek('misty-map-partial'), others = []; // peek: don't create empty caches while only checking
+  for (const k of await caches.keys()) if (k.startsWith('misty-map') && k !== name && k !== 'misty-map-partial') others.push(await caches.open(k));
+  const todo = []; let need = 0, left = 0;
+  for (const it of man.items) {
+    const h = c && await c.match(absUrl(it.file)); if (h && h.headers.get('x-misty-sha256') === it.sha256) continue;
+    todo.push(it); need += it.size; let have = 0, adopt = false;
+    for (const o of others) { const r = await o.match(absUrl(it.file)); if (r && r.headers.get('x-misty-sha256') === it.sha256) { adopt = true; break; } }
+    if (!adopt) { const p = pc && await pc.match(absUrl(it.file) + '?partial'); if (p && p.headers.get('x-misty-sha256') === it.sha256) have = Math.min(it.size, +p.headers.get('x-misty-have') || 0); }
+    left += adopt ? 0 : it.size - have;
+  }
+  return {todo, need, left};
+}
+// Check the network, then either download at once (Wi-Fi, or the staff member said yes for this download) or ask first.
+async function mapGate(manIn) {
+  if (MAP.busy || !HOSTED) return;
+  const updating = MAP.state === 'ready'; let man = manIn, plan;
+  try { man = man || await fetchManifest(); plan = await mapPlan(man); }
+  catch (e) { if (updating) { MAP.note = 'Couldn\'t check for a map update: no signal.'; } else { MAP.state = 'paused'; MAP.pause = 'offline'; tlog('map_pause', null, 'offline'); } MAP.ask = null; mapRender(); return; }
+  if (!plan.todo.length) return mapDownload(man, plan);
+  const kind = netKind(); tlog('map_net', kind, MAP.okMobile ? 'mobile_ok' : 'ask', {left: plan.left, updating});
+  if (kind === 'wifi' || MAP.okMobile) return mapDownload(man, plan);
+  MAP.ask = {man, total: man.total, left: plan.left, resume: plan.left < plan.need, updating, kind, waiting: false};
+  if (!updating) MAP.state = 'ask';
+  mapRender();
+}
+async function wlAcquire() {
+  try { if (!navigator.wakeLock || MAP.wl) return; const w = await navigator.wakeLock.request('screen'); MAP.wl = w; if (w && w.addEventListener) w.addEventListener('release', () => { if (MAP.wl === w) MAP.wl = null; }); tlog('wake_lock', null, 'on'); } catch (e) {}
+}
+function wlRelease() { const w = MAP.wl; MAP.wl = null; try { if (w) { w.release(); tlog('wake_lock', null, 'off'); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) wlRelease(); else if (MAP.busy && !MAP.stop) wlAcquire(); });
+window.addEventListener('online', () => { if (HOSTED && !MAP.busy && MAP.state === 'paused' && (MAP.pause === 'offline' || MAP.pause === 'wifi')) { tlog('map_resume', null, 'online'); mapGate(); } });
+if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => {
+  const k = netKind(); tlog('map_net_change', k);
+  if (MAP.busy && !MAP.okMobile && k !== 'wifi' && MAP.ac && !MAP.stop) { MAP.stop = 'net'; MAP.ac.abort(); }
+  else if (!MAP.busy && k === 'wifi' && (MAP.state === 'waitwifi' || (MAP.ask && MAP.ask.waiting))) { tlog('map_resume', null, 'wifi'); mapGate(MAP.ask && MAP.ask.man); }
+});
+// Time left: a 10 s moving average of throughput, shown only after 3 s of data.
+function mapRate() {
+  const now = Date.now(), s = MAP.samples; while (s.length > 2 && now - s[0][0] > 10000) s.shift();
+  if (s.length < 2 || now - MAP.t0 < 3000) return 0;
+  const a = s[0], b = s[s.length - 1]; return b[0] > a[0] ? (b[1] - a[1]) / ((b[0] - a[0]) / 1000) : 0;
+}
+function etaText() {
+  const r = mapRate(), P = MAP.prog; if (!r || !P) return '';
+  const secs = (P.total - P.bytes) / r; return secs < 60 ? 'less than a minute left' : 'about ' + Math.round(secs / 60) + ' min left';
+}
 // Download one file, resuming a part saved by an earlier, interrupted attempt with a Range request.
-async function fetchResumable(it, onBytes) {
+async function fetchResumable(it, onBytes, signal) {
   const pc = await caches.open('misty-map-partial'), key = absUrl(it.file) + '?partial';
   let parts = [], have = 0;
   const old = await pc.match(key);
   if (old && old.headers.get('x-misty-sha256') === it.sha256) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length < it.size) { parts.push(b); have = b.length; MAP.resumed = (MAP.resumed || 0) + 1; tlog('map_resume', it.file, null, {have}); } }
-  const keep = () => have ? pc.put(key, new Response(new Blob(parts), {headers: {'x-misty-sha256': it.sha256}})) : Promise.resolve();
+  const keep = () => have ? pc.put(key, new Response(new Blob(parts), {headers: {'x-misty-sha256': it.sha256, 'x-misty-have': String(have)}})) : Promise.resolve();
   try {
-    const r = await fetch(absUrl(it.file) + '?dl=' + it.sha256.slice(0, 12), {cache: 'no-store', headers: have ? {Range: `bytes=${have}-`} : {}});
+    const r = await fetch(absUrl(it.file) + '?dl=' + it.sha256.slice(0, 12), {cache: 'no-store', signal, headers: have ? {Range: `bytes=${have}-`} : {}});
     if (!r.ok) throw new Error('http ' + r.status);
     if (have && r.status !== 206) { parts = []; have = 0; }
-    const rd = r.body.getReader(); let since = 0;
+    const rd = r.body.getReader(); let since = 0; onBytes(have, true);
     for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); have += value.length; since += value.length; onBytes(have);
       if (since > 8 << 20) { since = 0; await keep(); } }
   } catch (e) { await keep().catch(() => {}); throw e; }
@@ -1298,54 +1451,93 @@ async function fetchResumable(it, onBytes) {
   await pc.delete(key);
   return buf;
 }
-async function mapDownload(manIn) {
+async function mapDownload(man, plan) {
   if (MAP.busy || !HOSTED) return;
-  const updating = MAP.state === 'ready';
-  MAP.busy = true; MAP.err = ''; tlog('map_download_start', null, null, {updating}); if (!updating) MAP.state = 'downloading'; MAP.prog = {i: 0, n: 0, bytes: 0, total: (MAP.meta && MAP.meta.total) || 0}; mapRender();
+  const updating = MAP.state === 'ready', t0 = Date.now();
+  MAP.busy = true; MAP.err = ''; MAP.stop = ''; MAP.pause = ''; MAP.ask = null; MAP.ac = new AbortController(); MAP.kind = netKind(); MAP.samples = []; MAP.t0 = 0; mapSrT = 0;
+  tlog('map_download_start', MAP.kind, MAP.okMobile ? 'mobile_ok' : '', {updating, leftMB: MB(plan.left), resumed: plan.left < plan.need});
+  if (updating) MAP.note = 'Updating the map…'; else MAP.state = 'downloading';
+  const todo = plan.todo, P = MAP.prog = {n: man.items.length, bytes: 0, total: man.total, cur: -1, items: man.items.map(it => ({file: it.file, size: it.size, kind: it.kind || (it.file.startsWith('dem/') ? 'dem' : /^tiles\/p/.test(it.file) ? 'pack' : 'index'), got: todo.includes(it) ? 0 : it.size}))};
+  const sum = () => { P.bytes = P.items.reduce((a, x) => a + x.got, 0); };
+  sum(); wlAcquire(); mapRender();
   try {
     await persistAsk();
-    const man = manIn || await fetch('/api/map/manifest', {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); });
     const name = mapCacheName(man.version), c = await caches.open(name);
-    const todo = [];
-    for (const it of man.items) { const h = await c.match(absUrl(it.file)); if (!(h && h.headers.get('x-misty-sha256') === it.sha256)) todo.push(it); }
-    const need = todo.reduce((a, it) => a + it.size, 0);
-    if (need && navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota && e.quota - (e.usage || 0) < need * 1.1) { MAP.needMB = Math.ceil(need * 1.1 / 1048576); throw new Error('quota'); } }
-    let done = man.total - need;
-    MAP.prog = {i: 0, n: man.items.length, bytes: done, total: man.total};
-    for (const it of man.items) {
-      MAP.prog.i = man.items.indexOf(it) + 1;
-      if (!todo.includes(it)) continue;
-      mapRender();
-      const buf = (await reuseCached(it, name)) || await fetchResumable(it, b => { MAP.prog.bytes = done + b; mapRender(); });
+    if (plan.need && navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota && e.quota - (e.usage || 0) < plan.need * 1.1) { MAP.needMB = Math.ceil(plan.need * 1.1 / 1048576); throw new Error('quota'); } }
+    for (let i = 0; i < man.items.length; i++) {
+      const it = man.items[i]; if (!todo.includes(it)) continue;
+      P.cur = i; mapRender();
+      const buf = (await reuseCached(it, name)) || await fetchResumable(it, (b, init) => { P.items[i].got = b; sum(); const now = Date.now();
+        if (!MAP.t0) { MAP.samples = [[now, P.bytes]]; MAP.t0 = now; } else MAP.samples.push([now, P.bytes]); mapRender(); }, MAP.ac.signal);
       const type = it.file.endsWith('.jpg') ? 'image/jpeg' : it.file.endsWith('.json') ? 'application/json' : 'application/octet-stream';
       await c.put(absUrl(it.file), new Response(buf, {headers: {'content-type': type, 'x-misty-size': String(it.size), 'x-misty-sha256': it.sha256}}));
-      done += it.size; MAP.prog.bytes = done;
+      P.items[i].got = it.size; sum();
     }
     MAP.meta = {version: man.version, date: man.date, total: man.total, items: man.items.map(({file, size, sha256}) => ({file, size, sha256}))};
-    save('misty.mapMeta', MAP.meta);
+    save('misty.mapMeta', MAP.meta); MAP.checked = new Date().toISOString(); save('misty.mapChecked', MAP.checked);
     for (const k of await caches.keys()) if (k.startsWith('misty-map') && k !== name && k !== 'misty-map-partial') await caches.delete(k); // old version only after the new one is verified
-    MAP.state = 'ready'; MAP.skip = false; tlog('map_download_done', null, MAP.meta.version, {total: man.total, updating}); if (updating) MAP.note = 'Map updated.';
+    MAP.state = 'ready'; MAP.skip = false; MAP.okMobile = false; const secs = Math.round((Date.now() - t0) / 1000);
+    tlog('map_download_done', null, MAP.meta.version, {total: man.total, updating, seconds: secs, avgMBps: secs ? +(plan.left / 1048576 / secs).toFixed(2) : null});
+    toast(updating ? 'Map updated' : 'Map ready'); if (updating) MAP.note = 'Map updated.';
     for (const k in packCache) delete packCache[k];
   } catch (e) {
+    const stop = MAP.stop; tlog('map_pause', null, stop || e.message, {mbSaved: MB(P.bytes)});
+    if (stop === 'net') { MAP.busy = false; wlRelease(); MAP.note = ''; mapGate(man); return; }
     if (updating) MAP.note = 'The map update stopped. The current map keeps working.';
-    else { MAP.state = 'failed'; MAP.err = e.message === 'quota' ? 'quota' : !navigator.onLine ? 'offline' : 'error'; }
+    else if (stop === 'user') { MAP.state = 'paused'; MAP.pause = 'user'; }
+    else { MAP.state = 'paused'; MAP.pause = e.message === 'quota' ? 'quota' : !navigator.onLine ? (MAP.kind === 'wifi' ? 'wifi' : 'offline') : /^(http|verify|manifest)/.test(e.message) ? 'error' : 'offline'; }
   }
-  MAP.busy = false; render();
+  MAP.busy = false; MAP.stop = ''; wlRelease(); render();
+}
+// 1.15 panels: 1 ask (amber), 2 downloading (blue), 3 paused (amber). Ready shows nothing on Home.
+const bar9 = P => `<div class="msegs" aria-hidden="true">${P.items.map(i => `<i><b style="width:${(Math.min(1, i.got / i.size) * 100).toFixed(1)}%"></b></i>`).join('')}</div>`;
+function partRows() {
+  const P = MAP.prog, E = [], np = P.items.filter(x => x.kind === 'pack').length; let num = 0;
+  for (const it of P.items) { const t = it.kind === 'pack' ? 'pack' : it.kind === 'dem' ? 'dem' : 'index', last = E[E.length - 1];
+    if (t === 'dem' && last && last.t === 'dem') { last.size += it.size; last.got += it.got; } else E.push({t, size: it.size, got: it.got, num: t === 'pack' ? ++num : 0}); }
+  const cur = E.findIndex(e => e.got < e.size), rows = []; let run = null;
+  E.forEach((e, i) => { const st = cur < 0 || i < cur ? 'done' : i === cur ? 'cur' : 'todo';
+    if (st === 'cur' || e.t === 'index' || !run || run.st !== st || run.es[0].t === 'index') { run = {st, es: [e]}; rows.push(run); } else run.es.push(e); });
+  const lst = a => a.length < 2 ? String(a[0]) : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const label = es => { const o = [], pics = es.filter(e => e.t === 'pack').map(e => e.num);
+    if (es.some(e => e.t === 'index')) o.push('Map index'); if (pics.length) o.push((pics.length > 1 ? 'Map pictures ' : 'Map picture ') + lst(pics)); if (es.some(e => e.t === 'dem')) o.push(o.length ? 'elevation data' : 'Elevation data'); return o.join(', '); };
+  const rate = mapRate();
+  return rows.map(r => { const size = r.es.reduce((a, e) => a + e.size, 0), e = r.es[0];
+    if (r.st === 'cur') { const pct = Math.floor(e.got / e.size * 100), nm = e.t === 'pack' ? `Map pictures ${e.num} of ${np}` : label(r.es);
+      return `<li class="cur"><span>↓ ${nm}</span><span>${pct}%${rate ? ' · ' + (rate / 1048576).toFixed(1) + ' MB/s' : ''}</span></li>`; }
+    return `<li class="${r.st}"><span>${r.st === 'done' ? '✓' : '○'} ${label(r.es)}</span><span>${MBF(size)} MB</span></li>`; }).join('');
+}
+function dlVis() {
+  const P = MAP.prog, pct = P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0, eta = etaText();
+  return `<div class="mhead"><b>Getting the map ready</b>${netChip(MAP.kind || netKind())}</div><div class="mpct">${pct}%</div>
+    <div class="mline">${MB(P.bytes)} of ${MB(P.total)} MB${eta ? ' · ' + eta : ''}</div>${bar9(P)}<ul class="mparts">${partRows()}</ul>`;
+}
+const skipLink = () => MAP.skip ? '<p class="note">Continuing without the map (zones only).</p>' : '<button class="link" data-act="mapSkip">Continue without the map (zones only)</button>';
+function askPanel() {
+  const a = MAP.ask, mb = Math.max(1, MB(a.left)), chip = netChip(a.kind);
+  const line = a.resume ? `About ${mb} MB left to download.` : a.kind === 'unknown' ? `This uses about ${mb} MB of data.` : `On mobile data this uses about ${mb} MB of your data plan.`;
+  if (a.waiting) return `<div class="mapbox warn" role="status"><div class="mhead"><b>Waiting for Wi-Fi</b>${chip}</div><small>${line}</small>
+    <button class="btn small go" data-act="mapMobile">Download now anyway</button>${a.updating ? '<button class="link" data-act="mapAskNo">Not now</button>' : skipLink()}</div>`;
+  return `<div class="mapbox warn" role="alert"><div class="mhead">${chip}</div><b>Download the map now? It's ${MB(a.total)} MB</b><small>${line}</small>
+    <button class="btn small go" data-act="mapMobile">Download now on mobile data</button><button class="btn small" data-act="mapWait">Wait for Wi-Fi</button>${a.updating ? '<button class="link" data-act="mapAskNo">Not now</button>' : skipLink()}</div>`;
 }
 function mapPanel() {
   if (!HOSTED) return '';
-  const tip = (MAP.persisted === false || (IOS && !STANDALONE)) ? '<p class="note">To keep the map on this phone, add Misty to your home screen.</p>' : '';
-  if (MAP.state === 'ready') return `<div class="mapok"><span>Map ready · saved on this phone</span><small>Version ${esc((MAP.meta && MAP.meta.date) || '')} · about ${MB((MAP.meta && MAP.meta.total) || 0)} MB · <button class="link" data-act="mapUpdate">Check for map update</button></small>${MAP.note ? `<small>${esc(MAP.note)}</small>` : ''}</div>${tip}`;
+  const here = S.screen === 'settings';
+  if (MAP.state === 'ready') return here && MAP.ask ? askPanel() : '';
   if (MAP.state === 'checking') return '<div class="mapbox"><b>Checking the map on this phone…</b></div>';
   if (MAP.state === 'iosgate') return `<div class="mapbox"><b>Download the map in the Misty app</b><small>On iPhone and iPad the home-screen app keeps its own data, so a map downloaded here in the browser isn't available there. Add Misty to your home screen, open it from there, sign in and the map downloads.</small><button class="btn small go" data-act="instOpen">Show me how</button><button class="btn small" data-act="iosBrowser">Continue in the browser</button></div>`;
-  if (MAP.state === 'failed') {
-    const why = MAP.err === 'quota' ? `The map couldn't download: this phone needs about ${MAP.needMB} MB free.` : MAP.err === 'offline' ? "The map couldn't download: no signal." : MAP.err === 'unsupported' ? "This browser can't save the map. Use Chrome or Safari." : "The map couldn't download. Try again on Wi-Fi.";
-    return `<div class="mapbox warn" role="alert"><b>${esc(why)}</b>${MAP.prog && MAP.prog.bytes ? `<small>${MB(MAP.prog.bytes)} of ${MB(MAP.prog.total)} MB saved so far; Try again carries on from there.</small>` : ''}
-      <button class="btn small go" data-act="mapDl">Try again</button>${MAP.skip ? '<p class="note">Continuing without the map: pick zones; pins and the uphill view are off.</p>' : '<button class="btn small" data-act="mapSkip">Continue without the map (zones only)</button>'}</div>${tip}`;
+  if (MAP.state === 'failed') return `<div class="mapbox warn" role="alert"><b>This browser can't save the map. Use Chrome or Safari.</b>${skipLink()}</div>`;
+  if (MAP.state === 'ask' || MAP.state === 'waitwifi') { if (MAP.state === 'waitwifi' && MAP.ask) MAP.ask.waiting = true; return MAP.ask ? askPanel() : ''; }
+  const P = MAP.prog || {bytes: 0, total: 0, items: []}, pct = P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0;
+  if (MAP.state === 'paused') {
+    const why = {quota: `this phone needs about ${MAP.needMB} MB free`, wifi: 'Wi-Fi lost', user: 'paused by you', error: 'something went wrong'}[MAP.pause] || 'no signal';
+    return `<div class="mapbox warn" role="alert"><b>Download paused: ${esc(why)}</b>${P.items.length ? `<div class="mpct">${pct}%</div>${bar9(P)}<div class="mline">${MB(P.bytes)} of ${MB(P.total)} MB saved on this phone</div>` : ''}
+      <button class="btn small go" data-act="mapDl">${MAP.pause === 'user' ? 'Resume' : 'Try again'}</button>${skipLink()}</div>`;
   }
-  const pr = MAP.prog || {i: 0, n: 0, bytes: 0, total: 0}, pct = pr.total ? Math.min(100, pr.bytes / pr.total * 100) : 0;
-  return `<div class="mapbox" role="status"><b>Getting the map ready</b><span class="mbar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>
-    <small>${pr.total ? `${MB(pr.bytes)} of ${MB(pr.total)} MB` : 'Starting…'}${pr.n ? ` · part ${pr.i} of ${pr.n}` : ''}</small><small>Download on Wi-Fi if you can. You can start logging when it's done.</small></div>${tip}`;
+  if (!MAP.prog || !MAP.prog.items) return '<div class="mapbox" role="status"><b>Getting the map ready</b></div>';
+  return `<div class="mapbox dl" id="mapdl" role="status"><span class="vh" id="mapSr" aria-live="polite">Getting the map ready</span><div id="mapvis" aria-hidden="true">${dlVis()}</div>
+    <button class="btn small" data-act="mapPause">Pause</button></div>`;
 }
 
 // Every screen in an event has a Back button: S.nav remembers where the user came from.
@@ -1381,7 +1573,7 @@ function where(o) { return !o ? '—' : o.zone ? o.zone : `Map pin ${o.lat.toFix
 function when(d) { const p = tparts(new Date(d)); return `${p.weekday} ${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}:${p.second}`; }
 
 const V = {
-login: () => `<section class="pad"><h1>Misty Mountain Safety Log</h1><p class="note">Sign in with your staff code and PIN.</p>
+login: () => `<section class="pad"><h1>Misty Mountain Safety Log</h1>
   <label>Staff code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" value="${HOSTED ? esc((S.staff && S.staff.code) || '') : 'JADO'}"></label>
   <label>PIN<input id="pin" type="password" inputmode="numeric" value="${HOSTED ? '' : '1234'}"></label>
   <span class="step">Mountain</span>
@@ -1407,7 +1599,7 @@ install: () => {
 home: () => {
   const mine = S.events.slice().reverse().slice(0, 8);
   const st = e => e.sample ? ' · sample record' : !HOSTED ? ' · queued to sync' : e.synced ? ' · synced' : e.syncError ? ' · not accepted: ' + esc(e.syncError) : ' · queued to sync';
-  const lock = workLocked(), dis = lock ? ' disabled aria-describedby="lockWhy"' : '', cards = watchCards();
+  const lock = workLocked(), dis = lock ? ' disabled' : '', cards = watchCards();
   return `<section class="pad">${S.syncMsg ? `<div class="alert">${esc(S.syncMsg)}${S.staff && S.staff.expired ? '<button class="btn small" data-act="relogin" style="margin-top:8px">Sign in again</button>' : ''}</div>` : ''}${S.homeNote ? `<div class="alert" role="status">${esc(S.homeNote)}</div>` : ''}
   ${TEST() ? '<p class="note" id="testNote">Test mode: everyone described has agreed to take part.</p>' : ''}
   ${mapPanel()}
@@ -1415,14 +1607,34 @@ home: () => {
   <button class="btn obsb${lock ? ' locked' : ''}" data-act="newObs"${dis}><span class="bt">New observation<small>Guest seen, not spoken to yet</small></span></button>
   <button class="btn skib${lock ? ' locked' : ''}" data-act="skiStart"${dis}><span class="bt">Ski out<small>Same place and category for every guest</small></span></button>
   <button class="btn small${lock ? ' locked' : ''}" data-act="newLater"${dis}>Log an event from notes</button>
-  ${lock ? '<p class="note" id="lockWhy">Available when the map is on this phone.</p>' : ''}
   <h2 style="margin-top:8px">Watch for</h2><p class="note" style="margin-top:-8px">Today · all staff, ${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}</p>
   ${HOSTED && S.watch.offline ? '<p class="note">No connection: showing only observations saved on this phone.</p>' : ''}
   <div class="list" id="watch">${cards.map(watchCard).join('') || '<p class="note">Nothing to watch for.</p>'}</div>
-  <p class="note">Tap a guest when you stop them to start an event with these details.</p>
   <h2 style="margin-top:8px">Recent events</h2>
   <div class="list">${mine.map(e => `<button class="ev evbtn${e.guest && e.guest.desc ? ' hasthumb' : ''}" data-act="openEv" data-ref="${esc(e.ref)}" aria-label="Open event ${e.short ? group(e.short) : 'sample'}">${e.guest && e.guest.desc ? `<span class="gt">${guestThumb(e.guest.desc, 64, 128)}</span>` : ''}<span class="c">${e.short ? group(e.short) : 'Sample'}</span><span>${esc((e.obs || []).join(' + '))}</span>
     <small>${when(e.start)} · ${esc(outLabel(e))}${st(e)}</small><span class="chev" aria-hidden="true">›</span></button>`).join('') || '<p class="note">No events yet.</p>'}</div>${HOSTED && !INSTALLED() ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}<button class="link" data-act="wetTips">Wet mode tips</button>${TEST() ? '<button class="link" data-act="goto" data-v="testlog">Test log</button>' : ''}</section>`;
+},
+
+settings: () => {
+  const m = MAP.meta, n = HOSTED ? queuedN() : S.events.filter(e => !e.sample).length, P = MAP.prog, row = (k, v) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`;
+  const pct = P && P.total ? Math.min(100, Math.floor(P.bytes / P.total * 100)) : 0;
+  const status = MAP.state === 'downloading' ? `Downloading ${pct}%` : MAP.busy ? `Updating ${pct}%` : m && MAP.state === 'ready' ? 'Saved on this phone' : 'Not saved';
+  const chk = MAP.checked ? (p => `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`)(tparts(new Date(MAP.checked))) : 'Never';
+  const tip = (MAP.persisted === false || (IOS && !STANDALONE)) ? '<p class="note">To keep the map on this phone, add Misty to your home screen.</p>' : '';
+  const mapSec = HOSTED ? `<section class="sset"><h3>Offline map</h3>${row('Status', `<span id="mapStat">${status}</span>`)}${row('Version', m ? esc(m.date) : '–')}${row('Size', m ? `about ${MB(m.total)} MB · ${m.items.length} parts` : '–')}${row('Last checked', chk)}
+    ${MAP.state === 'ready' && !MAP.ask && !MAP.busy ? '<button class="btn small" data-act="mapUpdate">Check for map update</button>' : ''}${MAP.note ? `<p class="note" role="status">${esc(MAP.note)}</p>` : ''}${mapPanel()}${tip}
+    ${S.rmArmed ? `<div class="mapbox warn" role="alertdialog" aria-label="Remove the map"><b>Remove the map from this phone?</b><button class="btn small red" data-act="mapRmGo">Remove the map</button><button class="btn small" data-act="mapRmNo">Keep it</button></div>`
+      : (m || MAP.state === 'ready') && !MAP.busy && MAP.state !== 'downloading' ? '<button class="link" data-act="mapRmAsk">Remove the map from this phone</button>' : ''}</section>` : '';
+  const armed = S.logoutArmed && n;
+  return `<section class="pad sets"><h2>Settings</h2>${mapSec}
+  <section class="sset"><h3>Wet mode</h3><div class="srow"><span id="wetSwL">Wet mode</span><button class="swt${wet() ? ' on' : ''}" role="switch" aria-checked="${wet()}" aria-labelledby="wetSwL" data-act="wetToggle"><i></i></button></div>
+    <button class="link" data-act="wetTips">Show wet mode tips</button></section>
+  <section class="sset"><h3>Install as an app</h3>${row('Status', HOSTED && INSTALLED() ? 'Installed' : 'Not installed')}${HOSTED ? '<button class="link" data-act="instOpen">Install help: add Misty to your home screen</button>' : ''}</section>
+  ${TEST() ? '<section class="sset"><h3>Test mode</h3><button class="link" data-act="goto" data-v="testlog">View test log</button></section>' : ''}
+  <section class="sset"><h3>About</h3>${row('App version', APP_VER)}${row('Staff code', esc(S.staff.code) + ' · ' + (S.mountain === 'B' ? 'Blackcomb' : 'Whistler'))}${row('Records waiting to sync', n)}
+    <button class="link" data-act="replayHelp">Replay screen helpers</button></section>
+  ${armed ? `<div class="alert" role="alert">${n} ${n > 1 ? 'records are' : 'record is'} waiting to sync. ${n > 1 ? 'They stay' : 'It stays'} on this phone and ${n > 1 ? 'are' : 'is'} sent when ${esc(S.staff.code)} signs in again.</div>
+    <button class="btn red" data-act="logout">Sign out anyway</button><button class="btn back" data-act="logoutCancel">Stay signed in</button>` : '<button class="btn" data-act="logout">Sign out</button>'}</section>`;
 },
 
 taps: () => `<section class="pad"><h2>Tapping through a weatherproof case</h2>
@@ -1437,15 +1649,14 @@ obs: () => `<section class="pad">${stepHead(1, 'Category')}<h2>Tap the category<
   <button class="tile ${S.otherOpen ? 'zon' : ''}" data-act="obsOther" aria-expanded="${!!S.otherOpen}">Other (type it in)</button></div>
   ${S.otherOpen ? `<div class="otherbox"><label for="otherIn">Type the category</label><textarea id="otherIn" rows="3" maxlength="180" placeholder="For example: skiing inside a closed run"></textarea>
     <p class="note" id="otherMsg" role="alert"></p><button class="btn go" data-act="obsOtherAdd">Add this category</button></div>` : ''}
-  ${S.ev.obs.length ? `<button class="btn go" data-act="obsDone">Continue with ${S.ev.obs.length} ${S.ev.obs.length > 1 ? 'categories' : 'category'}</button><p class="note">Tap a ticked category to remove it.</p>` : ''}</section>`,
+  ${S.ev.obs.length ? `<button class="btn go" data-act="obsDone">Continue with ${S.ev.obs.length} ${S.ev.obs.length > 1 ? 'categories' : 'category'}</button>` : ''}</section>`,
 
 loc: () => {
   if (S.ev.zsel === undefined) S.ev.zsel = (S.ev.observed && S.ev.observed.zone) || null;
   return `<section class="pad">${stepHead(2, 'Where was it observed?')}<h2>Observed at</h2>
   <div class="tiles two" id="zoneBtns">${ZONES.map((z, i) => { const on = S.ev.zsel === z.name; return `<button class="tile ${on ? 'zon' : ''}" data-act="zone" data-i="${i}" aria-pressed="${on}">${esc(z.name)}${on ? '<span class="tick">✓</span>' : ''}</button>`; }).join('')}</div>
   <button type="button" class="ztile" data-act="toPin" aria-label="Map of the zone. Tap to drop a pin on the map instead."><div id="mmap" aria-hidden="true"></div><span class="zcopy">© ULLR</span><span id="zlbl"></span><span class="zstrips"><span class="zstrip warn" id="znopic" hidden>No picture for this zone yet. An admin can set its area in Settings.</span>${mapReady() ? '' : '<span class="zstrip warn">Map not on this phone</span>'}<span class="zstrip">Tap the map to drop a pin instead</span></span></button>
-  <div id="zgo">${zoneGoBtn()}</div>
-  <p class="note">The guest is often stopped somewhere else; the logged location comes from GPS at the end.</p></section>`;
+  <div id="zgo">${zoneGoBtn()}</div></section>`;
 },
 
 pin: () => { const P = pinTarget(), ob = !!S.pinObs;
@@ -1497,7 +1708,7 @@ desc: () => {
   <div class="seg ages">${AGES.map(([n, r]) => `<button class="tile ${d.age === n ? 'on' : ''}" data-act="dset" data-f="age" data-v="${n}">${n}<small>${r}</small></button>`).join('')}</div>
   <div class="descgrid"><div class="parts">${partsFor(d).map(p => { const nm = partName(p, d.type); const lab = nm[0].toUpperCase() + nm.slice(1);
     return `<div class="part">${partIconFor(p, d)}<div class="pbody"><span>${lab}${d[p] ? ': ' + d[p] : ''}</span><div class="sw">${COLS.map(([n, h]) => `<button aria-label="${lab} ${n}" title="${n}" class="${d[p] === n ? 'on' : ''}" style="background:${h}" data-act="dset" data-f="${p}" data-v="${n}"></button>`).join('')}</div></div></div>`; }).join('')}</div>
-  <div class="figure" aria-live="polite">${sketch(d)}<small>Dots = not chosen yet. Tap again to clear.</small></div></div>
+  <div class="figure" aria-live="polite">${sketch(d)}</div></div>
   <button class="btn go" data-act="descDone">Use this description</button></section>`;
 },
 
@@ -1509,7 +1720,6 @@ obsview: () => {
   const ob = o.observed || {}, where = ob.zone ? esc(ob.zone) : ob.lat != null ? `Pin ${(+ob.lat).toFixed(5)}, ${(+ob.lng).toFixed(5)}` : '—';
   const acts = o.eventRef ? `<div class="infobox" role="status">Event started by ${esc(o.eventBy || 'another staff member')}</div>` : v.gone ? '' :
     `<button class="btn go xl" data-act="obsStart"${lock ? ' disabled' : ''}>Stopped · start event</button>
-    ${lock ? '<p class="note">Available when the map is on this phone.</p>' : ''}
     <div class="row"><button class="btn" data-act="obsFts"${local ? ' disabled' : ''}>Failure to stop</button><button class="btn" data-act="obsHide"${local ? ' disabled' : ''}>Not this run</button></div>
     ${local ? '<p class="note">Saved on this phone. It can be tagged or hidden once it has synced.</p>' : ''}`;
   const cancel = mine && !fts.length && !o.eventRef && !v.gone ? (v.confirm
@@ -1529,7 +1739,7 @@ obsview: () => {
 newobs: () => {
   const n = S.no, lock = workLocked();
   return `<section class="pad nsc"><button class="btn backbtn" data-act="noBack">↑ Back</button>
-  <h2>New observation</h2><p class="note">For a guest you have seen but not spoken to. Saved straight away and shown to other staff under Watch for.</p>
+  <h2>New observation</h2>
   <span class="step">Category</span>
   <div class="tiles">${catTiles(n.cats, 'noCat', 'noCatRm')}<button class="tile c${n.otherOpen ? ' zon' : ''}" data-act="noOther" aria-expanded="${!!n.otherOpen}">Other (type it in)</button></div>
   ${n.otherOpen ? `<div class="otherbox"><label for="otherIn">Type the category</label><textarea id="otherIn" rows="3" maxlength="180" placeholder="For example: skiing inside a closed run"></textarea>
@@ -1543,8 +1753,7 @@ newobs: () => {
   <div class="qd" id="qd">${qdInner()}</div>
   ${n.err ? `<p class="alert" role="alert" id="noErr">${esc(n.err)}</p>` : ''}
   <button class="btn go xl" data-act="noSave"${lock ? ' disabled' : ''} style="${wet() ? 'min-height:120px' : ''}">Save observation</button>
-  <div id="seentoast" style="position:sticky;bottom:8px;z-index:5">${n.seen ? seenHtml(n.seen) : ''}</div>
-  <p class="note">Time and GPS are added for you. No pass, severity or outcome: nobody has spoken to the guest yet.</p></section>`;
+  <div id="seentoast" style="position:sticky;bottom:8px;z-index:5">${n.seen ? seenHtml(n.seen) : ''}</div></section>`;
 },
 
 testlog: () => {
@@ -1558,7 +1767,7 @@ testlog: () => {
 skiout: () => {
   const k = S.ski, cat = k.cat;
   const head = `<div class="skihead"><div><b>SKI OUT · ${esc(k.zone || 'choose a zone')}</b><span>${esc(cat)} · seen by me · <button class="link" data-act="skiChange">change</button></span></div><button class="btn" data-act="skiEnd">End</button></div>`;
-  if (k.pick) return `<section class="pad nsc">${head}<h2>Place and category</h2><p class="note">Every guest you save in this ski-out gets this place and category.</p>
+  if (k.pick) return `<section class="pad nsc">${head}<h2>Place and category</h2>
     <span class="step">Where</span><div class="tiles two">${zoneTiles(k.zone, 'skiZone')}</div>
     <span class="step">Category</span><div class="tiles">${OBS.map((o, i) => `<button class="tile c${cat === o ? ' on' : ''}" data-act="skiCat" data-i="${i}" aria-pressed="${cat === o}">${esc(o)}${cat === o ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
     <button class="btn go xl" data-act="skiPicked"${k.zone ? '' : ' disabled'}>${k.zone ? 'Start with ' + esc(k.zone) : 'Choose a zone first'}</button></section>`;
@@ -1566,7 +1775,7 @@ skiout: () => {
   return `<section class="pad nsc">${head}
   <div class="qd" id="qd">${qdInner()}</div>
   <div class="skiact${wet() ? ' wet' : ''}"><button class="btn" data-act="skiSame"${hasLast ? '' : ' disabled'}>Same as last</button><button class="btn" data-act="skiPlus"${hasLast ? '' : ' disabled'}>+1 with last</button><button class="btn go" data-act="skiSave">Save</button></div>
-  <p class="note" id="skiNote"><span id="skiGrp">${S.qd.group ? 'This guest will be grouped with the last one. ' : ''}</span><span id="skiCount">${k.count} saved this ski-out</span>. Save clears the screen for the next guest; place and category stay until you tap End.</p>
+  <p class="note" id="skiNote"><span id="skiGrp">${S.qd.group ? 'This guest will be grouped with the last one. ' : ''}</span><span id="skiCount">${k.count} saved this ski-out</span></p>
   <div id="skitoast" style="position:sticky;bottom:8px;z-index:5">${skiToastHtml()}</div></section>`;
 },
 
@@ -1583,15 +1792,14 @@ sev: () => {
   const v = S.ev.sev, b = v == null ? null : bandOf(v), w = wet();
   return `<section class="pad">${stepHead(4, 'Severity and outcome')}<h2>How severe was it?</h2>
   <label class="toggle"><input type="checkbox" id="cal" ${S.showCal ? 'checked' : ''}> Show calibration examples (sample wording, not policy)</label>
-  <div class="sevread"><span class="n" id="sevN" aria-hidden="true">${v ?? '–'}</span><span><b id="sevB">${b ? esc(b.name) + ' range' : 'Set the severity'}</b><small id="sevR">${b ? b.lo + '–' + b.hi + ' · ' : ''}drag the bar, or use − / +</small></span><span class="vh" role="status" aria-live="polite" id="sevLive"></span></div>
+  <div class="sevread"><span class="n" id="sevN" aria-hidden="true">${v ?? '–'}</span><span><b id="sevB">${b ? esc(b.name) + ' range' : 'Set the severity'}</b><small id="sevR">${b ? b.lo + '–' + b.hi : ''}</small></span><span class="vh" role="status" aria-live="polite" id="sevLive"></span></div>
   <div class="sev${w ? ' wet' : ''}"><div class="track" id="track" role="slider" aria-label="Severity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v ?? ''}" aria-valuetext="${v == null ? 'Not set' : v + ', ' + esc(b.name) + ' range'}" tabindex="0">
     <i class="tk" style="top:50%"><span>50</span></i><i class="tk" style="top:75%"><span>75</span></i>
     <div class="thumb${v == null ? ' off' : ''}" style="top:${v ?? 50}%"><i></i><i></i><i></i></div></div>
   <div class="outs" id="outs">${outTiles()}</div></div>
   <div class="sevpm${w ? ' wet' : ''}"><button class="btn back" data-act="sevStep" data-v="-1" aria-label="Severity minus 1">− 1</button><button class="btn back" data-act="sevStep" data-v="1" aria-label="Severity plus 1">+ 1</button></div>
   <p class="note" id="sevDiff" role="status"${sevDiffers() ? '' : ' hidden'}>Outcome differs from the severity band</p>
-  <button class="btn go" data-act="sevDone" ${sevReady() ? '' : 'disabled'}>Continue</button>
-  <p class="note" id="sevNeed"${sevReady() ? ' hidden' : ''}>Set the severity and tap an outcome.</p></section>`;
+  <button class="btn go" data-act="sevDone" ${sevReady() ? '' : 'disabled'}>Continue</button></section>`;
 },
 
 inc: () => `<section class="pad">${stepHead(5, 'Feedback with quiz')}<h2>Offer the quiz and the incentive</h2>
@@ -1660,11 +1868,14 @@ confirm: () => `<section class="confirm"><button class="btn back" data-act="cbac
 // 1.13 top bar: no app name; staff code (+ 'N to sync') over the full mountain name; Wet mode, GPS on flows, Cancel or Sign out.
 const syncTxt = n => n ? ` · <span class="q" id="syncN" data-n="${n}">${n} to sync</span>` : '';
 const wetBtn = () => `<button class="wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet mode: ${wet() ? 'on' : 'off'} on this phone"><span class="tg" aria-hidden="true"><i></i></span>Wet mode</button>`;
+const APP_VER = '1.17';
+const GEAR = '<button class="gear" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>';
 function renderBar() {
   const signed = S.staff && S.screen !== 'login', flow = S.ev && S.screen !== 'saved';
   if (S.screen === 'install') { bar.innerHTML = '<span class="sp"></span>' + (HOSTED && !INSTALLED() ? '<button class="chip instchip" data-act="instOpen">Install</button>' : ''); return; }
   const n = HOSTED ? queuedN() : S.events.filter(e => !e.sample).length;
-  bar.innerHTML = `${signed ? `<span class="who2"><small>${esc(S.staff.code)}<span id="syncSpan">${syncTxt(n)}</span></small><b>${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}</b></span>` : ''}<span class="sp"></span>${wetBtn()}${gpsOn() ? gpsChip() : ''}${flow ? '<button class="link" data-act="cancel">Cancel</button>' : signed ? '<button class="link" data-act="logout">Sign out</button>' : ''}`;
+  if (S.screen === 'settings') { bar.innerHTML = `<span class="who2"><small>${esc(S.staff.code)}<span id="syncSpan">${syncTxt(n)}</span></small><b>${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}</b></span><span class="sp"></span><button class="link doneb" data-act="settingsDone">Done</button>`; fitBar(); return; }
+  bar.innerHTML = `${signed ? `<span class="who2"><small>${esc(S.staff.code)}<span id="syncSpan">${syncTxt(n)}</span></small><b>${S.mountain === 'B' ? 'Blackcomb' : 'Whistler'}</b></span>` : ''}<span class="sp"></span>${wetBtn()}${gpsOn() ? gpsChip() : ''}${flow ? '<button class="link" data-act="cancel">Cancel</button>' : signed ? GEAR : ''}`;
   fitBar();
 }
 // If the bar would overflow (narrow phone, fallback font), shorten '2 to sync' to '2 ↑' first.
@@ -1691,6 +1902,7 @@ function render() {
   if (S.screen === 'pin') initMap();
   if (S.screen === 'home') { S.watch.min = Math.floor(Date.now() / 60000); fetchWatch(); }
   if (S.screen === 'loc') initMini();
+  helperCheck();
   if (S.screen === 'confirm' && S.conf && S.conf.map) initCmap(S.conf.map);
   const cal = document.getElementById('cal'); if (cal) cal.onchange = () => { S.showCal = cal.checked; render(); };
   const later = document.getElementById('later'); if (later) later.onchange = () => { S.ev.later = later.checked; render(); };
@@ -1943,11 +2155,11 @@ function sevPaint() {
   th.classList.toggle('off', v == null); if (v != null) th.style.top = v + '%';
   document.getElementById('sevN').textContent = v ?? '–';
   document.getElementById('sevB').textContent = b ? b.name + ' range' : 'Set the severity';
-  document.getElementById('sevR').textContent = (b ? b.lo + '–' + b.hi + ' · ' : '') + 'drag the bar, or use − / +';
+  document.getElementById('sevR').textContent = (b ? b.lo + '–' + b.hi : '');
   tr.setAttribute('aria-valuenow', v ?? ''); tr.setAttribute('aria-valuetext', b ? v + ', ' + b.name + ' range' : 'Not set');
   const outs = document.getElementById('outs'), html = outTiles(); if (outs.dataset.h !== html) { outs.innerHTML = html; outs.dataset.h = html; }
   document.getElementById('sevDiff').hidden = !sevDiffers();
-  document.querySelector('[data-act=sevDone]').disabled = !sevReady(); document.getElementById('sevNeed').hidden = sevReady();
+  document.querySelector('[data-act=sevDone]').disabled = !sevReady();
   sevAnnounce();
 }
 function setSev(v) { S.ev.sev = Math.max(0, Math.min(100, Math.round(v))); sevPaint(); }
@@ -2115,7 +2327,7 @@ function qdNext() {
   const d = S.qd.d, all = qdParts(d), i = all.indexOf(S.qd.sel), n = all.slice(i + 1).find(p => wearOf(d, p) !== 'None');
   if (n) S.qd.sel = n;
 }
-function qdPaint() { qdFix(); const el = document.getElementById('qd'); if (el) el.innerHTML = qdInner(); }
+function qdPaint() { qdFix(); const el = document.getElementById('qd'); if (el) el.innerHTML = qdInner(); helperCheck(); }
 const setPat = (part, o) => { const d = S.qd.d; d.pat = Object.assign({}, d.pat); if (o) d.pat[part] = o; else delete d.pat[part]; if (!Object.keys(d.pat).length) delete d.pat; };
 const rememberPat = (part, fam) => { const o = S.qd.d.pat && S.qd.d.pat[part]; if (o) SESS.pat[fam] = JSON.parse(JSON.stringify(o)); };
 function qdInner() {
@@ -2133,14 +2345,13 @@ function qdInner() {
       ${PAT_STYLES[fam].length ? `<div class="sty">${PAT_STYLES[fam].map(s => `<button class="${ro.style === s ? 'on' : ''}" data-act="qdStyle" data-v="${esc(s)}" aria-pressed="${ro.style === s}">${swatch(fam, 28, Object.assign({}, c, {style: s}))}${esc(s)}</button>`).join('')}</div>` : ''}
       ${fam === 'Stripes' ? `<div class="seg">${['Horizontal', 'Vertical', 'Diagonal'].map(v => `<button class="tile${ro.dir === v ? ' on' : ''}" data-act="qdDir" data-v="${v}" aria-pressed="${ro.dir === v}">${v}</button>`).join('')}</div>
         <div class="seg">${['Thin', 'Wide'].map(v => `<button class="tile${ro.width === v ? ' on' : ''}" data-act="qdWidth" data-v="${v}" aria-pressed="${ro.width === v}">${v}</button>`).join('')}</div>` : ''}
-      <div class="slots">${PAT_SLOTS[fam].map((s, i) => `<button class="${rf.slot === i ? 'on' : ''}" data-act="qdSlot" data-i="${i}" aria-pressed="${rf.slot === i}"><i style="background:${ro.hex[i]}"></i>${esc(s)}</button>`).join('')}</div>
-      <p class="note">Tap a colour in the grid above to set the selected colour. Tap it again to reset it.</p></div>`;
+      <div class="slots">${PAT_SLOTS[fam].map((s, i) => `<button class="${rf.slot === i ? 'on' : ''}" data-act="qdSlot" data-i="${i}" aria-pressed="${rf.slot === i}"><i style="background:${ro.hex[i]}"></i>${esc(s)}</button>`).join('')}</div></div>`;
   }
   const exits = exitsFor(qdZone()), age = ageOf(d).split('–').filter(Boolean);
   const more = q.more ? `<div class="qd">
     ${exits.length >= 2 ? `<span class="step">Exit</span><div class="seg s">${exits.concat(['Not seen']).map(x => `<button class="tile${q.exit === x ? ' on' : ''}" data-act="qdExit" data-v="${esc(x)}" aria-pressed="${q.exit === x}">${esc(x)}</button>`).join('')}</div>` : ''}
     <span class="step">Sex</span><div class="seg s">${SEXES.map(x => `<button class="tile${d.sex === x ? ' on' : ''}" data-act="qdSex" data-v="${esc(x)}" aria-pressed="${d.sex === x}">${esc(x)}</button>`).join('')}</div>
-    <span class="step">Age · tap one band, or two next to each other for a range</span><div class="qage">${AGE_BANDS.map(([n, r]) => `<button class="tile${age.includes(n) ? ' on' : ''}" data-act="qdAge" data-v="${n}" aria-pressed="${age.includes(n)}">${n}<small>${r}</small></button>`).join('')}</div>
+    <span class="step">Age</span><div class="qage">${AGE_BANDS.map(([n, r]) => `<button class="tile${age.includes(n) ? ' on' : ''}" data-act="qdAge" data-v="${n}" aria-pressed="${age.includes(n)}">${n}<small>${r}</small></button>`).join('')}</div>
     <label>Notes<input id="qdNotes" maxlength="200" autocomplete="off" placeholder="Optional, one line" value="${esc(q.notes)}"></label></div>` : '';
   return `<div class="qdrow"><button class="tile${d.type === 'Skier' ? ' on' : ''}" data-act="qdType" data-v="Skier" aria-pressed="${d.type === 'Skier'}">Skier</button>
     <button class="tile${d.type === 'Snowboarder' ? ' on' : ''}" data-act="qdType" data-v="Snowboarder" aria-pressed="${d.type === 'Snowboarder'}">Snowboarder</button>
@@ -2374,11 +2585,26 @@ const ACT = {
   tapTry: () => { S.tries = (S.tries || 0) + 1; tlog('wet_practise', null, S.tries); const ov = document.querySelector('#wetov .tryit'); if (ov) ov.textContent = tryTxt(); else render(); },
   tapsDone: () => { save('misty.tapsSeen', true); S.tries = 0; go('home'); },
   logout: () => { const n = HOSTED ? queuedN() : 0;
-    if (n && !S.logoutArmed) { S.logoutArmed = true; S.syncMsg = n + ' event(s) or observation(s) have not synced yet. They stay on this phone and are sent when ' + S.staff.code + ' signs in again. Tap Sign out again to continue.'; render(); setTimeout(() => S.logoutArmed = false, 8000); return; }
-    S.logoutArmed = false; S.syncMsg = ''; skiEnd(); S.ski = null; S.pinObs = false; S.no = null; S.qd = null; S.vobs = null; S.homeNote = ''; S.watch.list = null; S.watch.json = ''; stopGps(); save('misty.wetMine', null); wetHelp(false); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
-  mapDl: () => mapDownload(),
-  mapSkip: () => { MAP.skip = true; render(); },
-  iosBrowser: () => { save('misty.iosBrowserOk', true); mapDownload(); },
+    if (n && !S.logoutArmed) { S.logoutArmed = true; tlog('signout_confirm', null, n); render(); return; }
+    S.logoutArmed = false; S.rmArmed = false; S.syncMsg = ''; skiEnd(); S.ski = null; S.pinObs = false; S.no = null; S.qd = null; S.vobs = null; S.homeNote = ''; S.watch.list = null; S.watch.json = ''; stopGps(); save('misty.wetMine', null); wetHelp(false); S.staff = HOSTED && n ? {code: S.staff.code, expired: true} : null; save('misty.staff', S.staff); go('login'); },
+  settings: () => { S.setFrom = S.screen; S.logoutArmed = false; S.rmArmed = false; go('settings'); },
+  settingsDone: () => { S.logoutArmed = false; S.rmArmed = false; go(S.setFrom && S.setFrom !== 'settings' ? S.setFrom : 'home', true); },
+  logoutCancel: () => { S.logoutArmed = false; render(); },
+  mapPause: () => { if (MAP.busy && MAP.ac) { MAP.stop = 'user'; MAP.ac.abort(); } },
+  mapMobile: () => { MAP.okMobile = true; tlog('map_choice', null, 'mobile'); mapGate(MAP.ask && MAP.ask.man); },
+  mapWait: () => { tlog('map_choice', null, 'wifi'); if (MAP.ask) MAP.ask.waiting = true; if (MAP.state === 'ask') MAP.state = 'waitwifi'; render(); },
+  mapAskNo: () => { MAP.ask = null; render(); },
+  mapRmAsk: () => { S.rmArmed = true; render(); },
+  mapRmNo: () => { S.rmArmed = false; render(); },
+  mapRmGo: async () => { S.rmArmed = false; if (MAP.busy) { render(); return; } // never remove under a running download or update
+    try { for (const k of await caches.keys()) if (k.startsWith('misty-map')) await caches.delete(k); } catch (e) {}
+    MAP.meta = null; save('misty.mapMeta', null); MAP.state = 'missing'; MAP.skip = false; MAP.okMobile = false; MAP.ask = null; MAP.prog = null; MAP.note = ''; for (const k in packCache) delete packCache[k];
+    tlog('map_removed'); toast('Map removed'); S.setFrom = 'home'; go('home'); if (S.staff && S.staff.token) mapGate(); },
+  replayHelp: () => { try { for (const k of Object.keys(localStorage)) if (/^misty\.helper\..+\.v\d+$/.test(k)) localStorage.removeItem(k); } catch (e) {} toast('Screen helpers will show again'); },
+  helperGot: () => helperClose(),
+  mapDl: () => mapGate(),
+  mapSkip: () => { MAP.skip = true; MAP.okMobile = false; render(); },
+  iosBrowser: () => { save('misty.iosBrowserOk', true); mapGate(); },
   instOpen: () => { S.instHelp = true; S.instFrom = S.screen; S.instOther = false; S.instTab = null; go('install'); },
   instBack: () => { S.instHelp = false; go(S.instFrom || (S.staff && S.staff.token ? 'home' : 'login')); },
   instOther: () => { S.instOther = true; S.instTab = 'This device'; render(); },

@@ -42,6 +42,7 @@ docker run -d --name misty-app --network misty --restart unless-stopped -p "127.
   -e DATABASE_URL="postgres://misty:$DB_PASSWORD@misty-db:5432/misty" -e SECRET="$SECRET" \
   -e ADMIN_CODE="$ADMIN_CODE" -e ADMIN_PIN="$ADMIN_PIN" -e ADMIN_NAME="$ADMIN_NAME" \
   -e LIFT_USER="$LIFT_USER" -e LIFT_PASSWORD="$LIFT_PASSWORD" \
+  -e MISTY_NAMES="${MISTY_NAMES:-preuat}" \
   -v misty-audio:/data/audio misty-app >/dev/null
 
 echo "== Waiting for the API on 127.0.0.1:$MISTY_PORT"
