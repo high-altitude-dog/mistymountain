@@ -1,8 +1,8 @@
 // Misty staff app service worker: the app shell works offline; map data is kept once downloaded.
 // 1.11: map data (packs, tile index, elevation grid) lives in versioned 'misty-map-*' caches written and verified by the
 // page. This worker never deletes them, so app and worker updates keep the map. Map files are served cache-first.
-const SHELL = 'misty-shell-v13';
-const CORE = ['./', 'index.html', 'leaflet.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'misty-uphill.js', '../shared/guest-sketch.js', '../shared/install-help.js', '../shared/obs-match.js'];
+const SHELL = 'misty-shell-v14';
+const CORE = ['./', 'index.html', 'leaflet.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'misty-uphill.js', '../shared/guest-sketch.js', '../shared/install-help.js', '../shared/map-loading.js', '../shared/obs-match.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('misty-shell') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -16,6 +16,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   if (u.origin === location.origin && u.pathname.startsWith('/api/')) return;                 // API: network only
+  if (u.origin === location.origin && u.pathname.startsWith('/tiles/')) return;                  // 1.21 single tiles: straight to the network (the HTTP cache keeps them)
   if (u.origin === location.origin && /\/staff\/(tiles|dem)\//.test(u.pathname)) {               // map data: cache first
     if (u.searchParams.has('dl')) return;                                                         // the page's own verified download
     e.respondWith(fromMap(u.origin + u.pathname).then(hit => hit || fetch(e.request)));

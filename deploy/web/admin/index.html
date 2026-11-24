@@ -15,6 +15,7 @@
 <script src="leaflet.js"></script>
 <script src="../shared/guest-sketch.js"></script>
 <script src="../shared/install-help.js"></script>
+<script src="../shared/map-loading.js"></script>
 <style>
 :root{--ink:#0d0f12;--mute:#5b6068;--line:#dcddd9;--soft:#e6e6e3;--bg:#f4f4f2;--go:#ff5f00;--ok:#2e7d4f;--okl:#9fd3b2;--red:#c62828;--amber:#b26a00}
 *{box-sizing:border-box}
@@ -523,17 +524,15 @@ function zonesCard() {
   </section>`;
 }
 // The editor's Leaflet map survives page re-renders: render() moves the same element into the new slot.
-let zmap = null, zmapEl = null, zshape = null, zmarks = [], tileIx = null; const zpacks = {};
-function zPackLayer() {
-  const ix = () => tileIx || (tileIx = fetch('/staff/tiles/index.json').then(r => { if (!r.ok) throw new Error('tiles ' + r.status); return r.json(); }));
-  const pack = n => zpacks[n] || (zpacks[n] = fetch('/staff/tiles/' + n + '.jpg').then(r => { if (!r.ok) throw new Error('pack ' + r.status); return r.arrayBuffer(); }));
-  const Layer = L.GridLayer.extend({ createTile(c, done) {
-    const img = document.createElement('img'); img.alt = ''; img.style.cssText = 'width:256px;height:256px';
-    ix().then(j => { const hit = j.tiles[c.z + '/' + c.x + '/' + c.y]; if (!hit) { done(null, img); return; }
-      return pack(hit[0]).then(buf => { img.onload = () => { URL.revokeObjectURL(img.src); done(null, img); }; img.onerror = () => done(null, img);
-        img.src = URL.createObjectURL(new Blob([new Uint8Array(buf, hit[1], hit[2])], {type: 'image/jpeg'})); }); }).catch(err => done(err, img));
-    return img; } });
-  return new Layer({minZoom: 14, maxZoom: 19, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps · Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release'});
+let zmap = null, zmapEl = null, zshape = null, zmarks = [];
+const MAP_ATTR = '© ULLR Maps · Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release';
+// 1.21: single tiles from /tiles/<ver>/z/x/y.jpg (never a whole pack). A coarse z14-15 underlay paints first, the detail layer refines it.
+function zTileLayers() {
+  return MapLoading.tiles().then(c => {
+    const o = {bounds: MAP_BOUNDS, minZoom: 14, maxZoom: 19, attribution: MAP_ATTR};
+    return [L.tileLayer(c.url, Object.assign({}, o, {minZoom: 16, minNativeZoom: 14, maxNativeZoom: 15, zIndex: 1, attribution: ''})),
+      L.tileLayer(c.url, Object.assign({}, o, {minNativeZoom: 14, maxNativeZoom: c.maxNativeZoom || 18, zIndex: 2}))];
+  });
 }
 function zMount() {
   const slot = document.getElementById('zmapSlot');
@@ -544,7 +543,7 @@ function zMount() {
   slot.replaceWith(zmapEl);
   zmap = L.map(zmapEl, {maxBounds: L.latLngBounds(MAP_BOUNDS).pad(0.05), maxBoundsViscosity: 1, minZoom: 14, maxZoom: 19, zoomSnap: 0.5});
   zmap.attributionControl.setPrefix('Leaflet');
-  zPackLayer().addTo(zmap);
+  MapLoading.attach(zmap, zTileLayers);
   for (const z of S.data.zones) if (z.id !== S.zedit.id && z.polygon) L.polygon(z.polygon, {color: '#6b7078', weight: 1.5, fillColor: '#6b7078', fillOpacity: 0.08, interactive: false}).addTo(zmap).bindTooltip(z.name, {permanent: false});
   if (S.zedit.pts.length) zmap.fitBounds(L.latLngBounds(S.zedit.pts), {maxZoom: 17, padding: [40, 40]}); else zmap.fitBounds(L.latLngBounds(MAP_BOUNDS));
   zmap.on('click', e => { if (S.zedit.pts.length >= 40) return; S.zedit.pts.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); zDraw(); });

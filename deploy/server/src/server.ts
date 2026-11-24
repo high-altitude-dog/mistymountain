@@ -1203,6 +1203,39 @@ app.get('/api/map/manifest', async (_req, reply) => {
   if (!m) throw new HttpError(404, 'Map data is not installed on the server');
   return m;
 });
+// 1.21 per-tile map imagery: one tile is read straight out of its pack (no whole-pack reads), at a versioned, immutable URL.
+let tileState: { key: string; idx: any; handles: Map<string, Promise<any>> } | null = null;
+function tileIndexState() {
+  const m = buildMapManifest(); if (!m || !mapManifest) return null;
+  if (tileState && tileState.key === mapManifest.key) return { st: tileState, ver: m.version as string };
+  if (tileState) for (const h of tileState.handles.values()) h.then(fh => fh.close()).catch(() => {});
+  const idx = JSON.parse(readFileSync(path.join(WEB, 'staff', 'tiles', 'index.json'), 'utf8'));
+  tileState = { key: mapManifest.key, idx, handles: new Map() };
+  return { st: tileState, ver: m.version as string };
+}
+app.get('/api/map/tiles', async (_req, reply) => {
+  reply.header('cache-control', 'no-cache');
+  const t = tileIndexState();
+  if (!t) throw new HttpError(404, 'Map data is not installed on the server');
+  const i = t.st.idx;
+  return { ver: t.ver, bounds: i.bounds, minZoom: i.minZoom, maxNativeZoom: i.maxNativeZoom, attribution: i.attribution, url: `/tiles/${t.ver}/{z}/{x}/{y}.jpg` };
+});
+app.get('/tiles/:ver/:z/:x/:y', async (req, reply) => {
+  const { ver, z, x, y } = req.params as Record<string, string>;
+  const ym = /^(\d{1,6})\.jpg$/.exec(y);
+  if (!ym || !/^\d{1,2}$/.test(z) || !/^\d{1,7}$/.test(x) || !/^[0-9a-f]{1,32}$/.test(ver)) { reply.code(400); return { error: 'Bad tile address' }; }
+  const t = tileIndexState();
+  const hit = t && t.st.idx.tiles[`${+z}/${+x}/${+ym[1]}`];
+  if (!t || !hit || typeof hit[0] !== 'string' || !/^[\w-]+$/.test(hit[0])) { reply.code(404).header('cache-control', 'public, max-age=3600'); return { error: 'No such tile' }; }
+  const [pack, off, len] = hit as [string, number, number];
+  let hp = t.st.handles.get(pack);
+  if (!hp) { hp = fopen(path.join(WEB, 'staff', 'tiles', pack + '.jpg'), 'r'); t.st.handles.set(pack, hp); hp.catch(() => t.st.handles.delete(pack)); }
+  const buf = Buffer.allocUnsafe(len);
+  const fh = await hp; const r = await fh.read(buf, 0, len, off);
+  if (r.bytesRead !== len) throw new HttpError(500, 'Tile read failed');
+  reply.header('cache-control', ver === t.ver ? 'public, max-age=31536000, immutable' : 'no-cache').type('image/jpeg');
+  return reply.send(buf);
+});
 // Map download failures reported by phones, with the server's view of the reported file (so the phone can say where the problem is).
 const mapFileCheck = (file: string): 'ok' | 'missing' | 'size' => {
   const m = buildMapManifest(); const it = m && m.items.find((x: any) => x.file === file);

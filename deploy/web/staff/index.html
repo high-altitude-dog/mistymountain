@@ -947,6 +947,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <script src="../shared/guest-sketch.js"></script>
 <script src="../shared/install-help.js"></script>
 <script src="../shared/obs-match.js"></script>
+<script src="../shared/map-loading.js"></script>
 <script>
 {
 const app = document.getElementById('app'), bar = document.getElementById('bar');
@@ -1975,7 +1976,7 @@ confirm: () => `<section class="confirm"><button class="btn back" data-act="cbac
 // 1.13 top bar: no app name; staff code (+ 'N to sync') over the full mountain name; Wet mode, GPS on flows, Cancel or Sign out.
 const syncTxt = n => n ? ` · <span class="q" id="syncN" data-n="${n}">${n} to sync</span>` : '';
 const wetBtn = () => `<button class="wetchip${wet() ? ' on' : ''}" data-act="wetToggle" aria-pressed="${wet()}" title="Wet mode: ${wet() ? 'on' : 'off'} on this phone"><span class="tg" aria-hidden="true"><i></i></span>Wet mode</button>`;
-const APP_VER = '1.17.1';
+const APP_VER = '1.21.0';
 const GEAR = '<button class="gear" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>';
 function renderBar() {
   const signed = S.staff && S.screen !== 'login', flow = S.ev && S.screen !== 'saved';
@@ -2142,18 +2143,36 @@ function frameUphill(map, fix) {
     return true;
   });
 }
-// Offline ULLR tiles from the packs (shared by the pin map and the zone tile).
+// ULLR tiles (shared by the pin map and the zone tile). 1.21: with the map downloaded, tiles are cut from the cached packs exactly as before
+// (no network). Without it, each tile is fetched alone from /tiles/<ver>/z/x/y.jpg (never a whole pack), a coarse z14-15 underlay paints
+// first, and MapLoading shows the progress. Use packLayer(opts).addTo(map); opts.thin gives the 3 px bar for thumbnails.
+let localMap = false;
+const hasLocalMap = () => localMap || mapReady() && HOSTED ? Promise.resolve(true) : (async () => {
+  try {
+    const u = new URL('tiles/index.json', location.href).href;
+    for (const k of await caches.keys()) if (k.startsWith('misty-map') && k !== 'misty-map-partial' && await (await caches.open(k)).match(u, { ignoreSearch: true })) return (localMap = true);
+  } catch (e) {}
+  return false;
+})();
+const tileCfg = () => MapLoading.tiles().catch(() => { throw new Error("The map server didn't answer"); });
 function packLayer(opts) {
-  const PackLayer = L.GridLayer.extend({
+  const mk = under => L.GridLayer.extend({
     createTile(c, done) {
       const img = document.createElement('img'); img.alt = ''; img.style.cssText = 'width:256px;height:256px';
-      loadIndex().then(ix => {
-        const hit = ix.tiles[c.z + '/' + c.x + '/' + c.y];
-        if (!hit) { img.style.visibility = 'hidden'; done(null, img); return; } // no tile here: draw nothing (empty frames showed as seams)
-        return getPack(hit[0]).then(buf => {
-          img.onload = () => { URL.revokeObjectURL(img.src); done(null, img); };
-          img.onerror = () => { img.style.visibility = 'hidden'; done(null, img); };
-          img.src = URL.createObjectURL(new Blob([new Uint8Array(buf, hit[1], hit[2])], { type: 'image/jpeg' }));
+      hasLocalMap().then(local => {
+        if (!local) return tileCfg().then(t => {
+          img.onload = () => done(null, img); img.onerror = () => done(new Error('tile'), img);
+          img.src = MapLoading.fillUrl(t.url, c.z, c.x, c.y);
+        });
+        if (under) { img.style.visibility = 'hidden'; done(null, img); return; }     // the packs are local: no underlay needed
+        return loadIndex().then(ix => {
+          const hit = ix.tiles[c.z + '/' + c.x + '/' + c.y];
+          if (!hit) { img.style.visibility = 'hidden'; done(null, img); return; } // no tile here: draw nothing (empty frames showed as seams)
+          return getPack(hit[0]).then(buf => {
+            img.onload = () => { URL.revokeObjectURL(img.src); done(null, img); };
+            img.onerror = () => { img.style.visibility = 'hidden'; done(null, img); };
+            img.src = URL.createObjectURL(new Blob([new Uint8Array(buf, hit[1], hit[2])], { type: 'image/jpeg' }));
+          });
         });
       }).catch(err => done(err, img));
       return img;
@@ -2161,7 +2180,10 @@ function packLayer(opts) {
   });
   // minNativeZoom: the packs start at zoom 14. Zoomed out further (the whole-area overview on the small zone tile is
   // about zoom 13), scale the zoom-14 tiles down instead of asking for zoom-13 tiles that don't exist (blank tile bug).
-  return new PackLayer(Object.assign({ minZoom: 14, maxZoom: 19, minNativeZoom: 14, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps · Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release' }, opts));
+  const o = Object.assign({ minZoom: 14, maxZoom: 19, minNativeZoom: 14, maxNativeZoom: 18, bounds: MAP_BOUNDS, attribution: '© ULLR Maps · Prototype only - Permission from Alex Hordal to use ULLR Maps required prior to release' }, opts);
+  const under = new (mk(true))(Object.assign({}, o, { minZoom: 16, maxNativeZoom: 15, zIndex: 1, attribution: '' }));
+  const main = new (mk(false))(Object.assign({}, o, { zIndex: 2 }));
+  return { layers: [under, main], addTo(map) { return MapLoading.attach(map, this.layers, { thin: !!(opts && opts.thin) }); } };
 }
 const ZONE_STYLE = { color: '#ff5f00', weight: 3, fillColor: '#ff5f00', fillOpacity: 0.15, interactive: false };
 // Zone tile on the 'loc' screen: a still mini-map, created once per visit and removed by render() on leaving.
@@ -2170,7 +2192,7 @@ function initMini() {
   const el = document.getElementById('mmap');
   if (!el || !window.L) return;
   mmap = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.25, minZoom: 13, maxZoom: 19 });
-  packLayer({ minZoom: 13 }).addTo(mmap);
+  packLayer({ minZoom: 13, thin: true }).addTo(mmap);
   refreshLoc(true);
 }
 // Update the 'loc' screen for the selected zone without rebuilding it (keeps the mini-map).
@@ -2706,7 +2728,7 @@ const ACT = {
   mapRmAsk: () => { S.rmArmed = true; render(); },
   mapRmNo: () => { S.rmArmed = false; render(); },
   mapRmGo: async () => { S.rmArmed = false; if (MAP.busy) { render(); return; } // never remove under a running download or update
-    try { for (const k of await caches.keys()) if (k.startsWith('misty-map')) await caches.delete(k); } catch (e) {}
+    try { for (const k of await caches.keys()) if (k.startsWith('misty-map')) await caches.delete(k); } catch (e) {} localMap = false;   // 1.21: tiles come from the server again
     MAP.meta = null; save('misty.mapMeta', null); MAP.state = 'missing'; MAP.skip = false; MAP.okMobile = false; MAP.go = false; MAP.fail = null; MAP.ask = null; MAP.prog = null; MAP.note = ''; for (const k in packCache) delete packCache[k];
     tlog('map_removed'); toast('Map removed'); S.setFrom = 'home'; go('home'); if (S.staff && S.staff.token) mapGate(); },
   replayHelp: () => { try { for (const k of Object.keys(localStorage)) if (/^misty\.helper\..+\.v\d+$/.test(k)) localStorage.removeItem(k); } catch (e) {} toast('Screen helpers will show again'); },
