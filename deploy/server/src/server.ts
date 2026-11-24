@@ -7,7 +7,7 @@ import { readFileSync, existsSync, mkdirSync, createReadStream, statSync, readdi
 import { writeFile, open as fopen, unlink, stat, rename } from 'node:fs/promises';
 import { probeMedia, MEDIA_LIMITS } from './media.js';
 import path from 'node:path';
-import { addDemo } from './demo.js';
+import { addDemo, addDemoSurvey } from './demo.js';
 import { namesMode, installNames } from './names.js';
 
 const env = (k: string, d?: string) => {
@@ -407,7 +407,7 @@ app.post('/api/refresher/attempt', async (req) => {
       history = { listedAt: (sb || pd).listed_at || pd.added_at, firstStartedAt: at[0].started_at, passedAt: new Date(), attempts: at };
     }
     await client.query('COMMIT');
-    return { recorded: true, attemptId: att.id, score, total: TEST_LEN, passed, listed: !passed, held: !!sb, holdFrom: pd ? pd.hold_from : null, history };
+    return { recorded: true, attemptId: att.id, surveyToken: sign('survey:' + att.id), score, total: TEST_LEN, passed, listed: !passed, held: !!sb, holdFrom: pd ? pd.hold_from : null, history };
   } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
 });
 
@@ -441,6 +441,98 @@ app.post('/api/refresher/comment', async (req) => {
   const att = Number.isInteger(b.attemptId) ? b.attemptId : null;
   await q('INSERT INTO comments(language,mode,attempt_id,text) VALUES($1,$2,(SELECT id FROM attempts WHERE id=$3),$4)', [LANGS.includes(b.language) ? b.language : 'en', mode, att, text]);
   return { ok: true };
+});
+
+
+// ---------- 5.3 guest survey after the exam and quiz (anonymous: no pass number, name or IP) ----------
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const svKind = (v: unknown): 'exam' | 'quiz' => { if (v !== 'exam' && v !== 'quiz') throw new HttpError(400, 'Unknown survey'); return v; };
+const svScore = (v: unknown, name: string): number | null => {
+  if (v == null) return null;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 10) throw new HttpError(400, `${name} must be a whole number from 0 to 10`);
+  return v;
+};
+// The attempt (if it exists) and the mountain of the event behind its Quick Sandbag row; null when there is no such link.
+// The attempt id is only trusted with the token the attempt's own result returned (ids are sequential, so a bare id could be
+// claimed by anyone and block the real guest's survey). Without a valid token the response is kept, unlinked.
+const svTokenOk = (id: number, tok: unknown) => {
+  if (typeof tok !== 'string') return false;
+  const a = Buffer.from(tok), b = Buffer.from(sign('survey:' + id));
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+const svAttempt = async (id: unknown, tok: unknown): Promise<{ id: string; mountain: string | null } | null> => {
+  if (id == null) return null;
+  if (typeof id !== 'number' || !Number.isInteger(id) || id < 1) throw new HttpError(400, 'Bad attempt');
+  if (!svTokenOk(id, tok)) return null;
+  const { rows: [a] } = await q(`SELECT a.id::text id, COALESCE((SELECT e.mountain FROM sandbag s JOIN events e ON e.ref = s.first_ref WHERE s.id = a.sandbag_id),
+    (SELECT e.mountain FROM sandbag_pending p JOIN events e ON e.ref = p.first_ref WHERE p.id = a.pending_id)) mountain FROM attempts a WHERE a.id = $1`, [id]);
+  return a ? { id: a.id, mountain: a.mountain ? String(a.mountain).trim() : null } : null;
+};
+// Called once per session when the survey first appears. With the responses it gives 'skipped' as an anonymous count.
+app.post('/api/refresher/survey/shown', async (req) => {
+  limit(req);
+  const b = (req.body as any) || {};
+  const kind = svKind(b.kind);
+  const att = kind === 'exam' ? await svAttempt(b.attemptId, b.surveyToken) : null;
+  await q(`INSERT INTO survey_shown(day,kind,mountain,demo,n) VALUES((now() AT TIME ZONE 'America/Vancouver')::date,$1,$2,false,1)
+    ON CONFLICT (day,kind,mountain,demo) DO UPDATE SET n = survey_shown.n + 1`, [kind, att?.mountain || '']);
+  return { ok: true };
+});
+app.post('/api/refresher/survey', async (req) => {
+  limit(req);
+  const b = (req.body as any) || {};
+  const kind = svKind(b.kind);
+  if (typeof b.sessionId !== 'string' || !UUID_RE.test(b.sessionId)) throw new HttpError(400, 'Bad session');
+  const v: Record<string, number | null> = {};
+  for (const k of ['q1', 'q2', 'q3', 'q4', 'q5', 'nps']) v[k] = svScore(b[k], k);
+  if (b.metStaff != null && typeof b.metStaff !== 'boolean') throw new HttpError(400, 'metStaff must be true or false');
+  if (b.comment != null && typeof b.comment !== 'string') throw new HttpError(400, 'Comment must be text');
+  const comment = String(b.comment ?? '').trim();
+  if (comment.length > 1000) throw new HttpError(400, 'Comment is too long (1000 characters at most)');
+  let met: boolean | null = null;
+  if (kind === 'quiz') { met = b.metStaff === true ? true : b.metStaff === false ? false : null; v.q2 = null; if (met !== true) v.q1 = null; }
+  const att = kind === 'exam' ? await svAttempt(b.attemptId, b.surveyToken) : null;
+  const { rows } = await q(`INSERT INTO survey_responses(kind,session_id,attempt_id,lang,mountain,met_staff,q1,q2,q3,q4,q5,nps,comment) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+    ON CONFLICT DO NOTHING RETURNING id`, [kind, b.sessionId.toLowerCase(), att?.id || null, LANGS.includes(b.lang) ? b.lang : 'en', att?.mountain || null, met, v.q1, v.q2, v.q3, v.q4, v.q5, v.nps, comment || null]);
+  return rows.length ? { ok: true } : { ok: true, duplicate: true };
+});
+// Filters shared by the admin summary and the CSV. outcome (passed | notyet) applies to exam responses through their attempt.
+function surveyFilter(qs: any) {
+  const where: string[] = [], p: unknown[] = [];
+  const add = (sql: string, val: unknown) => { p.push(val); where.push(sql.replace('?', '$' + p.length)); };
+  const day = (x: unknown) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !isNaN(Date.parse(x));
+  const outcome = qs.outcome === 'passed' || qs.outcome === 'notyet' ? qs.outcome : null;
+  const kind = outcome ? 'exam' : qs.kind === 'exam' || qs.kind === 'quiz' ? qs.kind : null;
+  if (kind) add('r.kind=?', kind);
+  if (qs.mountain === 'B' || qs.mountain === 'W') add('r.mountain=?', qs.mountain);
+  if (day(qs.from)) add("(r.created_at AT TIME ZONE 'America/Vancouver')::date >= ?::date", qs.from);
+  if (day(qs.to)) add("(r.created_at AT TIME ZONE 'America/Vancouver')::date <= ?::date", qs.to);
+  if (outcome) add('r.attempt_id IN (SELECT id FROM attempts WHERE passed = ?)', outcome === 'passed');
+  return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', p, kind, outcome, day };
+}
+app.get('/api/admin/survey', async (req) => {
+  need(req, 'admin');
+  const qs = req.query as any, f = surveyFilter(qs);
+  const { rows: [st] } = await q(`SELECT count(*)::int sent,
+    ${['q1', 'q2', 'q3', 'q4', 'q5', 'nps'].map(k => `round(avg(r.${k}),1)::float ${k}_avg, count(r.${k})::int ${k}_n`).join(', ')},
+    count(*) FILTER (WHERE r.nps >= 9)::int prom, count(*) FILTER (WHERE r.nps <= 6)::int det FROM survey_responses r ${f.sql}`, f.p);
+  // 'Shown' has no outcome, so it is not given when the exam outcome filter is on.
+  let shown: number | null = null, skipped: number | null = null;
+  if (!f.outcome) {
+    const w: string[] = [], p: unknown[] = [];
+    const add = (sql: string, v: unknown) => { p.push(v); w.push(sql.replace('?', '$' + p.length)); };
+    if (f.kind) add('kind=?', f.kind);
+    if (qs.mountain === 'B' || qs.mountain === 'W') add('mountain=?', qs.mountain);
+    if (f.day(qs.from)) add('day >= ?::date', qs.from);
+    if (f.day(qs.to)) add('day <= ?::date', qs.to);
+    const { rows: [sh] } = await q(`SELECT COALESCE(sum(n),0)::int n FROM survey_shown ${w.length ? 'WHERE ' + w.join(' AND ') : ''}`, p);
+    shown = sh.n; skipped = Math.max(0, shown! - st.sent);
+  }
+  const questions: Record<string, { avg: number | null; n: number }> = {};
+  for (const k of ['q1', 'q2', 'q3', 'q4', 'q5', 'nps']) questions[k] = { avg: st[k + '_avg'], n: st[k + '_n'] };
+  const npsScore = st.nps_n ? Math.round(100 * (st.prom - st.det) / st.nps_n) : null;
+  const { rows: comments } = await q(`SELECT r.created_at, r.kind, r.lang, r.mountain, r.comment FROM survey_responses r ${f.sql ? f.sql + ' AND' : 'WHERE'} r.comment IS NOT NULL ORDER BY r.created_at DESC, r.id DESC LIMIT 200`, f.p);
+  return { counts: { shown, sent: st.sent, skipped }, questions, nps: { score: npsScore, n: st.nps_n, promoters: st.prom, detractors: st.det }, comments };
 });
 
 // ---------- admin ----------
@@ -506,6 +598,13 @@ app.get('/api/admin/export/:what', async (req, reply) => {
     FROM attempts ORDER BY finished_at`)).rows;
   else if (what === 'map_reports.csv') rows = (await q('SELECT at, staff_code, phone, data FROM map_reports ORDER BY at, id')).rows;
   else if (what === 'comments.csv') rows = (await q('SELECT at, language, mode, attempt_id, text FROM comments ORDER BY at')).rows;
+  else if (what === 'survey.csv') {
+    const f = surveyFilter(req.query);
+    const guard = (t: string | null) => t != null && /^[=+\-@\t\r]/.test(t) ? "'" + t : t;   // a comment must not open as a spreadsheet formula
+    rows = (await q(`SELECT r.id, r.created_at, r.kind, r.lang, r.mountain, r.met_staff, r.q1, r.q2, r.q3, r.q4, r.q5, r.nps, r.comment, (SELECT a.passed FROM attempts a WHERE a.id = r.attempt_id) exam_passed, r.demo
+      FROM survey_responses r ${f.sql} ORDER BY r.created_at, r.id`, f.p)).rows;
+    rows.forEach(r => { r.comment = guard(r.comment); });
+  }
   else if (what === 'questions.csv') rows = (await q("SELECT id, status, topic, src, content->'en'->>'q' question, content->'en'->'a'->>0 correct, content->'en'->>'e' why, author, updated_at FROM questions ORDER BY id")).rows;
   else throw new HttpError(404, 'Unknown export');
   await audit(w.c, 'export', { what, rows: rows.length });
@@ -817,14 +916,21 @@ app.put('/api/admin/zones', async (req) => {
   return { ok: true, zones: next };
 });
 // 6.2 demo data: add (refused if any exist) or remove all of it, each in one transaction.
-const demoCounts = async () => (await q('SELECT (SELECT count(*) FROM events WHERE demo)::int events, (SELECT count(*) FROM sandbag WHERE demo)::int sandbag, (SELECT count(*) FROM attempts WHERE demo)::int attempts')).rows[0];
+const demoCounts = async () => (await q('SELECT (SELECT count(*) FROM events WHERE demo)::int events, (SELECT count(*) FROM sandbag WHERE demo)::int sandbag, (SELECT count(*) FROM attempts WHERE demo)::int attempts, (SELECT count(*) FROM survey_responses WHERE demo)::int survey, (SELECT COALESCE(sum(n),0) FROM survey_shown WHERE demo)::int "surveyShown"')).rows[0];
 app.get('/api/admin/demo', async (req) => { need(req, 'admin'); return demoCounts(); });
 app.post('/api/admin/demo', async (req) => {
   const w = need(req, 'admin');
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    if ((await client.query('SELECT 1 FROM events WHERE demo LIMIT 1')).rowCount) throw new HttpError(409, 'Demo data is already there. Remove it first.');
+    if ((await client.query('SELECT 1 FROM events WHERE demo LIMIT 1')).rowCount) {
+      // Demo events from before 5.3 are already there: add only the survey demo rows (once).
+      if ((await client.query('SELECT 1 FROM survey_responses WHERE demo LIMIT 1')).rowCount) throw new HttpError(409, 'Demo data is already there. Remove it first.');
+      const sv = await addDemoSurvey(client);
+      await client.query('COMMIT');
+      await audit(w.c, 'demo survey data added', sv);
+      return { events: 0, sandbag: 0, attempts: 0, ...sv };
+    }
     const staff = (await client.query("SELECT code FROM staff WHERE role='staff' ORDER BY code")).rows.map(r => r.code);
     if (!staff.length) staff.push(w.c);
     const n = await addDemo(client, staff, w.c);
@@ -838,9 +944,9 @@ app.delete('/api/admin/demo', async (req) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const a = await client.query('DELETE FROM attempts WHERE demo'); await client.query('DELETE FROM sandbag_pending WHERE demo'); await client.query('DELETE FROM observations WHERE demo'); const s = await client.query('DELETE FROM sandbag WHERE demo'), e = await client.query('DELETE FROM events WHERE demo');
+    const sv = await client.query('DELETE FROM survey_responses WHERE demo'); await client.query('DELETE FROM survey_shown WHERE demo'); const a = await client.query('DELETE FROM attempts WHERE demo'); await client.query('DELETE FROM sandbag_pending WHERE demo'); await client.query('DELETE FROM observations WHERE demo'); const s = await client.query('DELETE FROM sandbag WHERE demo'), e = await client.query('DELETE FROM events WHERE demo');
     await client.query('COMMIT');
-    const n = { events: e.rowCount, sandbag: s.rowCount, attempts: a.rowCount };
+    const n = { events: e.rowCount, sandbag: s.rowCount, attempts: a.rowCount, survey: sv.rowCount };
     await audit(w.c, 'demo data removed', n);
     return n;
   } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }

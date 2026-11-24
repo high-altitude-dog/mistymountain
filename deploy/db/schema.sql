@@ -185,3 +185,33 @@ CREATE INDEX IF NOT EXISTS video_failures_pass ON video_failures(pass_number);
 
 -- 1.15: map download problems reported by staff phones (what failed, on which part, and the phone's network state). Additive; no demo flag.
 CREATE TABLE IF NOT EXISTS map_reports (id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), staff_code text, phone text, data jsonb NOT NULL);
+
+-- 5.3 Guest survey after the exam and quiz. Anonymous: no pass number, name or IP. mountain is derived server-side from the
+-- attempt's sandbag / sandbag_pending row -> its event. One response per (kind, session_id) and per attempt.
+CREATE TABLE IF NOT EXISTS survey_responses (
+  id          bigserial PRIMARY KEY,
+  kind        text NOT NULL CHECK (kind IN ('exam','quiz')),
+  session_id  uuid NOT NULL,
+  attempt_id  bigint REFERENCES attempts(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  lang        text,
+  mountain    char(1) CHECK (mountain IN ('B','W')),
+  met_staff   boolean,
+  q1 smallint CHECK (q1 BETWEEN 0 AND 10), q2 smallint CHECK (q2 BETWEEN 0 AND 10), q3 smallint CHECK (q3 BETWEEN 0 AND 10),
+  q4 smallint CHECK (q4 BETWEEN 0 AND 10), q5 smallint CHECK (q5 BETWEEN 0 AND 10),
+  nps smallint CHECK (nps BETWEEN 0 AND 10),
+  comment     text CHECK (char_length(comment) <= 1000),
+  demo        boolean NOT NULL DEFAULT false,
+  UNIQUE (kind, session_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS survey_responses_attempt ON survey_responses(attempt_id) WHERE attempt_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS survey_responses_day ON survey_responses(created_at);
+-- The only trace of a skip: how many times the survey was shown per day (America/Vancouver), kind and mountain ('' = unknown).
+CREATE TABLE IF NOT EXISTS survey_shown (
+  day      date NOT NULL,
+  kind     text NOT NULL CHECK (kind IN ('exam','quiz')),
+  mountain text NOT NULL DEFAULT '',
+  demo     boolean NOT NULL DEFAULT false,
+  n        int NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, kind, mountain, demo)
+);

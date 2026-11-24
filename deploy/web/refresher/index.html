@@ -177,6 +177,29 @@ kbd{display:inline-block;padding:1px 7px;border:1.5px solid var(--mute);border-b
 }
 @media (hover:none){.keys,.qgrid .btn.go kbd{display:none!important}}
 
+/* 5.3 guest survey under the exam and quiz result */
+.sv{display:flex;flex-direction:column;gap:16px;padding-top:6px}
+.svq{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px}
+.svq .lab{font:600 19px/1.25 Barlow,'Noto Sans JP',sans-serif}
+.svs{font:700 20px 'Barlow Condensed','Noto Sans JP',sans-serif;margin-top:4px}
+.svsl{position:relative;height:44px;display:flex;align-items:center;margin:0 18px;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none;outline:0}
+.svtrack{position:absolute;left:0;right:0;height:10px;border-radius:5px;background:var(--line)}
+.svfill{position:absolute;left:0;height:10px;border-radius:5px;background:var(--go)}
+.svthumb{position:absolute;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--bg);color:var(--ink);border:3px solid var(--ink);box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;font:700 15px 'Barlow Condensed',sans-serif}
+.svsl.unset .svthumb{border-style:dashed;border-color:var(--mute);box-shadow:none;color:var(--mute)}
+.svsl:focus-visible .svthumb{outline:3px solid var(--go);outline-offset:3px}
+.svends{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}.svends span{flex:1}.svends span:first-child{text-align:left}.svends span:last-child{text-align:right}
+.svends .svval{flex:none;text-align:center;font:700 17px 'Barlow Condensed','Noto Sans JP',sans-serif;color:light-dark(#a33c00,#ff9a5c)}
+.svnps{display:grid;grid-template-columns:repeat(11,1fr);gap:3px}
+.svnps button{display:grid;place-items:center;min-height:44px;padding:0;border-radius:6px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px 'Barlow Condensed',sans-serif;cursor:pointer}
+.svnps button[aria-pressed=true],.svseg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.svseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.svseg button{display:grid;place-items:center;min-height:48px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);font:600 18px 'Barlow Condensed','Noto Sans JP',sans-serif;cursor:pointer}
+.svnps button:focus-visible,.svseg button:focus-visible,#svCom:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+#svCom{font:500 17px Barlow,'Noto Sans JP',sans-serif;padding:12px;border:2px solid var(--ink);border-radius:10px;min-height:96px;width:100%;background:var(--bg);color:var(--ink);resize:vertical}
+.svq label{font:600 19px/1.25 Barlow,'Noto Sans JP',sans-serif}
+@media (min-width:700px){.svq .lab,.svq label{font-size:22px}.svnps button{min-height:52px;font-size:20px}.svends{font-size:16px}.svs{font-size:24px}}
+
 @media (prefers-reduced-motion:no-preference){main>*{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
 </style>
 </head>
@@ -384,6 +407,53 @@ ru:{hdHome:'Безопасность в горах',chH:'Что вы хотит�
  vLock:'Посмотрите видео до конца. Ответы откроются, когда оно закончится. Можно ставить на паузу, но не перематывать вперёд.',vFail1:'Видео не загрузилось. Попробуйте ещё раз.',
  vFail3:'Сейчас это видео не воспроизводится на вашем телефоне. Обратитесь в Guest Services: у них есть другие способы пройти повторение по безопасности.',vPlay:'Воспроизвести',vPause:'Пауза',vVid:'Видео к вопросу',vBar:'Ход видео'}};
 for (const k in T3) Object.assign(T[k], T3[k]);
+
+// 5.3 guest survey strings. NOTE: the fr/es/ja/pt/ru translations are machine-made and need native review.
+const T4 = {
+en:{svExH:'Two minutes to help us?',svQzH:'Tell us how it went',svExP:"Optional and anonymous. Drag each slider, or skip any question. It isn't linked to your name, and it doesn't change your result.",svQzP:'Optional and anonymous. Drag each slider, or skip any question.',
+ svSec1:'Your conversation with the safety team',svSec2:'The Safety Refresher',svMet:'Did a member of the safety team give you this quiz today?',svYes:'Yes',svNo:'No',
+ svQ1e:'How was your conversation with the safety team overall?',svQ1z:'How was your conversation with the safety team?',svQ2:'The staff member explained clearly why they stopped me.',svQ3:'I was treated fairly and with respect.',
+ svQ4e:'The refresher was easy to use on my phone.',svQ4z:'The quiz was easy to use on my phone.',svQ5:'I learned something that will change how I ride.',
+ svNps:'How likely are you to recommend Whistler Blackcomb to a friend?',svNpsLo:'Not at all likely',svNpsHi:'Extremely likely',svCom:"Anything else you'd like to tell us?",svPh:'Optional',
+ svSend:'Send',svSkip:'Skip',svThanks:'Thank you. That helps.',svNA:'Not answered',svQzSub:'Your answers and the reasons are below the survey.',
+ svQual:['Very poor','Poor','OK','Good','Very good'],svAgr:['Strongly disagree','Disagree','Somewhat disagree','Neither','Somewhat agree','Agree','Strongly agree']},
+fr:{svExH:'Deux minutes pour nous aider ?',svQzH:"Dites-nous comment ça s'est passé",svExP:"Facultatif et anonyme. Déplacez chaque curseur, ou passez les questions que vous voulez. Ce n'est pas lié à votre nom et cela ne change pas votre résultat.",svQzP:'Facultatif et anonyme. Déplacez chaque curseur, ou passez les questions que vous voulez.',
+ svSec1:"Votre échange avec l'équipe de sécurité",svSec2:'Le rappel de sécurité',svMet:"Un membre de l'équipe de sécurité vous a-t-il donné ce quiz aujourd'hui ?",svYes:'Oui',svNo:'Non',
+ svQ1e:"Comment s'est passé votre échange avec l'équipe de sécurité dans l'ensemble ?",svQ1z:"Comment s'est passé votre échange avec l'équipe de sécurité ?",svQ2:"L'employé m'a clairement expliqué pourquoi il m'avait arrêté.",svQ3:"J'ai été traité avec équité et respect.",
+ svQ4e:'Le rappel était facile à utiliser sur mon téléphone.',svQ4z:'Le quiz était facile à utiliser sur mon téléphone.',svQ5:"J'ai appris quelque chose qui va changer ma façon de pratiquer.",
+ svNps:'Dans quelle mesure recommanderiez-vous Whistler Blackcomb à un ami ?',svNpsLo:'Pas du tout probable',svNpsHi:'Extrêmement probable',svCom:'Autre chose à nous dire ?',svPh:'Facultatif',
+ svSend:'Envoyer',svSkip:'Passer',svThanks:'Merci. Cela nous aide.',svNA:'Sans réponse',svQzSub:'Vos réponses et les explications se trouvent sous le sondage.',
+ svQual:['Très mauvaise','Mauvaise','Correcte','Bonne','Très bonne'],svAgr:['Fortement en désaccord','En désaccord','Plutôt en désaccord',"Ni l'un ni l'autre",'Plutôt d\'accord',"D'accord","Tout à fait d'accord"]},
+es:{svExH:'¿Nos ayudas dos minutos?',svQzH:'Cuéntanos qué tal fue',svExP:'Opcional y anónimo. Mueve cada control deslizante o salta las preguntas que quieras. No está vinculado a tu nombre y no cambia tu resultado.',svQzP:'Opcional y anónimo. Mueve cada control deslizante o salta las preguntas que quieras.',
+ svSec1:'Tu conversación con el equipo de seguridad',svSec2:'El repaso de seguridad',svMet:'¿Te dio este cuestionario hoy un miembro del equipo de seguridad?',svYes:'Sí',svNo:'No',
+ svQ1e:'¿Qué tal fue tu conversación con el equipo de seguridad en general?',svQ1z:'¿Qué tal fue tu conversación con el equipo de seguridad?',svQ2:'El miembro del personal explicó con claridad por qué me detuvo.',svQ3:'Me trataron con justicia y respeto.',
+ svQ4e:'El repaso fue fácil de usar en mi teléfono.',svQ4z:'El cuestionario fue fácil de usar en mi teléfono.',svQ5:'Aprendí algo que cambiará mi forma de esquiar o de hacer snowboard.',
+ svNps:'¿Qué probabilidad hay de que recomiendes Whistler Blackcomb a un amigo?',svNpsLo:'Nada probable',svNpsHi:'Muy probable',svCom:'¿Algo más que quieras contarnos?',svPh:'Opcional',
+ svSend:'Enviar',svSkip:'Omitir',svThanks:'Gracias. Nos ayuda.',svNA:'Sin respuesta',svQzSub:'Tus respuestas y las explicaciones están debajo de la encuesta.',
+ svQual:['Muy mala','Mala','Regular','Buena','Muy buena'],svAgr:['Muy en desacuerdo','En desacuerdo','Algo en desacuerdo','Ni de acuerdo ni en desacuerdo','Algo de acuerdo','De acuerdo','Muy de acuerdo']},
+ja:{svExH:'2分だけ、ご協力いただけませんか？',svQzH:'いかがでしたか？',svExP:'任意・匿名です。各スライダーを動かすか、答えたくない質問は飛ばしてください。お名前とは結び付けられず、結果にも影響しません。',svQzP:'任意・匿名です。各スライダーを動かすか、答えたくない質問は飛ばしてください。',
+ svSec1:'安全チームとの会話について',svSec2:'安全リフレッシャーについて',svMet:'今日、安全チームのスタッフからこのクイズを案内されましたか？',svYes:'はい',svNo:'いいえ',
+ svQ1e:'安全チームとの会話は全体としてどうでしたか？',svQ1z:'安全チームとの会話はどうでしたか？',svQ2:'スタッフは、なぜ私を止めたのかをわかりやすく説明してくれた。',svQ3:'公平に、敬意をもって接してもらえた。',
+ svQ4e:'リフレッシャーはスマートフォンで使いやすかった。',svQ4z:'クイズはスマートフォンで使いやすかった。',svQ5:'滑り方が変わるようなことを学べた。',
+ svNps:'Whistler Blackcomb を友人にすすめる可能性はどのくらいありますか？',svNpsLo:'まったくすすめない',svNpsHi:'強くすすめる',svCom:'ほかにお伝えしたいことはありますか？',svPh:'任意',
+ svSend:'送信',svSkip:'スキップ',svThanks:'ありがとうございました。参考になります。',svNA:'未回答',svQzSub:'回答と解説は、アンケートの下にあります。',
+ svQual:['非常に悪い','悪い','ふつう','良い','非常に良い'],svAgr:['まったくそう思わない','そう思わない','ややそう思わない','どちらでもない','ややそう思う','そう思う','強くそう思う']},
+pt:{svExH:'Dois minutos para nos ajudar?',svQzH:'Conte-nos como foi',svExP:'Opcional e anônimo. Mova cada controle deslizante ou pule as perguntas que quiser. Não é ligado ao seu nome e não muda o seu resultado.',svQzP:'Opcional e anônimo. Mova cada controle deslizante ou pule as perguntas que quiser.',
+ svSec1:'Sua conversa com a equipe de segurança',svSec2:'A revisão de segurança',svMet:'Um membro da equipe de segurança lhe deu este quiz hoje?',svYes:'Sim',svNo:'Não',
+ svQ1e:'Como foi, no geral, a sua conversa com a equipe de segurança?',svQ1z:'Como foi a sua conversa com a equipe de segurança?',svQ2:'O funcionário explicou com clareza por que me parou.',svQ3:'Fui tratado com justiça e respeito.',
+ svQ4e:'A revisão foi fácil de usar no meu celular.',svQ4z:'O quiz foi fácil de usar no meu celular.',svQ5:'Aprendi algo que vai mudar a minha forma de esquiar ou andar de snowboard.',
+ svNps:'Qual a probabilidade de você recomendar Whistler Blackcomb a um amigo?',svNpsLo:'Nada provável',svNpsHi:'Extremamente provável',svCom:'Mais alguma coisa que queira nos dizer?',svPh:'Opcional',
+ svSend:'Enviar',svSkip:'Pular',svThanks:'Obrigado. Isso ajuda.',svNA:'Sem resposta',svQzSub:'Suas respostas e os motivos estão abaixo da pesquisa.',
+ svQual:['Muito ruim','Ruim','Regular','Boa','Muito boa'],svAgr:['Discordo totalmente','Discordo','Discordo um pouco','Nem concordo nem discordo','Concordo um pouco','Concordo','Concordo totalmente']},
+ru:{svExH:'Поможете нам за две минуты?',svQzH:'Расскажите, как всё прошло',svExP:'Необязательно и анонимно. Передвиньте ползунки или пропустите любые вопросы. Опрос не связан с вашим именем и не влияет на результат.',svQzP:'Необязательно и анонимно. Передвиньте ползунки или пропустите любые вопросы.',
+ svSec1:'Ваш разговор с командой безопасности',svSec2:'Тренинг по безопасности',svMet:'Вам сегодня предложил пройти эту викторину сотрудник службы безопасности?',svYes:'Да',svNo:'Нет',
+ svQ1e:'Как в целом прошёл ваш разговор с командой безопасности?',svQ1z:'Как прошёл ваш разговор с командой безопасности?',svQ2:'Сотрудник ясно объяснил, почему меня остановили.',svQ3:'Со мной обращались справедливо и уважительно.',
+ svQ4e:'Тренинг было удобно проходить на телефоне.',svQ4z:'Викторину было удобно проходить на телефоне.',svQ5:'Я узнал(а) то, что изменит мой стиль катания.',
+ svNps:'Насколько вероятно, что вы порекомендуете Whistler Blackcomb другу?',svNpsLo:'Совсем не вероятно',svNpsHi:'Крайне вероятно',svCom:'Хотите что-нибудь добавить?',svPh:'Необязательно',
+ svSend:'Отправить',svSkip:'Пропустить',svThanks:'Спасибо. Это помогает.',svNA:'Нет ответа',svQzSub:'Ваши ответы и пояснения находятся ниже, под опросом.',
+ svQual:['Очень плохо','Плохо','Нормально','Хорошо','Очень хорошо'],svAgr:['Полностью не согласен(на)','Не согласен(на)','Скорее не согласен(на)','Ни да ни нет','Скорее согласен(на)','Согласен(на)','Полностью согласен(на)']}
+};
+for (const k in T4) Object.assign(T[k], T4[k]);
 const topicName = k => ((T[L] || T.en).tn || T.en.tn)[k];
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -437,7 +507,7 @@ async function resumeProg(st) {
   const qs = st.qs.map(x => { const k = idx(x.id); if (k == null || !Array.isArray(x.opts)) return null; const m = mk(+k); m.opts = x.opts; return m; });
   if (qs.some(x => !x)) return false;
   S.qs = qs; S.i = Math.min(Math.max(+st.i || 0, 0), NQ - 1); S.picks = st.picks.map(p => p == null ? undefined : p); S.vs = (st.vs || []).map(v => v || undefined);
-  S.startedAt = st.startedAt || new Date().toISOString(); S.mode = 'test'; S.copied = false; S.comSent = false; S.attemptId = null;
+  S.startedAt = st.startedAt || new Date().toISOString(); S.mode = 'test'; S.copied = false; S.comSent = false; S.attemptId = null; S.svToken = null;
   go('q'); return true;
 }
 
@@ -599,7 +669,7 @@ result: () => {
   const topics = Object.entries(groups).map(([k, xs]) => ({k, xs, r: xs.filter(x => x.ok).length / xs.length})).sort((a, b) => a.r - b.r || b.xs.length - a.xs.length);
   const h = test && ok ? (HOSTED ? S.hist : DB.history.find(x => x.credential === S.pass)) : null;
   const head = prac ? t('practiceH') : quiz ? t('quizH') : ok ? t('passH') : t('failH');
-  const sub = prac ? t('practiceP') : test ? (ok ? (HOSTED && S.held === false ? t('passPre') : t('passP')) : t('failP')) : '';
+  const sub = prac ? t('practiceP') : quiz ? t('svQzSub') : test ? (ok ? (HOSTED && S.held === false ? t('passPre') : t('passP')) : t('failP')) : '';
   const practiceBtn = missed.length ? `<button class="btn ${test && !ok || prac ? 'go' : ''}" data-act="practice">${esc(t('practice'))}&nbsp;<span class="cnt">${missed.length}</span></button>` : '';
   const retestBtn = (test && !ok) || (prac && S.base === 'test' && stillListed) ? `<button class="btn ${prac && !missed.length ? 'go' : ''}" data-act="retest">${esc(t('retest'))}</button>` : '';
   const mark = okk => `<span class="mk ${okk ? 'y' : 'n'}" aria-hidden="true">${okk ? '✓' : '✗'}</span>`;
@@ -609,6 +679,7 @@ result: () => {
     <div class="map" style="grid-template-columns:repeat(${Math.min(total, 10)},1fr)">${items.map(x => `<button class="${x.ok ? 'y' : 'n'}" data-act="jump" data-j="${x.j}" aria-label="${esc(t('q'))} ${x.j + 1}: ${x.ok ? '✓' : '✗'}">${x.j + 1}</button>`).join('')}</div>
   </section>
   ${practiceBtn}${retestBtn}
+  ${svSection()}
   ${topics.length > 1 && !prac ? `<section class="rv"><h3>${esc(t('topics'))}</h3><div class="topics">${topics.map(tp => `<div class="tp ${tp.r < .5 ? 'weak' : tp.r < 1 ? 'mid' : ''}">
      <span class="tn">${esc(topicName(tp.k))}</span><span class="dots">${tp.xs.map(x => `<i class="${x.ok ? 'y' : 'n'}"></i>`).join('')}</span>
      <span class="tc">${tp.xs.filter(x => x.ok).length}/${tp.xs.length}</span></div>`).join('')}</div></section>` : ''}
@@ -633,9 +704,6 @@ result: () => {
   ${ok || quiz ? `<h2 style="margin-top:8px">${esc(t('buddies'))}</h2><p>${esc(t('buddiesP'))}</p>
      <button class="btn go" data-act="copy">${esc(S.copied ? t('copied') : t('copy'))}</button>
      <div class="card wm"><strong>Hot drink or cookie voucher</strong><p class="mute">Friends and family who complete the quiz get a free hot drink or cookie.</p></div>` : ''}
-  ${prac ? '' : `<section class="rv com" id="comments"><h3>${esc(t('comH'))}</h3>${L !== 'en' ? note() : ''}<label for="comIn">${esc(t('comP'))}</label>
-     ${S.comSent ? `<p class="card">${esc(t('comThanks'))}</p>` : `<textarea id="comIn" maxlength="3000">${esc(S.comDraft || '')}</textarea>
-     <button class="btn" data-act="comment">${esc(t('comSend'))}</button><p class="mute" id="comMsg" role="alert"></p>`}</section>`}
   <button class="btn" data-act="home">${esc(t('home'))}</button>`;
 }
 };
@@ -658,7 +726,7 @@ async function saveAttempt() {
   try {
     const r = await api('/refresher/attempt', {pass: S.pass, startedAt: S.startedAt, language: L, answers: S.qs.map((q, j) => { const vs = S.vs[j], video = gated(q) ? {full: !!(vs && vs.ended), ms: Math.round(vs ? vs.ms : 0), seeks: vs ? vs.seeks : 0} : embedded(q) ? {full: null, ms: 0, seeks: 0} : undefined; return {id: IDS[q.k], pick: S.picks[j], video}; })});
     clearProg();
-    S.listed = r.listed; S.attemptId = r.attemptId; if (typeof r.held === 'boolean') { S.held = r.held; S.holdFrom = r.holdFrom || S.holdFrom; }
+    S.listed = r.listed; S.attemptId = r.attemptId; S.svToken = r.surveyToken || null; if (typeof r.held === 'boolean') { S.held = r.held; S.holdFrom = r.holdFrom || S.holdFrom; }
     S.hist = r.history ? {sandbaggedAt: r.history.listedAt, firstStartedAt: r.history.firstStartedAt, passedAt: r.history.passedAt, attempts: r.history.attempts} : null;
   } catch (e) { S.saveErr = e.message; S.listed = true; }
 }
@@ -707,7 +775,7 @@ const ACT = {
   },
   startQuiz: () => { if (HOSTED) { location.assign('/quiz/'); return; } S.mode = 'quiz'; S.pass = null; go('intro'); },
   beginQuiz: () => { S.mode = 'quiz'; S.pass = null; ACT.begin(); },
-  begin: () => { S.comSent = false; S.comDraft = ''; S.attemptId = null; if (HOSTED && !IDS[0]) { loadBank().then(ACT.begin, () => { const b = app.querySelector('[data-act=begin]'); if (b) b.insertAdjacentHTML('afterend', `<p class="mute" role="alert">${esc(t('offline'))}</p>`); }); return; }
+  begin: () => { S.sv = null; S.comSent = false; S.comDraft = ''; S.attemptId = null; if (HOSTED && !IDS[0]) { loadBank().then(ACT.begin, () => { const b = app.querySelector('[data-act=begin]'); if (b) b.insertAdjacentHTML('afterend', `<p class="mute" role="alert">${esc(t('offline'))}</p>`); }); return; }
     S.qs = draw(S.mode); S.i = 0; S.picks = []; S.vs = []; S.startedAt = new Date().toISOString(); S.copied = false; go('q'); },
   pick: el => { if (locked()) return; S.picks[S.i] = S.qs[S.i].opts[+el.dataset.j];
     if (gated(S.qs[S.i])) { app.querySelectorAll('.opt').forEach((b, j) => { const on = S.qs[S.i].opts[j] === S.picks[S.i]; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); syncNext(); saveProg(); }   // keep the video element
@@ -732,6 +800,112 @@ const ACT = {
     try { navigator.clipboard.writeText(msg).then(() => { S.copied = true; render(); }, () => {}); } catch (e) {}
   }
 };
+// ---- 5.3 guest survey (exam and quiz result). Anonymous; Skip sends nothing but a 'shown' count. ----
+const SV = {
+  exam: [{h: 'svSec1', qs: [['q1', 'svQ1e', 'qual'], ['q2', 'svQ2', 'agree'], ['q3', 'svQ3', 'agree']]}, {h: 'svSec2', qs: [['q4', 'svQ4e', 'agree'], ['q5', 'svQ5', 'agree']]}],
+  quiz: [{h: null, qs: [['q1', 'svQ1z', 'qual', true], ['q3', 'svQ3', 'agree'], ['q4', 'svQ4z', 'agree'], ['q5', 'svQ5', 'agree']]}]
+};
+const svWord = (sc, v) => v == null ? t('svNA') : sc === 'qual' ? t('svQual')[v <= 1 ? 0 : v <= 3 ? 1 : v <= 6 ? 2 : v <= 8 ? 3 : 4] : t('svAgr')[v <= 1 ? 0 : v <= 3 ? 1 : v === 4 ? 2 : v === 5 ? 3 : v <= 7 ? 4 : v <= 9 ? 5 : 6];
+const svUuid = () => {
+  try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  const b = new Uint8Array(16); try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+  b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
+const svDoneKeys = sv => [sv.sid, sv.kind === 'exam' && S.attemptId ? 'a' + S.attemptId : null].filter(Boolean);
+const svMarkDone = sv => { const d = load('refresher.survey.done', []); for (const k of svDoneKeys(sv)) if (!d.includes(k)) d.push(k); save('refresher.survey.done', d.slice(-60)); };
+const svIsDone = sv => { const d = load('refresher.survey.done', []); return svDoneKeys(sv).some(k => d.includes(k)); };
+async function svPost(p) {   // 'ok' | 'drop' (the server refused it: do not resend) | 'retry'
+  try { const r = await fetch('/api/refresher/survey', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(p)}); return r.ok ? 'ok' : r.status >= 400 && r.status < 500 && r.status !== 429 ? 'drop' : 'retry'; }
+  catch (e) { return 'retry'; }
+}
+async function svFlush() {   // answers that could not be sent are kept on the phone and go out on the next visit
+  const qd = load('refresher.survey.queue', []); if (!qd.length) return;
+  const keep = []; for (const p of qd) if (await svPost(p) === 'retry') keep.push(p);
+  save('refresher.survey.queue', keep);
+}
+const svQueue = p => { const qd = load('refresher.survey.queue', []); if (!qd.some(x => x.sessionId === p.sessionId)) qd.push(p); save('refresher.survey.queue', qd.slice(-20)); };
+function svSection() {
+  const kind = S.mode === 'quiz' ? 'quiz' : S.mode === 'test' ? 'exam' : null; if (!kind) return '';
+  if (!S.sv || S.sv.kind !== kind) S.sv = {kind, sid: svUuid(), v: {}, met: null, comment: '', state: 'open'};
+  const sv = S.sv;
+  if (sv.state === 'open' && svIsDone(sv)) sv.state = 'skipped';
+  if (sv.state === 'skipped') return '';
+  if (!sv.shown) { sv.shown = true; if (HOSTED) fetch('/api/refresher/survey/shown', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({kind, attemptId: S.attemptId || null, surveyToken: S.svToken || null})}).catch(() => {}); }
+  return `<section class="sv" id="survey" aria-labelledby="svH">${svInner()}</section>`;
+}
+function svSlider(key, label, sc) {
+  const v = S.sv.v[key], set = v != null, w = sc === 'qual' ? t('svQual') : t('svAgr');
+  return `<div class="svq"><span class="lab" id="svl-${key}">${esc(label)}</span>
+    <div class="svsl${set ? '' : ' unset'}" role="slider" tabindex="0" data-k="${key}" data-sc="${sc}" aria-labelledby="svl-${key}" aria-valuemin="0" aria-valuemax="10" ${set ? `aria-valuenow="${v}"` : ''} aria-valuetext="${esc(svWord(sc, v))}"><i class="svtrack"></i><i class="svfill" style="width:${set ? v * 10 : 0}%"></i><span class="svthumb" style="left:${set ? v * 10 : 50}%">${set ? v : '?'}</span></div>
+    <div class="svends"><span>${esc(w[0])}</span><span class="svval" aria-hidden="true">${esc(svWord(sc, v))}</span><span>${esc(w[w.length - 1])}</span></div></div>`;
+}
+function svInner() {
+  const sv = S.sv, quiz = sv.kind === 'quiz';
+  if (sv.state === 'sent') return `<p class="card" id="svThanks" role="status" tabindex="-1">${esc(t('svThanks'))}</p>`;
+  const groups = SV[sv.kind].map(g => (g.h ? `<span class="svs">${esc(t(g.h))}</span>` : '') + g.qs.map(([k, tk, sc, gate]) => gate && sv.met !== true ? '' : svSlider(k, t(tk), sc)).join('')).join('');
+  const gate = quiz ? `<div class="svq"><span class="lab" id="svl-met">${esc(t('svMet'))}</span><div class="svseg" role="group" aria-labelledby="svl-met">
+    <button type="button" data-act="svMet" data-v="1" aria-pressed="${sv.met === true}">${esc(t('svYes'))}</button><button type="button" data-act="svMet" data-v="0" aria-pressed="${sv.met === false}">${esc(t('svNo'))}</button></div></div>` : '';
+  const quizGroups = quiz ? (gate + groups) : groups;
+  return `<h2 id="svH">${esc(quiz ? t('svQzH') : t('svExH'))}</h2><p class="mute">${esc(quiz ? t('svQzP') : t('svExP'))}</p>${L !== 'en' ? note() : ''}
+    ${quizGroups}
+    <div class="svq"><span class="lab" id="svl-nps">${esc(t('svNps'))}</span><div class="svnps" role="group" aria-labelledby="svl-nps">${Array.from({length: 11}, (_, n) => `<button type="button" data-act="svNps" data-v="${n}" aria-pressed="${sv.v.nps === n}">${n}</button>`).join('')}</div>
+      <div class="svends"><span>${esc(t('svNpsLo'))}</span><span>${esc(t('svNpsHi'))}</span></div></div>
+    <div class="svq"><label for="svCom">${esc(t('svCom'))}</label><textarea id="svCom" maxlength="1000" placeholder="${esc(t('svPh'))}">${esc(sv.comment)}</textarea></div>
+    <button class="btn go" type="button" data-act="svSend">${esc(t('svSend'))}</button><button class="btn" type="button" data-act="svSkip">${esc(t('svSkip'))}</button>`;
+}
+function svRerender(focus) {
+  const el = document.getElementById('survey'); if (!el) return;
+  el.innerHTML = svInner();
+  const f = focus && el.querySelector(focus); if (f) f.focus();
+}
+function svSet(el, v) {
+  const k = el.dataset.k, sc = el.dataset.sc; if (v === S.sv.v[k]) return;
+  S.sv.v[k] = v; const set = v != null, w = svWord(sc, v);
+  el.classList.toggle('unset', !set); if (set) el.setAttribute('aria-valuenow', v); else el.removeAttribute('aria-valuenow');
+  el.setAttribute('aria-valuetext', w); el.querySelector('.svfill').style.width = set ? v * 10 + '%' : '0';
+  const th = el.querySelector('.svthumb'); th.style.left = set ? v * 10 + '%' : '50%'; th.textContent = set ? v : '?';
+  el.parentNode.querySelector('.svval').textContent = w;
+}
+function svPayload(sv) {
+  const o = {kind: sv.kind, sessionId: sv.sid, lang: L, nps: sv.v.nps ?? null, comment: sv.comment.trim() || null};
+  for (const k of ['q1', 'q2', 'q3', 'q4', 'q5']) o[k] = sv.v[k] ?? null;
+  if (sv.kind === 'exam') { o.attemptId = S.attemptId || null; o.surveyToken = S.svToken || null; }
+  else { o.metStaff = sv.met; o.q2 = null; if (sv.met !== true) o.q1 = null; }
+  return o;
+}
+Object.assign(ACT, {
+  svMet: el => { const want = el.dataset.v === '1'; S.sv.met = S.sv.met === want ? null : want; svRerender(`[data-act=svMet][data-v="${el.dataset.v}"]`); },
+  svNps: el => {
+    const n = +el.dataset.v; S.sv.v.nps = S.sv.v.nps === n ? null : n;
+    app.querySelectorAll('[data-act=svNps]').forEach(b => b.setAttribute('aria-pressed', S.sv.v.nps === +b.dataset.v));
+  },
+  svSkip: () => { const sv = S.sv; svMarkDone(sv); sv.state = 'skipped'; const el = document.getElementById('survey'); if (el) el.remove(); },
+  svSend: async el => {
+    const sv = S.sv; if (sv.busy) return; sv.busy = true; el.disabled = true;
+    const p = svPayload(sv); svMarkDone(sv);
+    if (HOSTED) {
+      let r = await svPost(p);
+      if (r === 'retry') { await new Promise(res => setTimeout(res, 2000)); r = await svPost(p); }
+      if (r === 'retry') svQueue(p);   // thank the guest anyway; it is sent on a later visit
+    }
+    sv.state = 'sent'; sv.busy = false; svRerender('#svThanks');
+  }
+});
+// Sliders: pointer (tap or drag) and keyboard (arrows, PageUp/Down, Home, End; Delete clears). The first touch sets a value; untouched stays null.
+let svDrag = null;
+const svFromX = (el, x) => { const r = el.getBoundingClientRect(); svSet(el, Math.round(Math.min(1, Math.max(0, (x - r.left) / (r.width || 1))) * 10)); };
+app.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.svsl'); if (!el || !S.sv || e.button > 0) return; svDrag = el; try { el.setPointerCapture(e.pointerId); } catch (x) {} svFromX(el, e.clientX); });
+app.addEventListener('pointermove', e => { if (svDrag) svFromX(svDrag, e.clientX); });
+const svEnd = () => { svDrag = null; };
+app.addEventListener('pointerup', svEnd); app.addEventListener('pointercancel', svEnd);
+app.addEventListener('keydown', e => {
+  const el = e.target.closest && e.target.closest('.svsl'); if (!el || !S.sv || e.ctrlKey || e.metaKey || e.altKey) return;
+  const v = S.sv.v[el.dataset.k], up = n => v == null ? 5 : Math.min(10, v + n), dn = n => v == null ? 5 : Math.max(0, v - n);
+  const nv = {ArrowRight: up(1), ArrowUp: up(1), ArrowLeft: dn(1), ArrowDown: dn(1), PageUp: up(2), PageDown: dn(2), Home: 0, End: 10, Delete: null, Backspace: null}[e.key];
+  if (nv === undefined) return; e.preventDefault(); svSet(el, nv);
+});
+app.addEventListener('input', e => { if (e.target.id === 'svCom' && S.sv) S.sv.comment = e.target.value; });
 app.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled) ACT[el.dataset.act](el); });
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'passIn') ACT.startTest(); });
 langSel.addEventListener('change', () => { L = langSel.value; save('refresher.lang', L); render(); });
@@ -751,7 +925,7 @@ document.addEventListener('securitypolicyviolation', e => {
   if (EMBED_VIDEO && /youtube|vimeo/.test(e.blockedURI || '')) { EMBED_VIDEO = false; render(); }
 });
 window.addEventListener('hashchange', route);
-if (HOSTED) { document.querySelector('details').remove(); loadBank().catch(() => {}); }
+if (HOSTED) { document.querySelector('details').remove(); loadBank().catch(() => {}); svFlush(); }
 route();
 }
 </script>

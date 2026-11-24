@@ -27,7 +27,7 @@ const ORIGINS: [string, number, string, string, string][] = [
 
 function mulberry32(seed: number) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-export type DemoCounts = { events: number; sandbag: number; attempts: number };
+export type DemoCounts = { events: number; sandbag: number; attempts: number; survey?: number; surveyShown?: number };
 
 export async function addDemo(c: PoolClient, staff: string[], admin: string): Promise<DemoCounts> {
   const R = mulberry32(20251201);
@@ -100,5 +100,41 @@ export async function addDemo(c: PoolClient, staff: string[], admin: string): Pr
       t += dur + int(1, 20) * 3600e3;
     }
   }
+  Object.assign(counts, await addDemoSurvey(c));
   return counts;
+}
+
+// 5.3 demo survey: 40 responses (Dec 2025 to Apr 2026) and 60 'shown' counts. Plain, invented demo values; not statistics.
+const SV_COMMENTS = ['The staff member was friendly and explained things well.', 'Quick and easy on my phone.', 'I did not know about the slow zones before today.', 'Video would not load for a minute, then it was fine.',
+  'Too many questions for a quiz on a chairlift.', 'Thanks, I will slow down near the lift lines.', 'Fair enough. I was going too fast.', 'Would be good to have this in more languages.', 'The text was small on my phone.', 'Good reminder before the weekend.'];
+export async function addDemoSurvey(c: PoolClient): Promise<{ survey: number; surveyShown: number }> {
+  const R = mulberry32(20260119);
+  const pick = <T>(a: T[]) => a[Math.floor(R() * a.length)];
+  const int = (lo: number, hi: number) => lo + Math.floor(R() * (hi - lo + 1));
+  const val = (lo: number, hi: number) => R() < 0.12 ? null : int(lo, hi);   // some questions left unanswered
+  // Exam responses can hang off a demo attempt (so the pass / not-yet filter has something to show); mountain comes from its event.
+  const { rows: att } = await c.query(`SELECT a.id, a.finished_at, a.language, a.passed,
+    COALESCE((SELECT e.mountain FROM sandbag s JOIN events e ON e.ref = s.first_ref WHERE s.id = a.sandbag_id), (SELECT e.mountain FROM sandbag_pending p JOIN events e ON e.ref = p.first_ref WHERE p.id = a.pending_id)) mountain
+    FROM attempts a WHERE a.demo ORDER BY a.id`);
+  const shown = new Map<string, number>(), used = new Set<string>();
+  const bump = (d: Date, kind: string, mtn: string) => { const k = d.toLocaleDateString('en-CA', { timeZone: 'America/Vancouver' }) + '|' + kind + '|' + mtn; shown.set(k, (shown.get(k) || 0) + 1); };
+  const langs = ['en', 'en', 'en', 'en', 'fr', 'es', 'ja', 'pt', 'ru'];
+  let n = 0;
+  for (let i = 0; i < 40; i++) {
+    const kind = i < 22 ? 'exam' : 'quiz', a = kind === 'exam' && i < 12 ? att[i * 3 % Math.max(att.length, 1)] : null, linked = a && !used.has(a.id) ? a : null;
+    if (linked) used.add(linked.id);
+    const at = linked ? new Date(new Date(linked.finished_at).getTime() + int(1, 4) * 60000) : new Date(Date.UTC(2025, 11, 1) + int(0, 139) * 864e5 + int(17, 23) * 3600e3 + int(0, 59) * 60000);
+    const mtn = linked ? (linked.mountain || null) : R() < 0.8 ? 'B' : 'W', met = kind === 'quiz' ? (R() < 0.35 ? true : false) : null;
+    const lang = linked ? linked.language : pick(langs);
+    const q1 = kind === 'exam' || met ? val(3, 10) : null, q2 = kind === 'exam' ? val(2, 10) : null;
+    const comment = R() < 0.3 ? pick(SV_COMMENTS) : null;
+    await c.query(`INSERT INTO survey_responses(kind,session_id,attempt_id,created_at,lang,mountain,met_staff,q1,q2,q3,q4,q5,nps,comment,demo)
+      VALUES($1,gen_random_uuid(),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true)`,
+      [kind, linked ? linked.id : null, at, lang, mtn, met, q1, q2, val(3, 10), val(2, 10), val(0, 10), val(0, 10), comment]);
+    bump(at, kind, mtn || ''); n++;
+  }
+  for (let i = 0; i < 20; i++) bump(new Date(Date.UTC(2025, 11, 1) + int(0, 139) * 864e5 + 20 * 3600e3), R() < 0.55 ? 'exam' : 'quiz', R() < 0.8 ? 'B' : 'W');   // shown and skipped
+  let total = 0;
+  for (const [k, v] of shown) { const [day, kind, mountain] = k.split('|'); await c.query('INSERT INTO survey_shown(day,kind,mountain,demo,n) VALUES($1,$2,$3,true,$4)', [day, kind, mountain, v]); total += v; }
+  return { survey: n, surveyShown: total };
 }

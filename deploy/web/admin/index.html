@@ -127,7 +127,7 @@ const where = o => !o ? '—' : o.zone ? o.zone : o.lat != null ? `Pin ${(+o.lat
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
-const S = {me: load('misty.admin', null), mtn: load('misty.admin.mtn', ''), page: 'dashboard', msg: null, data: {}, f: {}, sbTab: 'open', qTab: 'all', drawer: null, reveal: {}};
+const S = {me: load('misty.admin', null), mtn: load('misty.admin.mtn', ''), page: 'dashboard', msg: null, data: {}, f: {}, sbTab: 'open', svf: {}, qTab: 'all', drawer: null, reveal: {}};
 
 async function api(path, o = {}) {
   const h = {};
@@ -170,7 +170,7 @@ const LOADERS = {
   dashboard: async () => { S.data.sum = await api('/admin/summary?mountain=' + S.mtn); },
   events: async () => { if (S.evTab === 'obs') { const f = Object.assign({mountain: S.mtn}, S.f); S.data.obs = await api('/admin/observations?' + new URLSearchParams(Object.entries(f).filter(([k, v]) => v && ['mountain', 'from', 'to', 'staff'].includes(k)))); return; } const f = Object.assign({mountain: S.mtn}, S.f); S.data.ev = await api('/admin/events?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v))); },
   staff: async () => { S.data.staff = await api('/admin/staff'); },
-  sandbag: async () => { if (S.sbTab === 'comments') S.data.com = await api('/admin/comments'); else S.data.sb = await api('/admin/sandbag?state=' + S.sbTab); },
+  sandbag: async () => { if (S.sbTab === 'survey') S.data.sv = await api('/admin/survey?' + new URLSearchParams(Object.entries(S.svf).filter(([, v]) => v))); else if (S.sbTab === 'comments') S.data.com = await api('/admin/comments'); else S.data.sb = await api('/admin/sandbag?state=' + S.sbTab); },
   list: async () => { [S.data.list, S.data.liftSt] = await Promise.all([api('/admin/sandbag?state=open'), api('/admin/lift/status')]); },
   questions: async () => { S.data.qs = await api('/admin/questions'); },
   settings: async () => { let z; [S.data.set, S.data.audit, z, S.data.pending, S.data.mapMan] = await Promise.all([api('/admin/settings'), api('/admin/audit'), api('/admin/zones'), api('/admin/pending'), api('/map/manifest').catch(() => null)]); S.data.zones = z.zones; if (S.setSub === 'testlog' || S.data.set.testMode) await tlLoad(); }
@@ -288,13 +288,36 @@ P.staff = () => {
     ${s.code === S.me.code ? '' : `<button class="btn sm" data-act="roleStaff" data-c="${s.code}" data-r="${s.role === 'admin' ? 'staff' : 'admin'}">${s.role === 'admin' ? 'Make staff' : 'Make admin'}</button>
     <button class="btn sm ${s.active ? 'danger' : ''}" data-act="actStaff" data-c="${s.code}" data-a="${s.active ? '' : '1'}">${s.active ? 'Deactivate' : 'Reactivate'}</button>`}</div></td></tr>`).join('')}</tbody></table></div>`}</section>`;
 };
+// 5.3 Survey tab: what guests said after the exam and quiz. Anonymous; 'skipped' is shown minus sent.
+const SVQ = [['q1', 'How was your conversation with the safety team? (exam; the quiz asks it only after Yes)', 'Exam, and quiz after Yes'], ['q2', 'The staff member explained clearly why they stopped me.', 'Exam only'],
+  ['q3', 'I was treated fairly and with respect.', 'Exam and quiz'], ['q4', 'The refresher / quiz was easy to use on my phone.', 'Exam and quiz'], ['q5', 'I learned something that will change how I ride.', 'Exam and quiz'], ['nps', 'How likely are you to recommend Whistler Blackcomb to a friend? (0 to 10)', 'Exam and quiz']];
+const svTab = () => {
+  const d = S.data.sv, f = S.svf, dash = v => v == null ? '–' : v;
+  const exp = '/api/admin/export/survey.csv?' + new URLSearchParams(Object.assign({t: S.me.token}, Object.fromEntries(Object.entries(f).filter(([, v]) => v))));
+  const sel = (name, opts) => `<label class="f">${opts[0]}<select name="${name}">${opts[1].map(([v, l]) => `<option value="${v}" ${(f[name] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  return `<section class="card"><form class="filters" id="svf">
+    <label class="f">From<input type="date" name="from" value="${esc(f.from)}"></label><label class="f">To<input type="date" name="to" value="${esc(f.to)}"></label>
+    ${sel('mountain', ['Mountain', [['', 'Both'], ['B', 'Blackcomb'], ['W', 'Whistler']]])}${sel('kind', ['Test', [['', 'Exam and quiz'], ['exam', 'Exam'], ['quiz', 'Quiz']]])}
+    ${sel('outcome', ['Exam result', [['', 'Any'], ['passed', 'Passed'], ['notyet', 'Not yet']]])}
+    <div class="row"><button class="btn go">Filter</button><button class="btn" type="button" data-act="clearSv">Clear</button><a class="btn" href="${esc(exp)}" download>Export CSV</a></div>
+  </form>${f.outcome ? '<p class="sub">An exam result filter shows exam responses only. Shown and skipped are not counted by result, so they are left blank.</p>' : ''}</section>
+  ${!d ? '<section class="card"><p class="empty">Loading…</p></section>' : `<div class="grid">
+    <div class="card stat"><span class="sub">Shown</span><span class="n">${dash(d.counts.shown)}</span></div>
+    <div class="card stat"><span class="sub">Sent</span><span class="n">${d.counts.sent}</span></div>
+    <div class="card stat"><span class="sub">Skipped</span><span class="n">${dash(d.counts.skipped)}</span></div>
+    <div class="card stat"><span class="sub">NPS score</span><span class="n">${dash(d.nps.score)}</span><span class="sub">${d.nps.n} answered; ${d.nps.promoters} promoters, ${d.nps.detractors} detractors</span></div></div>
+  <section class="card"><h2 class="h">Questions</h2><p class="sub">Average of the 0 to 10 answers, and how many guests answered. Blank answers are left out.</p><div class="tablewrap"><table><thead><tr><th>Question</th><th>Asked in</th><th class="num">Average</th><th class="num">Answered</th></tr></thead><tbody>
+    ${SVQ.map(([k, text, where]) => `<tr><td>${esc(text)}${k === 'q2' ? ' <span class="pill">exam only</span>' : ''}</td><td>${where}</td><td class="num">${d.questions[k].avg == null ? '–' : d.questions[k].avg.toFixed(1)}</td><td class="num">${d.questions[k].n}</td></tr>`).join('')}</tbody></table></div></section>
+  <section class="card"><h2 class="h">Comments · ${d.comments.length}</h2>${d.comments.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Test</th><th>Language</th><th>Mountain</th><th>Comment</th></tr></thead><tbody>${d.comments.map(c => `<tr><td style="white-space:nowrap">${when(c.created_at)}</td><td>${c.kind === 'exam' ? 'Exam' : 'Quiz'}</td><td>${esc(String(c.lang || '').toUpperCase())}</td><td>${c.mountain === 'W' ? 'WH' : c.mountain === 'B' ? 'BC' : '–'}</td><td>${esc(c.comment)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No comments match.</p>'}</section>`}`;
+};
 P.sandbag = () => {
-  const rows = S.sbTab === 'comments' ? null : S.data.sb, open = S.sbTab === 'open';
+  const rows = S.sbTab === 'comments' || S.sbTab === 'survey' ? null : S.data.sb, open = S.sbTab === 'open';
   return `<header class="top"><div><h1>Safety Refresher</h1><p class="sub">How guests on the Quick Sandbag list are getting on with the test. 18 of 20 to pass; unlimited retakes.</p></div>
     <div class="row"><a class="btn" href="/api/admin/export/attempts.csv?t=${encodeURIComponent(S.me.token)}" download>Export attempts CSV</a><a class="btn" href="#list">Quick Sandbag List</a></div></header>
-  <div class="tabs" role="tablist"><button role="tab" aria-selected="${open}" data-act="sbTab" data-v="open">Taking the test</button><button role="tab" aria-selected="${S.sbTab === 'cleared'}" data-act="sbTab" data-v="cleared">Off the list (history)</button><button role="tab" aria-selected="${S.sbTab === 'comments'}" data-act="sbTab" data-v="comments">Guest comments</button></div>
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="${open}" data-act="sbTab" data-v="open">Taking the test</button><button role="tab" aria-selected="${S.sbTab === 'cleared'}" data-act="sbTab" data-v="cleared">Off the list (history)</button><button role="tab" aria-selected="${S.sbTab === 'comments'}" data-act="sbTab" data-v="comments">Guest comments</button><button role="tab" aria-selected="${S.sbTab === 'survey'}" data-act="sbTab" data-v="survey">Survey</button></div>
+  ${S.sbTab === 'survey' ? svTab() : ''}
   ${S.sbTab === 'comments' ? `<section class="card">${!S.data.com ? '<p class="empty">Loading…</p>' : !S.data.com.length ? '<p class="empty">No comments yet.</p>' : `<div class="tablewrap"><table><thead><tr><th>When</th><th>Language</th><th>From</th><th>Comment</th></tr></thead><tbody>${S.data.com.map(c => `<tr><td style="white-space:nowrap">${when(c.at)}</td><td>${esc(c.language.toUpperCase())}</td><td>${c.mode === 'test' ? 'Exam' + (c.score != null ? ' · ' + c.score + '/20' : '') : 'Quiz'}</td><td>${esc(c.text)}</td></tr>`).join('')}</tbody></table></div>`}<a class="btn sm" style="align-self:flex-start" download href="/api/admin/export/comments.csv?t=${encodeURIComponent(S.me.token)}">Export comments CSV</a></section>` : ''}
-  ${S.sbTab === 'comments' ? '' : `<section class="card">${!rows ? '<p class="empty">Loading…</p>' : !rows.length ? `<p class="empty">${open ? 'No passes on the list.' : 'No passes cleared yet.'}</p>` : `<div class="tablewrap"><table><thead><tr><th>Pass</th><th>Listed</th><th>By</th><th>Category</th><th class="num">Events</th><th class="num">Attempts</th><th class="num">Best</th>${open ? '' : '<th>Cleared</th><th>How</th>'}</tr></thead><tbody>
+  ${S.sbTab === 'comments' || S.sbTab === 'survey' ? '' : `<section class="card">${!rows ? '<p class="empty">Loading…</p>' : !rows.length ? `<p class="empty">${open ? 'No passes on the list.' : 'No passes cleared yet.'}</p>` : `<div class="tablewrap"><table><thead><tr><th>Pass</th><th>Listed</th><th>By</th><th>Category</th><th class="num">Events</th><th class="num">Attempts</th><th class="num">Best</th>${open ? '' : '<th>Cleared</th><th>How</th>'}</tr></thead><tbody>
   ${rows.map(r => `<tr><td class="code"><button class="btn sm" data-act="reveal" data-id="${rowKey(r)}" title="Show the full number">${S.reveal[rowKey(r)] ? fmtPass(r.pass_number) : mask(r.pass_number)}</button></td><td>${when(r.listed_at)}${open ? '<br>' + holdPill(r) : ''}</td>
     <td>${r.staff_code ? esc(r.staff_code) + ' · ' + (r.mountain === 'W' ? 'WH' : 'BC') : 'Admin'}</td><td>${esc((r.observations || []).join('; ')) || '—'}</td><td class="num">${r.events}</td><td class="num">${r.attempts}</td><td class="num">${r.best == null ? '—' : r.best + '/20'}</td>
     ${open ? '' : `<td>${when(r.cleared_at)}</td><td>${r.cleared_how === 'passed' ? (r.kind === 'pending' ? 'Passed before the hold' : 'Passed while held') : esc(r.cleared_how)}${r.cleared_by ? ' · ' + esc(r.cleared_by) : ''}</td>`}</tr>`).join('')}</tbody></table></div>`}</section>`}`;
@@ -467,8 +490,8 @@ P.settings = () => {
     <tr><td>Safety Refresher</td><td>${s.testLength} questions drawn from the live bank; ${s.passMark} right to pass; unlimited retakes</td></tr>
     <tr><td>Guest data</td><td>Pass number only; no contact details</td></tr></tbody></table></section>
   <section class="card"><h2 class="h">Data and export</h2>
-    <div class="row"><button class="btn sm" data-act="demoAdd" ${S.demo && S.demo.events ? 'disabled' : ''}>Add demo data (210 events)</button><button class="btn sm danger" data-act="demoDel" ${S.demo && S.demo.events ? '' : 'disabled'}>Remove demo data</button></div>
-    <p class="sub">${S.demo && S.demo.events ? `Demo data is in: ${S.demo.events} events, ${S.demo.sandbag} Quick Sandbag rows, ${S.demo.attempts} refresher attempts. Pass numbers start with 999; Lift Access never sees them.` : 'Demo events run Dec 2025 to Apr 2026, are flagged, and are removed in one go. Lift Access never sees them.'}</p>
+    <div class="row"><button class="btn sm" data-act="demoAdd" ${S.demo && S.demo.events && S.demo.survey ? 'disabled' : ''}>Add demo data (210 events)</button><button class="btn sm danger" data-act="demoDel" ${S.demo && S.demo.events ? '' : 'disabled'}>Remove demo data</button></div>
+    <p class="sub">${S.demo && S.demo.events ? `Demo data is in: ${S.demo.events} events, ${S.demo.sandbag} Quick Sandbag rows, ${S.demo.attempts} refresher attempts, ${S.demo.survey || 0} survey responses. Pass numbers start with 999; Lift Access never sees them.` : 'Demo events run Dec 2025 to Apr 2026, are flagged, and are removed in one go. Lift Access never sees them.'}</p>
     <div class="row">${[['events', 'Events'], ['sandbag', 'Quick Sandbag list'], ['pending', 'Pending holds'], ['attempts', 'Refresher attempts'], ['questions', 'Question bank']].map(([k, l]) => `<a class="btn sm" download href="/api/admin/export/${k}.csv?t=${encodeURIComponent(S.me.token)}">${l} CSV</a>`).join('')}</div><p class="sub">Exports are recorded in the audit log.</p></section>`,
     audit: () => `<section class="card"><h2 class="h">Audit log</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
     ${S.data.audit.map(a => `<tr><td style="white-space:nowrap">${when(a.at)}</td><td>${esc(a.who || '')}</td><td>${esc(a.action)}${a.detail ? ` <span class="sub mono">${esc(JSON.stringify(a.detail))}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Nothing yet.</td></tr>'}</tbody></table></div></section></section>`
@@ -629,7 +652,8 @@ const A = {
   actStaff: async el => { const on = !!el.dataset.a;
     if (!on && !(await ask({title: 'Deactivate ' + el.dataset.c + '?', body: 'They will not be able to sign in. Their events are kept.', ok: 'Deactivate', danger: true}))) return;
     try { await api('/admin/staff/' + el.dataset.c, {method: 'PATCH', body: {active: on}}); show('staff'); } catch (e) { flash(e.message, true); } },
-  sbTab: el => { S.sbTab = el.dataset.v; S.data.sb = null; show('sandbag'); },
+  sbTab: el => { S.sbTab = el.dataset.v; S.data.sb = null; S.data.sv = null; show('sandbag'); },
+  clearSv: () => { S.svf = {}; S.data.sv = null; show('sandbag'); },
   reveal: el => { S.reveal[el.dataset.id] = !S.reveal[el.dataset.id]; render(); },
   addSb: async () => { const v = await ask({title: 'Add a pass to the Quick Sandbag list', body: 'Use this only when an event could not be logged in the app. The hold starts at 00:00 tomorrow (Pacific time), as for an event, unless you start it now.',
       fields: [{name: 'pass', label: 'Pass number', inputmode: 'numeric', required: true}, {name: 'startNow', label: 'Start the hold now', type: 'checkbox'}, {name: 'reason', label: 'Reason for starting the hold now (kept in the audit log)'}], ok: 'Add to the list'}); if (!v) return;
@@ -690,8 +714,8 @@ const A = {
   askRm: el => { S.rm = String(el.dataset.id); render(); const i = document.querySelector('#rmF input'); if (i) i.focus(); },
   cancelRm: () => { S.rm = null; render(); },
   rmPreset: el => { const i = document.querySelector('#rmF input[name=reason]'); if (i) { i.value = el.dataset.reason; i.focus(); } },
-  demoAdd: async () => { if (!(await ask({title: 'Add demo data?', body: '210 demo events from Dec 2025 to Apr 2026, with their Quick Sandbag rows and refresher attempts. Every row is flagged as demo and can be removed in one go.', ok: 'Add demo data'}))) return;
-    try { const n = await api('/admin/demo', {method: 'POST'}); S.demo = n; flash(`Added ${n.events} demo events, ${n.sandbag} Quick Sandbag rows and ${n.attempts} attempts`); show(S.page); } catch (e) { flash(e.message, true); } },
+  demoAdd: async () => { if (!(await ask({title: 'Add demo data?', body: '210 demo events from Dec 2025 to Apr 2026, with their Quick Sandbag rows, refresher attempts and about 40 survey responses. Every row is flagged as demo and can be removed in one go.', ok: 'Add demo data'}))) return;
+    try { const n = await api('/admin/demo', {method: 'POST'}); S.demo = await api('/admin/demo'); flash(`Added ${n.events} demo events, ${n.sandbag} Quick Sandbag rows, ${n.attempts} attempts and ${n.survey || 0} survey responses`); show(S.page); } catch (e) { flash(e.message, true); } },
   demoDel: async () => { if (!(await ask({title: 'Remove all demo data?', body: 'Every demo event, Quick Sandbag row and refresher attempt is deleted. Real data is not touched.', ok: 'Remove demo data', danger: true}))) return;
     try { const n = await api('/admin/demo', {method: 'DELETE'}); S.demo = {events: 0, sandbag: 0, attempts: 0}; flash(`Removed ${n.events} demo events`); show(S.page); } catch (e) { flash(e.message, true); } },
   zAdd: async () => { const v = await ask({title: 'Add a zone', body: 'It goes at the end of the list. Draw its geofence after adding it.', fields: [{name: 'name', label: 'Zone name', required: true}], ok: 'Add zone'}); if (!v) return;
@@ -740,6 +764,7 @@ document.addEventListener('submit', async e => {
   } else if (f.id === 'rmF') {
     try { const pend = S.rm[0] === 'p'; await api((pend ? '/admin/pending/' : '/admin/sandbag/') + S.rm.slice(1) + '/clear', {method: 'POST', body: {reason: v.reason}}); S.rm = null; flash(pend ? 'Removed. Its hold will not start.' : 'Removed from the list. Lift Access drops it at its next read.'); show(S.page); }
     catch (err) { flash(err.message, true); }
+  } else if (f.id === 'svf') { S.svf = Object.fromEntries(Object.entries(v).filter(([, x]) => x)); S.data.sv = null; show('sandbag');
   } else if (f.id === 'evf') { S.f = Object.fromEntries(Object.entries(v).filter(([, x]) => x)); show('events'); }
   else if (f.id === 'qf') {
     const en = {q: v.q.trim(), a: [v.a0, v.a1, v.a2, v.a3].map(x => x.trim()), e: v.e.trim()};
