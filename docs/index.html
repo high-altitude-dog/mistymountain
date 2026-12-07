@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misty Mountain Safety · project tour</title>
+<meta name="description" content="Proof of concept: a staff app, guest Safety Refresher and admin panel for mountain safety teams at ski resorts.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+:root{--ink:#0d0f12;--grey:#5b6068;--line:#dcddd9;--bg:#f4f3f0;--orange:#ff5f00;--card:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:#c24600}
+header{background:var(--ink);color:#fff}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;gap:16px;padding:18px 0 10px}
+.top img{width:64px;height:64px;flex:none}
+.top h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.05;letter-spacing:-.01em}
+.top p{margin:4px 0 0;color:#c9ccd1;font-size:15px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.badge{font-size:12.5px;font-weight:600;border:1px solid #3a3f46;border-radius:20px;padding:3px 10px;color:#e8e8e6;white-space:nowrap}
+.badge.o{background:var(--orange);border-color:var(--orange);color:#111}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-top:6px}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{all:unset;cursor:pointer;padding:10px 14px;border-radius:10px 10px 0 0;color:#c9ccd1;font-weight:600;white-space:nowrap}
+nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav.tabs button:focus-visible{outline:2px solid var(--orange)}
+main.wrap{padding:22px 20px 40px}
+section[hidden]{display:none}
+.lead{font-size:17px;color:#2a2d33;margin:0 0 14px;max-width:80ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card ul{margin:0;padding-left:18px}.card li{margin:3px 0}
+.card p{margin:0}
+.stage{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
+.view{display:flex;align-items:center;justify-content:center;height:min(72vh,760px);overflow:hidden}
+.view img{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:8px;box-shadow:0 2px 14px rgba(0,0,0,.12)}
+.view img.phone{border:6px solid #1a1c20;border-radius:26px}
+.arrow{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#fff;font-size:22px}
+.arrow:hover{background:#2a2d33}.arrow:focus-visible{outline:3px solid var(--orange)}
+.capbar{display:flex;align-items:baseline;gap:12px;margin:10px 4px 0}
+.cap{flex:1;font-size:15.5px}
+.count{color:var(--grey);font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.play{all:unset;cursor:pointer;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:16px;padding:2px 10px;background:#fff}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scroll-snap-type:x mandatory}
+.thumbs button{all:unset;cursor:pointer;flex:none;scroll-snap-align:start;border:2px solid transparent;border-radius:8px;padding:2px;background:#fff}
+.thumbs button[aria-current=true]{border-color:var(--orange)}
+.thumbs img{display:block;height:74px;width:auto;border-radius:5px}
+.flow{display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.step{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;flex:1 1 150px;min-width:140px}
+.step b{display:block}.step small{color:var(--grey)}
+.step.g{border-left:6px solid #2e9b4f}.step.a{border-left:6px solid #f07c1b}.step.r{border-left:6px solid #d62d2d}.step.k{border-left:6px solid var(--ink)}
+.to{align-self:center;color:var(--orange);font-weight:700;font-size:20px}
+footer{color:var(--grey);font-size:13.5px;padding:10px 0 30px}
+@media (max-width:640px){.stage{grid-template-columns:1fr;padding:8px}.arrow{display:none}.badges{display:none}.view{height:64vh}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <img src="logo.svg" alt="Misty logo: two pizza-slice mountains with a gondola between them">
+   <div><h1>Misty Mountain Safety</h1><p>A proof of concept for logging Alpine Responsibility Code encounters on the hill and following them up with education.</p></div>
+   <div class="badges"><span class="badge o">Proof of concept</span><span class="badge">Pre-UAT</span><span class="badge">Demo data only</span></div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections" id="tabs"></nav>
+ </div>
+</header>
+<main class="wrap">
+ <section id="overview" role="tabpanel">
+  <p class="lead">Misty helps a ski resort's mountain safety team record what they see and do, give each guest a proportionate, education-first outcome, and let Lift Access know which passes are on hold, without changing how the team already works.</p>
+  <div class="grid">
+   <div class="card"><h3>Background</h3><p>Safety staff enforce the Alpine Responsibility Code by radio, pen and paper, and forms. At busy choke points and end-of-day speed checkpoints, uphill staff radio guest descriptions downhill, and staff deal mainly with the most serious cases. Misty tests whether a phone app can make this quicker and more consistent.</p></div>
+   <div class="card"><h3>Objectives</h3><ul><li>Log an encounter or a sighting in seconds, in objective language.</li><li>Match the outcome to severity: feedback, a quiz, a short refresher exam with a next-day lift pass hold, or a sanction.</li><li>Teach rather than only punish, with videos and questions.</li><li>Give supervisors one clear view of what happened.</li></ul></div>
+   <div class="card"><h3>Scope of the proof of concept</h3><ul><li>Staff phone web app (works offline).</li><li>Guest Safety Refresher exam, quiz and survey.</li><li>Admin panel and the Quick Sandbag List.</li><li>Printable leaflets for guests.</li></ul></div>
+   <div class="card"><h3>Out of scope for now</h3><ul><li>Links to ticketing or other resort systems.</li><li>The existing Microsoft Forms sanction process (easy to add later at the Sanction outcome).</li><li>Real guest data: everything here is demo data.</li></ul></div>
+   <div class="card"><h3>Constraints</h3><ul><li>Little or no signal on the hill: offline map and queued sync.</li><li>Gloves, rain and snow: wet mode and large targets.</li><li>Optional for staff: supports radios and paper, never replaces them.</li><li>No photos or video of guests.</li><li>Self-hosted on one server; no third-party services.</li></ul></div>
+   <div class="card"><h3>Privacy and integration</h3><p>Guests are identified only by a first name or a lift pass / ticket number. Misty needs no connection to other systems: the Quick Sandbag List is a flat table that a lift pass validation system could optionally read.</p></div>
+  </div>
+  <p class="lead" style="margin-top:14px">Use the tabs above, or the arrow keys, to step through the screens. Mountain names are stand-ins (Blackloam and Whisker) until user acceptance testing.</p>
+ </section>
+ <section id="staff" role="tabpanel" hidden>
+  <p class="lead">A phone web app for mountain safety staff, used optionally on the hill. It works offline, with gloves on, in the rain.</p>
+  <div class="stage"><button class="arrow prev" aria-label="Previous">‹</button><div class="view"><img alt=""></div><button class="arrow next" aria-label="Next">›</button></div>
+  <div class="capbar"><span class="cap" aria-live="polite"></span><button class="play" type="button">▶ Play</button><span class="count"></span></div>
+  <div class="thumbs"></div>
+ </section>
+ <section id="guest" role="tabpanel" hidden>
+  <p class="lead">A short exam (to lift a next-day pass hold) and an open quiz, in six languages, on phone, tablet or desktop.</p>
+  <div class="stage"><button class="arrow prev" aria-label="Previous">‹</button><div class="view"><img alt=""></div><button class="arrow next" aria-label="Next">›</button></div>
+  <div class="capbar"><span class="cap" aria-live="polite"></span><button class="play" type="button">▶ Play</button><span class="count"></span></div>
+  <div class="thumbs"></div>
+ </section>
+ <section id="admin" role="tabpanel" hidden>
+  <p class="lead">For supervisors: everything logged, the Quick Sandbag List that Lift Access reads, the question bank and settings. Live app, demo data.</p>
+  <div class="stage"><button class="arrow prev" aria-label="Previous">‹</button><div class="view"><img alt=""></div><button class="arrow next" aria-label="Next">›</button></div>
+  <div class="capbar"><span class="cap" aria-live="polite"></span><button class="play" type="button">▶ Play</button><span class="count"></span></div>
+  <div class="thumbs"></div>
+ </section>
+ <section id="leaflets" role="tabpanel" hidden>
+  <p class="lead">Printed four to a sheet. Staff hand one over at the end of the conversation.</p>
+  <div class="stage"><button class="arrow prev" aria-label="Previous">‹</button><div class="view"><img alt=""></div><button class="arrow next" aria-label="Next">›</button></div>
+  <div class="capbar"><span class="cap" aria-live="polite"></span><button class="play" type="button">▶ Play</button><span class="count"></span></div>
+  <div class="thumbs"></div>
+ </section>
+ 
+ <section id="flow" role="tabpanel" hidden>
+  <p class="lead">From an encounter on the hill to the guest's lift pass working again.</p>
+  <div class="flow">
+   <div class="row"><div class="step k"><b>Encounter</b><small>Staff speak with a guest</small></div><span class="to">→</span><div class="step k"><b>Category · Where · Describe</b><small>Objective category, zone or pin, tap-to-describe sketch</small></div><span class="to">→</span><div class="step k"><b>Severity 0–100</b><small>The slider suggests an outcome</small></div></div>
+   <div class="row"><div class="step g"><b>Feedback (0–49)</b><small>Conversation only, or with the quiz leaflet and incentive</small></div><div class="step a"><b>Exam with Sandbag (50–75)</b><small>Pass held from 00:00 the next day until the Safety Refresher is passed</small></div><div class="step r"><b>Sanction (76–100)</b><small>Existing Microsoft Forms process (not yet linked)</small></div></div>
+   <div class="row"><div class="step a"><b>Quick Sandbag List</b><small>Pass numbers only; Lift Access can read it</small></div><span class="to">→</span><div class="step a"><b>Guest takes the refresher</b><small>Any time, phone or desktop, six languages</small></div><span class="to">→</span><div class="step g"><b>Hold lifted automatically</b><small>Optional anonymous survey</small></div></div>
+   <div class="row"><div class="step k"><b>Observation</b><small>A guest seen but not spoken to, often radioed from uphill</small></div><span class="to">→</span><div class="step k"><b>Watch for</b><small>Shared with other staff; repeat sightings matched</small></div><span class="to">→</span><div class="step k"><b>Ski out</b><small>Fast logging at speed checkpoints at the end of the day</small></div></div>
+  </div>
+ </section>
+ <footer>Designed on a shared design canvas and built in Claude Code, which coordinated through a message bus. Screens from the design canvas, and from the live proof of concept with demo data. Map imagery in the designs is illustrative.</footer>
+</main>
+<script>
+const DATA = [{"key": "staff", "title": "Staff app", "blurb": "A phone web app for mountain safety staff, used optionally on the hill. It works offline, with gloves on, in the rain.", "slides": [{"src": "tour/staff-01.webp", "cap": "Sign in with a staff code and PIN, and pick the mountain.", "kind": "phone", "w": 780, "h": 1688}, {"src": "tour/staff-02.webp", "cap": "The offline map downloads once and stays on the phone. It always asks first, resumes after a drop and explains any failure.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/staff-03.webp", "cap": "Home: New event, New observation, Ski out, and a Watch for list shared with other staff.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/staff-04.webp", "cap": "Step 1 \u00b7 Category. Objective wording, no emotive labels.", "kind": "phone", "w": 780, "h": 2040}, {"src": "tour/staff-05.webp", "cap": "Step 2 \u00b7 Where: one tap on a zone tile, or drop a pin on the map.", "kind": "phone", "w": 780, "h": 2000}, {"src": "tour/staff-06.webp", "cap": "Map pin with a zoom that shows nearby lifts and runs, plus a short place description.", "kind": "phone", "w": 780, "h": 1920}, {"src": "tour/staff-07.webp", "cap": "Step 3 \u00b7 Describe the guest by tapping a sketch: clothing, colours, patterns, sex and age range. No photos.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/staff-08.webp", "cap": "Pattern builder for camo, stripes, plaid, animal and tie-dye.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/staff-09.webp", "cap": "Step 4 \u00b7 Severity slider with a readable value and the matching outcome: Feedback, Exam with Sandbag, or Sanction.", "kind": "phone", "w": 780, "h": 2120}, {"src": "tour/staff-10.webp", "cap": "First-time animated helper instead of explanatory text: a hand acts out the gesture.", "kind": "phone", "w": 780, "h": 2120}, {"src": "tour/staff-11.webp", "cap": "The event code to write on the leaflet for the guest.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/staff-12.webp", "cap": "Observation: a guest seen but not spoken to, often relayed by radio from uphill.", "kind": "phone", "w": 780, "h": 2800}, {"src": "tour/staff-13.webp", "cap": "Ski out: fast repeated descriptions at end-of-day speed checkpoints, with Same as last and +1.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/staff-14.webp", "cap": "Watch for: descriptions shared between staff, matched on repeat sightings.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/staff-15.webp", "cap": "Wet mode: bigger targets for wet gloves and screens.", "kind": "phone", "w": 780, "h": 2480}, {"src": "tour/staff-16.webp", "cap": "Settings: map version and updates, wet mode, helpers, test log and sign out.", "kind": "phone", "w": 780, "h": 2720}, {"src": "tour/staff-17.webp", "cap": "Optional install to the home screen, with steps for iPhone and Android.", "kind": "phone", "w": 780, "h": 2840}]}, {"key": "guest", "title": "Guest Safety Refresher", "blurb": "A short exam (to lift a next-day pass hold) and an open quiz, in six languages, on phone, tablet or desktop.", "slides": [{"src": "tour/guest-01.webp", "cap": "Exam home on a phone: what to expect and the next-day hold explained.", "kind": "phone", "w": 780, "h": 2480}, {"src": "tour/guest-02.webp", "cap": "Videos must play to the end before the answers unlock.", "kind": "phone", "w": 780, "h": 2520}, {"src": "tour/guest-03.webp", "cap": "Optional anonymous survey after the result.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/guest-04.webp", "cap": "The quiz: open to anyone, nothing recorded.", "kind": "phone", "w": 780, "h": 1920}, {"src": "tour/guest-05.webp", "cap": "Quiz survey, asking first whether a staff member gave them the quiz.", "kind": "phone", "w": 780, "h": 3000}, {"src": "tour/guest-06.webp", "cap": "Tablet layout.", "kind": "tablet", "w": 1200, "h": 1718}, {"src": "tour/guest-07.webp", "cap": "Desktop layout of the exam home.", "kind": "wide", "w": 1440, "h": 900}, {"src": "tour/guest-08.webp", "cap": "Desktop exam question with video.", "kind": "wide", "w": 1440, "h": 900}, {"src": "tour/guest-09.webp", "cap": "Desktop quiz question with the answer explained.", "kind": "wide", "w": 1440, "h": 900}]}, {"key": "admin", "title": "Admin panel", "blurb": "For supervisors: everything logged, the Quick Sandbag List that Lift Access reads, the question bank and settings. Live app, demo data.", "slides": [{"src": "tour/admin-01.webp", "cap": "Dashboard: today, last 7 days, holds and refresher passes.", "kind": "wide", "w": 1440, "h": 614}, {"src": "tour/admin-02.webp", "cap": "Events and observations with the guest sketch, filters and CSV export.", "kind": "wide", "w": 1440, "h": 614}, {"src": "tour/admin-03.webp", "cap": "Quick Sandbag List: pass numbers held from the next day until the refresher is passed. Lift Access can read it.", "kind": "wide", "w": 1440, "h": 614}, {"src": "tour/admin-04.webp", "cap": "Survey results: shown, sent, skipped, recommend score and averages per question.", "kind": "wide", "w": 1440, "h": 614}, {"src": "tour/admin-05.webp", "cap": "Question bank: draft, translate, pin and pause questions.", "kind": "wide", "w": 1440, "h": 614}, {"src": "tour/admin-06.webp", "cap": "Settings: zones and geofences, staff app, test log, outcome bands, Lift Access, holds, data and audit log.", "kind": "wide", "w": 1440, "h": 614}, {"src": "tour/admin-07.webp", "cap": "Design: the admin panel on a phone, with cards instead of wide tables.", "kind": "phone", "w": 780, "h": 2000}]}, {"key": "leaflets", "title": "Leaflets", "blurb": "Printed four to a sheet. Staff hand one over at the end of the conversation.", "slides": [{"src": "tour/leaflets-01.webp", "cap": "Exam leaflet: next-day hold, QR code to the refresher, staff and event code.", "kind": "print", "w": 816, "h": 1056}, {"src": "tour/leaflets-02.webp", "cap": "Quiz leaflet: QR code to the quiz; reward box shown as a proposal.", "kind": "print", "w": 816, "h": 1056}]}];
+const TABS = [['overview','Overview'], ...DATA.map(s=>[s.key,s.title]), ['flow','How it works']];
+const tabs = document.getElementById('tabs');
+const state = {};
+TABS.forEach(([id,label],i)=>{
+  const b=document.createElement('button'); b.textContent=label; b.role='tab'; b.id='t-'+id; b.setAttribute('aria-controls',id);
+  b.onclick=()=>show(id,true); tabs.appendChild(b);
+});
+DATA.forEach(sec=>{
+  const s=document.getElementById(sec.key); state[sec.key]=0;
+  const thumbs=s.querySelector('.thumbs');
+  sec.slides.forEach((sl,i)=>{ const t=document.createElement('button'); t.setAttribute('aria-label',(i+1)+': '+sl.cap); const im=new Image(); im.src=sl.src; im.loading='lazy'; im.alt=''; t.appendChild(im); t.onclick=()=>go(sec.key,i); thumbs.appendChild(t); });
+  s.querySelector('.prev').onclick=()=>go(sec.key,state[sec.key]-1);
+  s.querySelector('.next').onclick=()=>go(sec.key,state[sec.key]+1);
+  s.querySelector('.play').onclick=e=>toggle(sec.key,e.currentTarget);
+  let x0=null; const v=s.querySelector('.view');
+  v.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
+  v.addEventListener('touchend',e=>{ if(x0===null)return; const dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>40) go(sec.key,state[sec.key]+(dx<0?1:-1)); x0=null; });
+  go(sec.key,0,true);
+});
+let current='overview', timer=null;
+function go(key,i,quiet){
+  const sec=DATA.find(s=>s.key===key), n=sec.slides.length; i=(i+n)%n; state[key]=i;
+  const s=document.getElementById(key), sl=sec.slides[i], img=s.querySelector('.view img');
+  img.src=sl.src; img.alt=sl.cap; img.className=sl.kind==='phone'?'phone':'';
+  s.querySelector('.cap').textContent=sl.cap; s.querySelector('.count').textContent=(i+1)+' / '+n;
+  s.querySelectorAll('.thumbs button').forEach((b,j)=>b.setAttribute('aria-current',j===i));
+  const cur=s.querySelectorAll('.thumbs button')[i]; if(cur && !quiet) cur.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(!quiet) history.replaceState(null,'','#/'+key+'/'+(i+1));
+}
+function show(id,push){
+  current=id; stop();
+  TABS.forEach(([t])=>{ document.getElementById(t).hidden=t!==id; document.getElementById('t-'+t).setAttribute('aria-selected',t===id); });
+  if(push) history.replaceState(null,'','#/'+id+(state[id]!==undefined?'/'+(state[id]+1):''));
+}
+function stop(){ clearInterval(timer); timer=null; document.querySelectorAll('.play').forEach(p=>p.textContent='▶ Play'); }
+function toggle(key,btn){ if(timer){stop();return;} btn.textContent='❚❚ Pause'; timer=setInterval(()=>go(key,state[key]+1),3500); }
+document.addEventListener('keydown',e=>{ if(!state.hasOwnProperty(current)) return; if(e.key==='ArrowRight') go(current,state[current]+1); if(e.key==='ArrowLeft') go(current,state[current]-1); });
+const m=location.hash.match(/^#\/?([a-z]+)(?:[-\/](\d+))?$/);
+if(m && TABS.some(t=>t[0]===m[1])){ show(m[1]); if(m[2] && state.hasOwnProperty(m[1])) go(m[1],+m[2]-1,true); } else show('overview');
+</script>
+</body>
+</html>
